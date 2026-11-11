@@ -1505,18 +1505,14 @@ def main() -> None:
             st.stop()
 
         mode = st.radio(
-            "🧭 Chế độ vận hành:",
+            "🧭 Hành trình tác chiến SOP:",
             options=[
-                "Phân tích chi tiết từng mã",
-                "Đọc Nến Hằng Ngày (Bar-by-Bar)",
-                "Cổ Phiếu Đề Kháng & Dẫn Sóng (Resilient Leaders)",
-                "Xoay Vòng Dòng Tiền & Nhóm Ngành",
-                "Quản lý Danh mục & Vị thế",
-                "Bộ lọc Cổ Phiếu Trên MA100 & MA200",
-                "Backtest & Thống Kê Xác Suất",
-                "Bộ lọc Cổ Phiếu Tạo Đáy Trước VN-Index",
-                "Bộ lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-                "Bộ lọc quét thị trường Screener",
+                "Tuần tự 5 Bước (Mặc định)",
+                "🚦 BƯỚC 1: Thị Trường & Ngành",
+                "🎯 BƯỚC 2: Tầm Soát Dẫn Sóng",
+                "🔬 BƯỚC 3: Phân Tích Đa Tầng & AI",
+                "🛡️ BƯỚC 4: Đi Tiền & Rủi Ro",
+                "💼 BƯỚC 5: Sổ Lệnh Thực Chiến",
             ],
             index=0,
         )
@@ -1634,6 +1630,24 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
+    # 1. Thanh chỉ dẫn tiến trình tác chiến SOP 5 Giai Đoạn (Breadcrumb Workflow)
+    st.markdown(
+        """
+        <div style="background-color: #111827; border: 1px solid #1F2937; border-radius: 8px; padding: 10px 16px; margin-bottom: 20px; text-align: center;">
+            <span style="color: #00E5FF; font-weight: 600;">🚦 BƯỚC 1: Thị Trường & Ngành</span>
+            <span style="color: #64748B; margin: 0 10px;">➔</span>
+            <span style="color: #00E5FF; font-weight: 600;">🎯 BƯỚC 2: Tầm Soát Dẫn Sóng</span>
+            <span style="color: #64748B; margin: 0 10px;">➔</span>
+            <span style="color: #00E5FF; font-weight: 600;">🔬 BƯỚC 3: Phân Tích Đa Tầng & AI</span>
+            <span style="color: #64748B; margin: 0 10px;">➔</span>
+            <span style="color: #00E5FF; font-weight: 600;">🛡️ BƯỚC 4: Đi Tiền & Rủi Ro</span>
+            <span style="color: #64748B; margin: 0 10px;">➔</span>
+            <span style="color: #00E5FF; font-weight: 600;">💼 BƯỚC 5: Sổ Lệnh Thực Chiến</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     # Hiển thị Banner Đèn Giao Thông Toàn Thị Trường (Market Regime Traffic Light)
     market_regime_info = render_market_regime_banner(
         data_dir=Path(data_dir_input),
@@ -1657,184 +1671,144 @@ def main() -> None:
             """
         )
 
-    with st.expander("🧭 Hướng Dẫn Sử Dụng Nhanh 11 Tab & Quy Trình 6 Bước Khai Thác Thực Chiến Mỗi Ngày", expanded=False):
+    with st.expander("🧭 Hướng Dẫn Sử Dụng Nhanh Hệ Thống Theo Quy Trình SOP 5 Bước Khai Thác Thực Chiến", expanded=False):
         st.markdown(
-            """
-            #### 1. Chức năng cốt lõi của 11 Tab trong Hệ thống (Hỗ trợ chọn Ngày Khai Thác Quá Khứ trên từng Tab)
-            - **📊 Tab 1 (Phân Tích Đa Tầng D1):** Soi chi tiết 4 tầng dữ liệu của 1 mã cổ phiếu (Nến VSA, Cung Cầu Orderflow CVD, Dòng Tiền Khối Ngoại, Mansfield RS 52 tuần) + Công cụ Tính Quy Mô Lệnh & Quản Trị Rủi Ro VSA + Widget Trợ Lý AI Đa Tác Nhân (Multi-Agent) + Bộ lọc chọn ngày trong quá khứ để Replay biểu đồ.
-            - **⏱️ Tab 2 (Đa Khung Thời Gian W1 vs D1):** Đối chiếu xu hướng lớn trên khung **Tuần (W1)** ở bên trái với điểm vào lệnh chi tiết trên khung **Ngày (D1)** ở bên phải tại bất kỳ thời điểm nào.
-            - **🔍 Tab 3 (Bảng Quét Tín Hiệu VSA - VCP):** Quét toàn thị trường tìm các mã xuất hiện tín hiệu mua (`LPS (Sau SOS)`, `SOS / Breakout`, `Test Cung`, `No Supply`, `EVR-A`) có `Mansfield RS > 0` và cấu trúc mẫu hình co hẹp độ biến động `VCP`.
-            - **🌊 Tab 4 (Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần):** Xếp hạng từ trên xuống dưới các cổ phiếu được **Khối ngoại mua ròng mạnh nhất trong tuần** đồng thời có **Cầu chủ động (`Đặt Mua > Đặt Bán`)** áp đảo.
-            - **🚀 Tab 5 (Cổ Phiếu Tạo Đáy Trước VN-Index):** Dò tìm các **Siêu cổ phiếu dẫn sóng (Leader)** đã dừng rơi và tạo đáy đi lên trước `VN-Index` từ `1` đến `>= 3 phiên`.
-            - **🎯 Tab 6 (Backtest & Thống Kê Xác Suất):** Kiểm thử xác suất thắng (`Win Rate %`), tỷ lệ chạm `TP1 (+7%)`, `TP2 (+15%)`, dính `SL (-5%)` và tỷ lệ `Realized R:R` tại các mốc nắm giữ **`T+5`, `T+10`, `T+20`** (kèm bộ lọc khoảng thời gian quá khứ).
-            - **📈 Tab 7 (Cổ Phiếu Trên MA100 & MA200):** Lọc các cổ phiếu giữ vững xu hướng trung - dài hạn (`Close > MA100` và `Close > MA200`) kèm hiển thị giá và khoảng cách % so với `MA20, MA50, MA100, MA200`.
-            - **💼 Tab 8 (Quản Lý Danh Mục & Vị Thế Thực Tế):** Sổ lệnh theo dõi vị thế mua, tự động tính Lãi/Lỗ theo giá EOD thời gian thực, cảnh báo chốt lời từng phần (TP1/TP2) và kích hoạt Stop Loss bảo vệ vốn.
-            - **🗺️ Tab 9 (Bản Đồ Xoay Vòng Dòng Tiền & Nhóm Ngành):** Ma trận RRG 4 góc phần tư (`Tích Lũy`, `Dẫn Sóng`, `Suy Yếu`, `Tụt Hậu`), bảng xếp hạng RS ngành và danh sách Top cổ phiếu dẫn đầu ngành.
-            - **🔍 Tab 10 (Đọc Nến Hằng Ngày & Soi Hành Động Giá Bar-by-Bar):** Bóc tách vi mô cấu trúc từng cây nến hằng ngày (18 cột dòng tiền, nỗ lực vs kết quả, xuất Excel/CSV) + **🤖 Trợ Lý Đa Tác Nhân (Multi-Agent System)** 4 Agent chuyên sâu + **🧠 Bộ Não Playbook Tự Động Hóa** (Auto-Auditing T+10..T+20).
-            - **🛡️ Tab 11 (Cổ Phiếu Đề Kháng & Dẫn Sóng - Dynamic Resilient Leaders):** Tầm soát siêu cổ phiếu kháng đà giảm VN-Index, nâng đáy trước (Higher Low) và cạn cung khi rung lắc + **Radar Theo Dõi Động T+5** (Kiểm chứng Bứt phá vs Bán bù, chế độ Live & Replay) + Biểu đồ so kèo đa tầng Stock vs VN-Index.
-
-            ---
-            #### 2. Quy trình 6 Bước Tầm Soát & Giải Ngân Thực Chiến Mỗi Ngày (Sau 15h00)
-            1. **Bước 1 — Đọc Đèn Giao Thông Thị Trường & Lọc Cổ Phiếu Đề Kháng (Banner & Tab 11):**
+            r"""
+            #### 📖 Quy Trình Khai Thác Chuẩn 5 Giai Đoạn (5-Step SOP Workflow)
+            1. **🚦 BƯỚC 1: Thị Trường & Ngành (Market & Sector Macro):**
                - Quan sát Banner Đèn Giao Thông trên cùng: Nếu Đèn Đỏ thì ưu tiên phòng thủ & quản trị rủi ro; nếu Đèn Vàng/Xanh thì tìm kiếm cơ hội.
-               - Mở **Tab 11 (`🛡️ Cổ Phiếu Đề Kháng & Dẫn Sóng`)** quét các mã có `Tỷ Lệ Giữ Nhịp >= 75%`, nâng đáy trước VN-Index, cạn cung khi rung lắc và tick chọn lưu vào Radar T+5 để theo dõi thử lửa.
-            2. **Bước 2 — Nhận diện Nhóm Ngành Dẫn Sóng (Tab 9):**
-               - Mở **Tab 9 (`🗺️ Xoay Vòng Dòng Tiền & Ngành`)** kiểm tra nhóm ngành đang ở góc phần tư `Leading` (Dẫn dắt) hoặc `Improving` (Tích lũy đi lên) trên ma trận RRG để chọn đúng dòng thiên thời.
-            3. **Bước 3 — Lọc Cổ Phiếu Tạo Đáy Trước & Khối Ngoại Bảo Trợ (Tab 5, 7, 4):**
-               - Kết hợp **Tab 5 (`🚀 Tạo Đáy Trước VNI`)**, **Tab 7 (`📈 Trên MA100 & MA200`)** và **Tab 4 (`🌊 NN Mua Ròng & Cầu Chủ Động`)** để cô đọng danh sách 3–5 cổ phiếu có dòng tiền tổ chức bảo trợ mạnh mẽ nhất.
-            4. **Bước 4 — Bắt Điểm Mua Chuẩn VSA + VCP Pivot (Tab 3 & Tab 10):**
-               - Vào **Tab 3 (`🔍 Bảng Quét VSA - VCP`)** tìm điểm mua chuẩn `LPS (Sau SOS)`, `Test Cung`, `No Supply`, `EVR-A` hoặc `SOS Breakout` có `Mansfield RS > 0`.
-               - Vào **Tab 10 (`🔍 Soi Nến Bar-by-Bar`)** kiểm tra vi mô nỗ lực vs kết quả 5 phiên gần nhất và tham vấn **Trợ Lý Đa Tác Nhân (Multi-Agent System)** để phòng tránh bẫy giá thất bại.
-            5. **Bước 5 — Kiểm Tra Đa Khung Thời Gian & Xác Suất Thống Kê (Tab 2 & Tab 6):**
-               - Mở **Tab 2 (`⏱️ W1 vs D1`)** đảm bảo khung Tuần đang trong xu hướng tăng rõ ràng.
-               - Mở **Tab 6 (`🎯 Backtest & Thống Kê Xác Suất`)** kiểm tra Win Rate lịch sử và tỷ lệ Realized R:R của mã cổ phiếu.
-            6. **Bước 6 — Đi Tiền 4 Bước & Quản Trị Vị Thế Mở (Tab 1 & Tab 8):**
-               - Tại **Tab 1**, sử dụng **Công Cụ Quản Trị Rủi Ro & Định Cỡ Vị Thế** để tính chính xác khối lượng cổ phiếu theo % rủi ro tối đa (mặc định 1.5% NAV).
-               - Sau khi khớp lệnh, lưu vị thế vào **Tab 8 (`💼 Sổ Lệnh & Vị Thế Thực Tế`)** để hệ thống tự động bám sát lãi/lỗ và cảnh báo kích hoạt TP1 (+7%), TP2 (+15%) hoặc Stop Loss (-5%).
+               - Mở **Bản Đồ Xoay Vòng Dòng Tiền & Ngành (RRG)** kiểm tra nhóm ngành đang ở góc phần tư `Leading` (Dẫn dắt) hoặc `Improving` (Cải thiện đi lên) để chọn đúng dòng thiên thời.
+            2. **🎯 BƯỚC 2: Tầm Soát Dẫn Sóng (Screening & Leadership):**
+               - **🛡️ Cổ Phiếu Đề Kháng & Radar T+5:** Quét các mã giữ nhịp $\ge 75\%$, nâng đáy trước VNI và cạn cung khi rung lắc; lưu vào Radar T+5 để kiểm chứng.
+               - **🔍 Bảng Quét Tín Hiệu VSA - VCP:** Tìm điểm mua chuẩn `LPS (Sau SOS)`, `Test Cung`, `No Supply`, `EVR-A` hoặc `SOS Breakout` có `Mansfield RS > 0`.
+               - **🚀 Tạo Đáy Trước VN-Index:** Lọc các siêu cổ phiếu dừng rơi và tạo đáy đi lên trước VN-Index từ 1 đến $\ge 3$ phiên.
+               - **🌊 NN Mua Ròng & Cầu Chủ Động Tuần:** Lọc cổ phiếu được Khối ngoại mua ròng và Cầu chủ động (CVD Delta) áp đảo.
+               - **📈 Trên MA100 & MA200:** Lọc cổ phiếu duy trì xu hướng tăng trung - dài hạn (Stage 2 Uptrend).
+            3. **🔬 BƯỚC 3: Phân Tích Đa Tầng & AI (Deep-Dive & Multi-Agent):**
+               - **📊 Phân Tích Đa Tầng D1:** Soi chi tiết 4 tầng dữ liệu (Nến VSA, Cung Cầu Orderflow CVD, Khối Ngoại, Mansfield RS 52 tuần) & Điểm hội tụ Confluence Score (0–100 điểm).
+               - **⏱️ Đa Khung Thời Gian W1 vs D1:** Đối chiếu xu hướng lớn khung Tuần (W1) với điểm vào lệnh chi tiết khung Ngày (D1).
+               - **🔍 Soi Nến Bar-by-Bar & AI Multi-Agent:** Bóc tách vi mô 18 cột cấu trúc từng cây nến hằng ngày + Tham vấn Hệ Thống 4 Trợ Lý AI Đa Tác Nhân & Bộ Não Playbook Tự Động Hóa.
+            4. **🛡️ BƯỚC 4: Đi Tiền & Rủi Ro (Position Sizing & Risk Management):**
+               - **🧮 Quản Trị Rủi Ro & Định Cỡ Vị Thế:** Tính toán số lượng cổ phiếu lô chẵn 100 CP theo mức chịu lỗ tối đa ($\le 1.5\%$ NAV), trần phân bổ danh mục $\le 25\%$ NAV và Bảng kế hoạch giải ngân/chốt lời 4 bước (Entry, TP1 1:2, TP2 1:3, Stop Loss).
+               - **🎯 Backtest & Thống Kê Xác Suất:** Kiểm thử xác suất thắng (Win Rate %), tỷ lệ chạm TP1 (+7%), TP2 (+15%), dính SL (-5%) và tỷ lệ Realized R:R tại các mốc $T+5, T+10, T+20$.
+            5. **💼 BƯỚC 5: Sổ Lệnh Thực Chiến (Portfolio Tracking & Watchlist):**
+               - **💼 Sổ Lệnh & Vị Thế Thực Tế:** Ghi nhận và bám sát vị thế giao dịch thực tế, tự động tính Lãi/Lỗ theo giá EOD thời gian thực, kích hoạt đèn cảnh báo chốt lời từng phần (TP1/TP2) và cắt lỗ bảo vệ vốn.
+               - **⭐ Quản Lý Danh Mục Theo Dõi (Watchlist):** Quản lý tập trung các mã tiềm năng để chuyển nhanh trạng thái soi biểu đồ.
             """
         )
 
-    # Khởi tạo 11 Tab nghiệp vụ (tự động ưu tiên mở Tab tương ứng với Chế độ ở Sidebar)
-    if mode == "Cổ Phiếu Đề Kháng & Dẫn Sóng (Resilient Leaders)":
-        tab11, tab10, tab1, tab9, tab2, tab7, tab3, tab8, tab4, tab5, tab6 = st.tabs([
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
+    # Khởi tạo 5 Bước SOP Tác Chiến theo Hành Trình Giao Dịch Tuần Tự
+    step_titles = {
+        "step1": "🚦 BƯỚC 1: Thị Trường & Ngành",
+        "step2": "🎯 BƯỚC 2: Tầm Soát Dẫn Sóng",
+        "step3": f"🔬 BƯỚC 3: Phân Tích Đa Tầng & AI ({selected_symbol})",
+        "step4": f"🛡️ BƯỚC 4: Đi Tiền & Rủi Ro ({selected_symbol})",
+        "step5": "💼 BƯỚC 5: Sổ Lệnh Thực Chiến",
+    }
+
+    if mode == "🎯 BƯỚC 2: Tầm Soát Dẫn Sóng":
+        step2_tab, step3_tab, step4_tab, step5_tab, step1_tab = st.tabs([
+            step_titles["step2"], step_titles["step3"], step_titles["step4"], step_titles["step5"], step_titles["step1"]
         ])
-    elif mode == "Đọc Nến Hằng Ngày (Bar-by-Bar)":
-        tab10, tab11, tab1, tab9, tab2, tab7, tab3, tab8, tab4, tab5, tab6 = st.tabs([
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
+    elif mode == "🔬 BƯỚC 3: Phân Tích Đa Tầng & AI":
+        step3_tab, step4_tab, step5_tab, step1_tab, step2_tab = st.tabs([
+            step_titles["step3"], step_titles["step4"], step_titles["step5"], step_titles["step1"], step_titles["step2"]
         ])
-    elif mode == "Xoay Vòng Dòng Tiền & Nhóm Ngành":
-        tab9, tab11, tab10, tab1, tab2, tab7, tab3, tab8, tab4, tab5, tab6 = st.tabs([
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
+    elif mode == "🛡️ BƯỚC 4: Đi Tiền & Rủi Ro":
+        step4_tab, step5_tab, step1_tab, step2_tab, step3_tab = st.tabs([
+            step_titles["step4"], step_titles["step5"], step_titles["step1"], step_titles["step2"], step_titles["step3"]
         ])
-    elif mode == "Quản lý Danh mục & Vị thế":
-        tab8, tab11, tab10, tab9, tab1, tab2, tab7, tab3, tab4, tab5, tab6 = st.tabs([
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
-        ])
-    elif mode == "Bộ lọc Cổ Phiếu Trên MA100 & MA200":
-        tab7, tab11, tab10, tab9, tab3, tab1, tab2, tab4, tab5, tab6, tab8 = st.tabs([
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
-        ])
-    elif mode == "Backtest & Thống Kê Xác Suất":
-        tab6, tab11, tab10, tab9, tab1, tab2, tab3, tab4, tab5, tab7, tab8 = st.tabs([
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
-        ])
-    elif mode == "Bộ lọc Cổ Phiếu Tạo Đáy Trước VN-Index":
-        tab5, tab11, tab10, tab9, tab1, tab2, tab3, tab4, tab6, tab7, tab8 = st.tabs([
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
-        ])
-    elif mode == "Bộ lọc NN Mua Ròng & Cầu Chủ Động Tuần":
-        tab4, tab11, tab10, tab9, tab5, tab1, tab2, tab3, tab6, tab7, tab8 = st.tabs([
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
-        ])
-    elif mode == "Bộ lọc quét thị trường Screener":
-        tab3, tab11, tab10, tab9, tab7, tab5, tab4, tab1, tab2, tab6, tab8 = st.tabs([
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
+    elif mode == "💼 BƯỚC 5: Sổ Lệnh Thực Chiến":
+        step5_tab, step1_tab, step2_tab, step3_tab, step4_tab = st.tabs([
+            step_titles["step5"], step_titles["step1"], step_titles["step2"], step_titles["step3"], step_titles["step4"]
         ])
     else:
-        tab1, tab11, tab10, tab9, tab2, tab3, tab4, tab5, tab6, tab7, tab8 = st.tabs([
-            f"📊 Tab 1: Phân Tích Đa Tầng ({selected_symbol})",
-            "🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng",
-            "🔍 Tab 10: Soi Nến Hằng Ngày",
-            "🗺️ Tab 9: Xoay Vòng Dòng Tiền & Ngành",
-            f"⏱️ Tab 2: Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
-            "🔍 Tab 3: Bảng Quét Tín Hiệu VSA - VCP",
-            "🌊 Tab 4: Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần",
-            "🚀 Tab 5: Cổ Phiếu Tạo Đáy Trước VN-Index",
-            "🎯 Tab 6: Backtest & Thống Kê Xác Suất",
-            "📈 Tab 7: Cổ Phiếu Trên MA100 & MA200",
-            "💼 Tab 8: Sổ Lệnh & Vị Thế Thực Tế",
+        step1_tab, step2_tab, step3_tab, step4_tab, step5_tab = st.tabs([
+            step_titles["step1"], step_titles["step2"], step_titles["step3"], step_titles["step4"], step_titles["step5"]
         ])
+
+    with step1_tab:
+        tab9, sub_regime = st.tabs([
+            "🗺️ Bản Đồ Xoay Vòng Dòng Tiền & Ngành (RRG)",
+            "🚦 Sức Khỏe Thị Trường VN-Index (Market Regime)",
+        ])
+        with sub_regime:
+            st.markdown("### 🚦 Báo Cáo Sức Khỏe Thị Trường VN-Index (Market Regime)")
+            st.markdown(
+                """
+                **Hệ thống giám sát vĩ mô William O'Neil & Sức khỏe thị trường:**
+                - **Đếm Ngày Phân Phối (Distribution Days):** Theo dõi số phiên giảm điểm kèm khối lượng lớn trong chuỗi 25 phiên gần nhất.
+                - **Tỷ Lệ Độ Rộng Thị Trường (Market Breadth):** % cổ phiếu nằm trên MA20 (ngắn hạn), MA50 (trung hạn) và MA200 (dài hạn).
+                - **Chiến lược phân bổ tài sản:**
+                  * 🟢 **ĐÈN XANH (0–2 Ngày PP):** Thị trường thuận lợi, mở mua 80–100% tỷ trọng danh mục.
+                  * 🟡 **ĐÈN VÀNG (3–4 Ngày PP):** Thị trường phân hóa, chỉ giải ngân 30–50% tỷ trọng vào các cổ phiếu có nền VCP chặt chẽ.
+                  * 🔴 **ĐÈN ĐỎ (≥ 5 Ngày PP):** Áp lực bán tháo lớn, **TẠM DỪNG MUA MỚI**, ưu tiên phòng thủ tiền mặt và quản trị vị thế.
+                """
+            )
+            c_r1, c_r2, c_r3 = st.columns(3)
+            with c_r1:
+                st.metric("Ngày Phân Phối (25P)", f"{market_regime_info.get('dist_days', 0)} ngày")
+            with c_r2:
+                st.metric("% CP > MA50", f"{market_regime_info.get('above_ma50_pct', 0.0):.1f}%")
+            with c_r3:
+                st.metric("% CP > MA20", f"{market_regime_info.get('above_ma20_pct', 0.0):.1f}%")
+
+    with step2_tab:
+        tab11, tab3, tab5, tab4, tab7 = st.tabs([
+            "🛡️ Cổ Phiếu Đề Kháng & Radar T+5",
+            "🔍 Bảng Quét Tín Hiệu VSA - VCP",
+            "🚀 Cổ Phiếu Tạo Đáy Trước VN-Index",
+            "🌊 NN Mua Ròng & Cầu Chủ Động Tuần",
+            "📈 Cổ Phiếu Trên MA100 & MA200",
+        ])
+
+    with step3_tab:
+        tab1, tab2, tab10 = st.tabs([
+            f"📊 Phân Tích Đa Tầng D1 ({selected_symbol})",
+            f"⏱️ Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
+            f"🔍 Soi Nến Bar-by-Bar & AI Multi-Agent ({selected_symbol})",
+        ])
+
+    with step4_tab:
+        tab_risk_sizing, tab6 = st.tabs([
+            f"🧮 Quản Trị Rủi Ro & Định Cỡ Vị Thế ({selected_symbol})",
+            "🎯 Backtest & Thống Kê Xác Suất",
+        ])
+        with tab_risk_sizing:
+            st.markdown(f"### 🧮 Quản Trị Rủi Ro & Kế Hoạch Đi Tiền 4 Bước: **{selected_symbol}**")
+            st.caption("Công cụ tính toán khối lượng cổ phiếu theo nguyên tắc bảo toàn vốn (lô chẵn 100 CP, rủi ro cố định ≤ 1.5% NAV) và bảng kế hoạch giải ngân/chốt lời 4 bước.")
+            sdf_risk = load_stock_data(selected_symbol, data_dir=Path(data_dir_input))
+            if sdf_risk is not None and not sdf_risk.empty:
+                sdf_analyzed = analyze_vsa(sdf_risk)
+                render_risk_management_tool(sdf_analyzed, selected_symbol)
+            else:
+                st.warning(f"Không thể tải dữ liệu cổ phiếu {selected_symbol}.")
+
+    with step5_tab:
+        tab8, tab_wl_mgr = st.tabs([
+            "💼 Sổ Lệnh & Vị Thế Thực Tế",
+            "⭐ Quản Lý Danh Mục Theo Dõi (Watchlist)",
+        ])
+        with tab_wl_mgr:
+            st.markdown("### ⭐ Danh Mục Theo Dõi Nhanh (Watchlist)")
+            st.caption("Quản lý danh sách các mã cổ phiếu đang quan tâm để chuyển nhanh trạng thái phân tích.")
+            wl_items = get_watchlist()
+            if wl_items:
+                st.write(f"Đang có **{len(wl_items)}** mã trong danh sách theo dõi:")
+                for w_sym in wl_items:
+                    wc1, wc2, wc3 = st.columns([2, 2, 6])
+                    with wc1:
+                        st.markdown(f"**{w_sym}**")
+                    with wc2:
+                        if st.button(f"🔍 Chọn {w_sym}", key=f"step5_sel_wl_{w_sym}"):
+                            st.session_state["selected_symbol"] = w_sym
+                            st.rerun()
+                    with wc3:
+                        if st.button(f"🗑️ Xóa", key=f"step5_del_wl_{w_sym}"):
+                            remove_from_watchlist(w_sym)
+                            st.rerun()
+            else:
+                st.info("Chưa có mã nào trong Watchlist. Hãy bấm nút '⭐ Thêm vào Watchlist' ở Bước 3 để lưu mã.")
 
     # ==========================================================================
     # TAB 1: PHÂN TÍCH ĐA TẦNG (CHI TIẾT TỪNG MÃ)

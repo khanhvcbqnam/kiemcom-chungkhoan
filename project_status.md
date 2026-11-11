@@ -13,10 +13,10 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 ├── .streamlit\                     # Cấu hình giao diện Streamlit Server
 │   └── config.toml                 # Cấu hình Dark Theme chuẩn (tương phản cao, chữ sáng rõ nét)
 ├── config.py                       # Cấu hình hằng số định lượng, từ điển ánh xạ cột & chú giải 9 nhãn VSA
-├── app.py                          # Giao diện WebApp Streamlit (Dark Fintech Theme - 11 Tab chuyên sâu & Lọc ngày quá khứ)
+├── app.py                          # Giao diện WebApp Streamlit (Hành Trình Giao Dịch Tuần Tự 5 Bước SOP Chuẩn)
 ├── requirements.txt                # Danh sách thư viện phụ thuộc (pandas, numpy, plotly, streamlit, openpyxl)
 ├── project_status.md               # Tài liệu tổng hợp hiện trạng kiến trúc, dữ liệu, tính năng & Hướng dẫn sử dụng
-├── quy_trinh_khai_thac_co_phieu.md # Tài liệu Quy trình khai thác & Giao dịch định lượng SOP chuẩn hóa 6 giai đoạn
+├── quy_trinh_khai_thac_co_phieu.md # Tài liệu Quy trình khai thác & Giao dịch định lượng SOP chuẩn hóa 5 Bước
 ├── start_remote.bat                # Script 1-Click khởi động server Streamlit & kích hoạt Cloudflare Tunnel truy cập từ xa
 ├── run_local.bat                   # Script 1-Click khởi động ứng dụng chạy nội bộ (Local) & tự mở trình duyệt
 ├── tools\                          # Thư mục công cụ tiện ích
@@ -54,6 +54,40 @@ d:\Antigravyti\Kiemcom_chungkhoan\
         ├── agent_quant_diagnostician.py # Agent 1: Chẩn đoán Số liệu & Trích xuất Fact Sheet (Thuần số học)
         ├── agent_wyckoff_strategist.py  # Agent 2 & 3: Chiến Lược Gia Wyckoff & Phản Biện Rủi Ro (Dual-View)
         └── agent_executive_reporter.py  # Agent 4: Giám Đốc Điều Hành, Khóa 4 Tham Số Giao Dịch & Render DOCX/MD
+```
+
+---
+
+## 1.1. SƠ ĐỒ HÀNH TRÌNH GIAO DỊCH TUẦN TỰ 5 BƯỚC (5-STEP SOP WORKFLOW)
+
+```text
+🚦 BƯỚC 1: Thị Trường & Ngành (Market & Sector Macro)
+  ├── Sub-tab 1: 🚦 Trạng Thái VN-Index & Phân Bổ NAV (Đèn giao thông, Ngày phân phối 25P, % CP > MA20/MA50)
+  └── Sub-tab 2: 🗺️ Xoay Vòng Dòng Tiền 13 Nhóm Ngành (RRG RS-Ratio vs RS-Momentum, Leading/Improving)
+       │
+       ▼
+🎯 BƯỚC 2: Tầm Soát Dẫn Sóng (Screening & Leadership - 5 Bộ Lọc Tinh Hoa)
+  ├── Sub-tab 1: 🛡️ Đề Kháng & Radar T+5 (Cổ phiếu giữ nền khi VNI đỏ, Kiểm chứng Bứt phá vs Bán bù)
+  ├── Sub-tab 2: 🎯 Quét Tín Hiệu VSA - VCP (LPS sau SOS, Test Cung, No Supply, EVR-A)
+  ├── Sub-tab 3: 🏆 Cổ Phiếu Tạo Đáy Trước VN-Index (Dừng rơi trước VNI >= 3 phiên)
+  ├── Sub-tab 4: 🌊 Khối Ngoại Mua Ròng & Cầu Chủ Động Tuần (CVD & Delta tích lũy dương)
+  └── Sub-tab 5: 📈 Cổ Phiếu Nằm Trên MA100 & MA200 (Stage 2 Uptrend Minervini & Weinstein)
+       │
+       ▼
+🔬 BƯỚC 3: Phân Tích Đa Tầng & AI (Deep-Dive & AI Multi-Agent)
+  ├── Sub-tab 1: 📊 Biểu Đồ 4 Tầng D1 & Điểm Confluence (Nến-VCP-VSA, Mansfield RS, Khối Ngoại, CVD)
+  ├── Sub-tab 2: ⏱️ Đa Khung Thời Gian W1 vs D1 (Bảo vệ lưng W1, Điểm vào D1)
+  └── Sub-tab 3: 🔍 Soi Nến Bar-by-Bar & AI Wyckoff Multi-Agent (Hội đồng 4 Agent & Playbook T+10..T+20)
+       │
+       ▼
+🛡️ BƯỚC 4: Đi Tiền & Rủi Ro (Position Sizing & Risk Management)
+  ├── Sub-tab 1: 🧮 Định Cỡ Vị Thế & Kế Hoạch 4 Bước (Tính lô chẵn 100 CP theo rủi ro <= 1.5% NAV)
+  └── Sub-tab 2: 🎯 Kiểm Thử & Xác Suất Lịch Sử (Backtest Engine Win Rate %, TP1/TP2/SL)
+       │
+       ▼
+💼 BƯỚC 5: Sổ Lệnh Thực Chiến (Portfolio Tracking & Watchlist)
+  ├── Sub-tab 1: 💼 Sổ Lệnh & Vị Thế Thực Tế (Tự động tính PnL & Cảnh báo chạm TP1/TP2/SL)
+  └── Sub-tab 2: ⭐ Quản Lý Danh Mục Theo Dõi (Watchlist Manager)
 ```
 
 ---

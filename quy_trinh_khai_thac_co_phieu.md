@@ -1,90 +1,84 @@
 # 📖 QUY TRÌNH KHAI THÁC & GIAO DỊCH CỔ PHIẾU ĐỊNH LƯỢNG (SOP)
 ## DỰ ÁN HỆ THỐNG GIAO DỊCH VSA - VCP - WYCKOFF "KIEMCOM_CHUNGKHOAN"
 
-> **Phiên bản tài liệu:** 1.0 (Hệ thống 10 Tab Nghiệp Vụ Hoàn Chỉnh)  
-> **Cập nhật lần cuối:** 08/11/2026  
+> **Phiên bản tài liệu:** 2.0 (Kiến Trúc Hành Trình Giao Dịch Tuần Tự 5 Bước SOP Chuẩn)  
+> **Cập nhật lần cuối:** 11/11/2026  
 > **Động cơ phân tích:** Dữ liệu EOD 1.546 mã FireAnt MetaKit (Giá, Khối ngoại, Cung cầu Orderflow)  
-> **Triết lý cốt lõi:** Phương pháp Top-Down Quantitative Wyckoff & Minervini (Thị Trường Chung $\rightarrow$ Nhóm Ngành $\rightarrow$ Cổ Phiếu $\rightarrow$ Nến Vi Mô $\rightarrow$ Quản Trị Danh Mục)
+> **Triết lý cốt lõi:** Phương pháp Top-Down Quantitative Wyckoff & Minervini (Thị Trường Chung $\rightarrow$ Nhóm Ngành $\rightarrow$ Cổ Phiếu $\rightarrow$ Nến Vi Mô & AI $\rightarrow$ Quản Trị Rủi Ro $\rightarrow$ Sổ Lệnh Thực Chiến)
 
 ---
 
 ## MỤC LỤC
-1. [Sơ Đồ Dòng Chảy Tác Chiến (Quantitative Flowchart)](#1-sơ-đồ-dòng-chảy-tác-chiến-quantitative-flowchart)
+1. [Sơ Đồ Dòng Chảy Tác Chiến (5-Step Quantitative Flowchart)](#1-sơ-đồ-dòng-chảy-tác-chiến-5-step-quantitative-flowchart)
 2. [Lịch Trình Thực Thi Hằng Ngày (Daily Execution Routine)](#2-lịch-trình-thực-thi-hằng-ngày-daily-execution-routine)
-3. [Chi Tiết Quy Trình 6 Giai Đoạn Khai Thác Cổ Phiếu](#3-chi-tiết-quy-trình-6-giai-đoạn-khai-thác-cổ-phiếu)
-   - [Giai Đoạn 0: Báo Cáo Sức Khỏe Thị Trường (Market Regime & Đèn Giao Thông)](#giai-đoạn-0-báo-cáo-sức-khỏe-thị-trường-market-regime--đèn-giao-thông)
-   - [Giai Đoạn 1: Định Vị Dòng Tiền Ngành & Ma Trận RRG (Tab 9)](#giai-đoạn-1-định-vị-dòng-tiền-ngành--ma-trận-rrg-tab-9)
-   - [Giai Đoạn 2: Phễu Lọc Cổ Phiếu Tinh Hoa Toàn Thị Trường (Tab 7, 5, 4, 3)](#giai-đoạn-2-phễu-lọc-cổ-phiếu-tinh-hoa-toàn-thị-trường-tab-7-5-4-3)
-   - [Giai Đoạn 3: Thẩm Định Đa Tầng & Chấm Điểm Confluence (Tab 1 & Tab 2)](#giai-đoạn-3-thẩm-định-đa-tầng--chấm-điểm-confluence-tab-1--tab-2)
-   - [Giai Đoạn 4: Soi Nến Vi Mô & Bắt Điểm Vào Lệnh Chuẩn (Tab 10)](#giai-đoạn-4-soi-nến-vi-mô--bắt-điểm-vào-lệnh-chuẩn-tab-10)
-   - [Giai Đoạn 5: Tính Toán Quy Mô Lệnh & Quản Trị Vị Thế Thực Tế (Tab 1 & Tab 8)](#giai-đoạn-5-tính-toán-quy-mô-lệnh--quản-trị-vị-thế-thực-tế-tab-1--tab-8)
+3. [Chi Tiết Quy Trình 5 Bước SOP Khai Thác Cổ Phiếu](#3-chi-tiết-quy-trình-5-bước-sop-khai-thác-cổ-phiếu)
+   - [BƯỚC 1: Thị Trường & Ngành (Market & Sector Macro)](#bước-1-thị-trường--ngành-market--sector-macro)
+   - [BƯỚC 2: Tầm Soát Dẫn Sóng (Screening & Leadership)](#bước-2-tầm-soát-dẫn-sóng-screening--leadership)
+   - [BƯỚC 3: Phân Tích Đa Tầng & AI (Deep-Dive & AI Multi-Agent)](#bước-3-phân-tích-đa-tầng--ai-deep-dive--ai-multi-agent)
+   - [BƯỚC 4: Đi Tiền & Rủi Ro (Position Sizing & Risk Management)](#bước-4-đi-tiền--rủi-ro-position-sizing--risk-management)
+   - [BƯỚC 5: Sổ Lệnh Thực Chiến (Portfolio Tracking & Watchlist)](#bước-5-sổ-lệnh-thực-chiến-portfolio-tracking--watchlist)
 4. [Bảng Cheat-Sheet: 9 Nhãn Nến VSA Wyckoff & Hành Động Giao Dịch](#4-bảng-cheat-sheet-9-nhãn-nến-vsa-wyckoff--hành-động-giao-dịch)
 5. [Bảng Checklist 1 Phút Trước Khi Đặt Lệnh (Pre-Flight Checklist)](#5-bảng-checklist-1-phút-trước-khi-đặt-lệnh-pre-flight-checklist)
 6. [Nhật Ký Nâng Cấp & Lộ Trình Phát Triển Tương Lai](#6-nhật-ký-nâng-cấp--lộ-trình-phát-triển-tương-lai)
 
 ---
 
-## 1. SƠ ĐỒ DÒNG CHẢY TÁC CHIẾN (QUANTITATIVE FLOWCHART)
+## 1. SƠ ĐỒ DÒNG CHẢY TÁC CHIẾN (5-STEP QUANTITATIVE FLOWCHART)
 
 ```mermaid
 flowchart TD
-    Start(["⏰ 15:15 Hằng ngày: Cập nhật dữ liệu FireAnt EOD"]) --> Step0
+    Start(["⏰ 15:15 Hằng ngày: Cập nhật dữ liệu FireAnt EOD"]) --> Step1
     
-    subgraph S0 ["GIAI ĐOẠN 0: BỘ LỌC THỊ TRƯỜNG CHUNG"]
-        Step0["🚦 Kiểm tra Đèn Tín Hiệu & Ngày Phân Phối VN-Index"]
-        Step0 --> CheckRegime{"Đèn màu gì?"}
-        CheckRegime -- "🔴 ĐÈN ĐỎ (≥ 5 Ngày PP)" --> ActionRed["🚨 DỪNG MUA MỚI<br>Chốt lời / Hạ tỷ trọng / Phòng thủ tiền mặt"]
-        CheckRegime -- "🟡 ĐÈN VÀNG (3 - 4 Ngày PP)" --> ActionYellow["⚠️ Mua thăm dò tỷ trọng nhỏ (30 - 50% NAV)<br>Ưu tiên cổ phiếu VCP chặt chẽ"]
-        CheckRegime -- "🟢 ĐÈN XANH (0 - 2 Ngày PP)" --> ActionGreen["✅ MÔI TRƯỜNG AN TOÀN<br>Mở mua 100% tỷ trọng danh mục"]
-    end
-
-    ActionGreen --> Step1
-    ActionYellow --> Step1
-
-    subgraph S1 ["GIAI ĐOẠN 1: ĐỊNH VỊ DÒNG TIỀN THEO NGÀNH (TAB 9)"]
-        Step1["🗺️ Ma Trận RRG & 13 Nhóm Ngành"]
-        Step1 --> FilterSector["Lọc Ngành ở pha: 🟢 Leading & 🔵 Improving<br>Loại bỏ: 🔴 Lagging & 🟡 Weakening"]
-        FilterSector --> PickTopSector["Bấm chọn ngành dẫn đầu ➔ Xem Top cổ phiếu có RS cao nhất"]
+    subgraph B1 ["🚦 BƯỚC 1: THỊ TRƯỜNG & NGÀNH"]
+        Step1["1. Đèn Tín Hiệu & Ngày Phân Phối VN-Index"]
+        Step1 --> CheckRegime{"Đèn màu gì?"}
+        CheckRegime -- "🔴 ĐÈN ĐỎ (≥ 5 Ngày PP)" --> ActionRed["🚨 DỪNG MUA MỚI<br>Phòng thủ tiền mặt / Quản trị vị thế mở"]
+        CheckRegime -- "🟡 ĐÈN VÀNG (3 - 4 Ngày PP)" --> ActionYellow["⚠️ Thăm dò tỷ trọng nhỏ (30 - 50% NAV)<br>Ưu tiên nền VCP chặt"]
+        CheckRegime -- "🟢 ĐÈN XANH (0 - 2 Ngày PP)" --> ActionGreen["✅ MÔI TRƯỜNG AN TOÀN<br>Mở mua 80 - 100% tỷ trọng"]
+        ActionGreen --> Step1_RRG["2. Ma Trận RRG & 13 Nhóm Ngành"]
+        ActionYellow --> Step1_RRG
+        Step1_RRG --> PickTopSector["Lọc Ngành ở pha: 🟢 Leading & 🔵 Improving<br>Bấm chọn ngành dẫn đầu ➔ Xem Top cổ phiếu có RS cao nhất"]
     end
 
     PickTopSector --> Step2
 
-    subgraph S2 ["GIAI ĐOẠN 2: PHỄU LỌC 4 TẦNG (TAB 7, 5, 4, 3)"]
-        Step2["1. Tab 7: Stage 2 Uptrend (Giá > MA100 & MA200)"]
-        Step2 --> Step2_1["2. Tab 5: Siêu cổ phiếu Tạo Đáy Trước VN-Index (≥ 3 phiên)"]
-        Step2_1 --> Step2_2["3. Tab 4: Nước Ngoài Mua Ròng & Cầu Chủ Động Tuần (CVD > 0)"]
-        Step2_2 --> Step2_3["4. Tab 3: Điểm nổ VSA (LPS, Test Cung, VCP Breakout)"]
+    subgraph B2 ["🎯 BƯỚC 2: TẦM SOÁT DẪN SÓNG (5 PHỄU LỌC TINH HOA)"]
+        Step2["1. 🛡️ Cổ Phiếu Đề Kháng & Radar T+5 (Tỷ lệ giữ nhịp ≥ 75%, Higher Low)"]
+        Step2 --> Step2_1["2. 🔍 Quét Tín Hiệu VSA - VCP (LPS sau SOS, Test Cung, No Supply)"]
+        Step2_1 --> Step2_2["3. 🚀 Siêu Cổ Phiếu Tạo Đáy Trước VN-Index (≥ 1 đến ≥ 3 phiên)"]
+        Step2_2 --> Step2_3["4. 🌊 Nước Ngoài Mua Ròng & Cầu Chủ Động Tuần (CVD > 0)"]
+        Step2_3 --> Step2_4["5. 📈 Kênh Xu Hướng Trung - Dài Hạn (Close > MA100 & MA200)"]
     end
 
-    Step2_3 --> Step3
+    Step2_4 --> Step3
 
-    subgraph S3 ["GIAI ĐOẠN 3: THẨM ĐỊNH ĐA TẦNG & CHẤM ĐIỂM (TAB 1 & TAB 2)"]
-        Step3["🎯 Đọc Thẻ Khuyến Nghị & Phiếu Lệnh Tổng Hợp"]
+    subgraph B3 ["🔬 BƯỚC 3: PHÂN TÍCH ĐA TẦNG & AI"]
+        Step3["1. 📊 Biểu Đồ 4 Tầng D1 & Thẩm Định Confluence Score"]
         Step3 --> ConfluenceCheck{"Confluence Score?"}
         ConfluenceCheck -- "< 60 điểm" --> RejectStock["❌ Loại bỏ / Cho vào Watchlist theo dõi thêm"]
         ConfluenceCheck -- "60 - 74 điểm" --> BuySmall["🟡 MUA THĂM DÒ (30 - 50% vị thế)"]
         ConfluenceCheck -- "≥ 75 điểm" --> BuyStrong["🔥 MUA MẠNH (Đạt chuẩn 5 yếu tố)"]
-        BuyStrong --> W1_Check["Kiểm tra Tab 2: W1 Wyckoff Phase & Mansfield RS > 0"]
+        BuyStrong --> W1_Check["2. ⏱️ Đa Khung Thời Gian W1 vs D1 (W1 Uptrend & Mansfield RS > 0)"]
         BuySmall --> W1_Check
+        W1_Check --> BarByBar["3. 🔍 Soi Nến Bar-by-Bar & AI Wyckoff Multi-Agent (4 Agent + Playbook)"]
     end
 
-    W1_Check --> Step4
+    BarByBar --> Step4
 
-    subgraph S4 ["GIAI ĐOẠN 4: SOI NẾN VI MÔ BAR-BY-BAR (TAB 10)"]
-        Step4["🔍 Giải Mã Cấu Trúc Phiên Gần Nhất"]
-        Step4 --> WickAnalysis["Bóc tách: Effort vs Result, Close Pos %, Spread vs Vol"]
-        WickAnalysis --> ConfirmClean{"Cạn cung / Không có Vol phân phối ngầm?"}
-        ConfirmClean -- "Có No Demand / EVR-D / Upthrust" --> AbortBuy["⚠️ Hủy lệnh mua: Xuất hiện áp lực bán ngầm"]
-        ConfirmClean -- "Đạt chuẩn Test Cung / LPS / No Supply" --> Step5
+    subgraph B4 ["🛡️ BƯỚC 4: ĐI TIỀN & RỦI RO"]
+        Step4["1. 🧮 Định Cỡ Vị Thế (Lô 100 theo Rủi Ro ≤ 1.5% NAV, Max 25% NAV)"]
+        Step4 --> PlanSteps["2. 📋 Kế Hoạch 4 Bước: Entry ➔ TP1 (1:2) ➔ TP2 (1:3) ➔ Stop Loss (≤ -8%)"]
+        PlanSteps --> BacktestProb["3. 🎯 Backtest Xác Suất Thắng Lịch Sử (T+5, T+10, T+20, Realized R:R)"]
     end
 
-    Step5 --> S5_Done
+    BacktestProb --> Step5
 
-    subgraph S5 ["GIAI ĐOẠN 5: ĐI TIỀN & QUẢN TRỊ VỊ THẾ (TAB 1 & TAB 8)"]
-        S5_Done["🧮 Tính Position Sizing (Lô 100 theo 1.5% rủi ro NAV)"]
-        S5_Done --> LogOrder["💼 Ghi nhận vào Sổ Lệnh (Tab 8) với Entry, SL, TP1, TP2"]
-        LogOrder --> MonitorTrade["🔔 Tự động theo dõi: Chạm TP1 (Bán 50%), Chạm TP2 (Bán hết), Chạm SL (Cắt lỗ)"]
+    subgraph B5 ["💼 BƯỚC 5: SỔ LỆNH THỰC CHIẾN"]
+        Step5["1. 💼 Nhập Vị Thế Vào Sổ Lệnh (data/portfolio_positions.csv)"]
+        Step5 --> MonitorTrade["2. 🔔 Tự Động Bám Sát Lãi/Lỗ & Bật Đèn Cảnh Báo:<br>🎯 Chạm TP1 (Bán 50%) | 🚀 Chạm TP2 (Bán hết) | 🚨 Chạm SL (Cắt lỗ)"]
+        MonitorTrade --> WatchlistSync["3. ⭐ Quản Lý Danh Mục Theo Dõi Nhanh (Watchlist)"]
     end
+```
 ```
 
 ---
@@ -93,17 +87,22 @@ flowchart TD
 
 | Khung Giờ | Giai Đoạn Tác Chiến | Thao Tác Cụ Thể Trên Ứng Dụng | Mục Tiêu Đầu Ra |
 | :--- | :--- | :--- | :--- |
-| **15:15 – 15:45**<br>*(Sau giờ đóng cửa)* | **Quét Thị Trường & Lọc Cổ Phiếu Mới** | 1. Đọc đèn giao thông VN-Index.<br>2. Xem Tab 9 RRG tìm ngành hút tiền.<br>3. Chạy Tab 3, Tab 4, Tab 5, Tab 7. | Lập danh sách ngắn (Shortlist) gồm **3 – 5 mã tiềm năng nhất**. |
-| **15:45 – 16:30**<br>*(Phân tích chuyên sâu)* | **Thẩm Định & Lập Kế Hoạch Lệnh** | 1. Soi Tab 1 & Tab 2 (Score $\ge 75$đ).<br>2. Soi Tab 10 kiểm tra nỗ lực vs kết quả.<br>3. Nhập NAV vào công cụ Position Sizing. | Xác định trước: **Giá Entry, Giá SL, Giá TP và Số lượng CP cần mua**. |
+| **15:15 – 15:45**<br>*(Sau giờ đóng cửa)* | **BƯỚC 1: Thị Trường & Ngành**<br>➔ **BƯỚC 2: Tầm Soát Dẫn Sóng** | 1. Đọc đèn giao thông VN-Index & Phân bổ NAV.<br>2. Xem RRG tìm ngành Leading/Improving.<br>3. Quét 5 phễu lọc: Đề kháng & Radar T+5, VSA-VCP, Tạo đáy trước VNI, Khối ngoại & CVD, MA100/200. | Lập danh sách ngắn (Shortlist) gồm **3 – 5 mã tiềm năng nhất**. |
+| **15:45 – 16:30**<br>*(Phân tích chuyên sâu)* | **BƯỚC 3: Phân Tích Đa Tầng & AI**<br>➔ **BƯỚC 4: Đi Tiền & Rủi Ro** | 1. Soi biểu đồ 4 tầng D1, đa khung W1 & Confluence Score ($\ge 75$đ).<br>2. Soi Bar-by-bar và chạy AI Wyckoff Multi-Agent + Playbook.<br>3. Nhập NAV vào công cụ Position Sizing (rủi ro $\le 1.5\%$).<br>4. Kiểm chứng xác suất tại tab Backtest. | Xác định trước: **Giá Entry, Giá SL, Giá TP và Số lượng CP cần mua**. |
 | **08:45 – 09:00**<br>*(Trước phiên ATO hôm sau)* | **Rà Soát Pre-Market & Đặt Lệnh** | 1. Đối chiếu tin tức vĩ mô / diễn biến chứng khoán thế giới.<br>2. Cài sẵn lệnh điều kiện (Stop-Limit / OCO nếu có) trên app chứng khoán. | Tâm thế chủ động, không bị cuốn vào bảng điện nhảy giá. |
-| **09:00 – 14:30**<br>*(Trong phiên giao dịch)* | **Giám Sát Vị Thế & Khớp Lệnh** | 1. Khi lệnh khớp, vào **Tab 8** nhấn `➕ Thêm Vị Thế` để lưu vào sổ lệnh.<br>2. Quan sát cảnh báo chạm TP1 / TP2 / SL. | Kỷ luật tuân thủ ngưỡng cắt lỗ và chốt lời tự động. |
+| **09:00 – 14:30**<br>*(Trong phiên giao dịch)* | **BƯỚC 5: Sổ Lệnh Thực Chiến** | 1. Khi lệnh khớp, vào **Bước 5** nhấn `➕ Thêm Vị Thế` để lưu vào sổ lệnh.<br>2. Quan sát cảnh báo tự động chạm TP1 / TP2 / SL. | Kỷ luật tuân thủ ngưỡng cắt lỗ và chốt lời tự động. |
 
 ---
 
-## 3. CHI TIẾT QUY TRÌNH 6 GIAI ĐOẠN KHAI THÁC CỔ PHIẾU
+## 3. CHI TIẾT QUY TRÌNH HÀNH TRÌNH GIAO DỊCH TUẦN TỰ 5 BƯỚC (5-STEP SOP WORKFLOW)
 
-### GIAI ĐOẠN 0: BÁO CÁO SỨC KHỎE THỊ TRƯỜNG (MARKET REGIME & ĐÈN GIAO THÔNG)
-* **Vị trí trên giao diện:** Nằm tại phần đầu Sidebar và Thẻ tóm tắt trên đầu trang (Module: [`src/market_regime.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/market_regime.py)).
+### 🚦 BƯỚC 1: THỊ TRƯỜNG & NGÀNH (MARKET & SECTOR MACRO)
+* **Vị trí trên giao diện:** **Bước 1: 🚦 Thị Trường & Ngành**
+  - Sub-tab 1: **🚦 Trạng Thái VN-Index & Phân Bổ NAV**
+  - Sub-tab 2: **🗺️ Xoay Vòng Dòng Tiền 13 Nhóm Ngành (RRG)**
+* **Mục tiêu:** Xác định bối cảnh vĩ mô dòng tiền (Market Regime) và định vị các nhóm ngành đang hút tiền mạnh nhất (Leading / Improving) trước khi chọn cổ phiếu.
+
+#### A. Trạng Thái Thị Trường & Đèn Giao Thông VN-Index:
 * **Cơ chế định lượng:**
   - Hệ thống tự động quét 25 phiên giao dịch gần nhất của `VNINDEX`.
   - Một phiên được tính là **Ngày Phân Phối (Distribution Day)** khi:
@@ -114,12 +113,7 @@ flowchart TD
   - 🟡 **ĐÈN VÀNG (3 – 4 ngày phân phối):** Thị trường bắt đầu có áp lực chốt lời, phân hóa mạnh. Tỷ lệ phân bổ: **50% Cổ phiếu / 50% Tiền mặt**.
   - 🔴 **ĐÈN ĐỎ ($\ge 5$ ngày phân phối):** Phân phối diện rộng, rủi ro điều chỉnh sâu cận kề. Tỷ lệ phân bổ: **0% - 20% Cổ phiếu / 80% - 100% Tiền mặt**. Tuyệt đối không mở vị thế mới!
 
-> *<!-- Placeholder: Chèn ảnh chụp giao diện Khung Đèn Giao Thông VN-Index tại đây -->*
-
----
-
-### GIAI ĐOẠN 1: ĐỊNH VỊ DÒNG TIỀN NGÀNH & MA TRẬN RRG (TAB 9)
-* **Vị trí trên giao diện:** **Tab 9: 🗺️ Xoay Vòng Dòng Tiền & Ngành** (Module: [`src/sector_rotation.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/sector_rotation.py)).
+#### B. Định Vị Dòng Tiền Ngành & Ma Trận RRG:
 * **Nguyên lý RRG (Relative Rotation Graph):**
   - **Trục hoành ($X$):** $RS\text{-Ratio} = \text{Tỷ số sức mạnh của nhóm ngành so với VN-Index}$ (Chu kỳ 50 phiên).
   - **Trục tung ($Y$):** $RS\text{-Momentum} = \text{Đà tăng tốc của sức mạnh tương đối trong 5 phiên gần nhất}$.
@@ -128,35 +122,46 @@ flowchart TD
   2. 🔵 **Nhóm Cải Thiện (Improving):** $RS\text{-Ratio} \le 0$ nhưng $RS\text{-Momentum} > 0$. Dòng tiền thông minh bắt đầu đổ vào sau nhịp tạo đáy dài hạn. **$\rightarrow$ Canh gom sớm tại nền tích lũy.**
   3. 🟡 **Nhóm Suy Yếu (Weakening):** Đã qua giai đoạn tăng nóng, đà tăng chậm lại. **$\rightarrow$ Canh chốt lời từng phần, không mua mới.**
   4. 🔴 **Nhóm Tụt Hậu (Lagging):** Dòng tiền tháo chạy, yếu hơn thị trường chung. **$\rightarrow$ Tuyệt đối tránh xa, không bắt đáy.**
-* **Thao tác khai thác:** Nhấp chọn vào nhóm ngành đang ở pha Leading (Ví dụ: `Chứng Khoán`, `Thép`, hay `Bất Động Sản KCN`), bảng phía dưới sẽ liệt kê các cổ phiếu mạnh nhất trong ngành đó xếp theo Mansfield RS giảm dần. Bấm nút **`🔍 Soi {Mã}`** để chuyển thẳng sang Tab 1.
-
-> *<!-- Placeholder: Chèn ảnh chụp Biểu đồ Ma Trận RRG 4 Góc Phần Tư tại đây -->*
+* **Thao tác khai thác:** Nhấp chọn vào nhóm ngành đang ở pha Leading (Ví dụ: `Chứng Khoán`, `Thép`, hay `Bất Động Sản KCN`), bảng phía dưới sẽ liệt kê các cổ phiếu mạnh nhất trong ngành đó xếp theo Mansfield RS giảm dần. Bấm nút **`🔍 Soi {Mã}`** để chuyển thẳng sang Bước 3.
 
 ---
 
-### GIAI ĐOẠN 2: PHỄU LỌC CỔ PHIẾU TINH HOA TOÀN THỊ TRƯỜNG (TAB 7, 5, 4, 3)
-* **Mục tiêu:** Tầm soát từ 1.546 mã nhị phân EOD, chọn ra các viên ngọc quý bằng 4 bộ lọc chuyên biệt:
+### 🎯 BƯỚC 2: TẦM SOÁT DẪN SÓNG (SCREENING & LEADERSHIP - 5 BỘ LỌC TINH HOA)
+* **Vị trí trên giao diện:** **Bước 2: 🎯 Tầm Soát Dẫn Sóng**
+  - Sub-tab 1: **🛡️ Đề Kháng & Radar T+5** (Module: [`src/resilient_scanner.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/resilient_scanner.py))
+  - Sub-tab 2: **🎯 Quét Tín Hiệu VSA - VCP** (Module: [`src/vsa_vcp_screener.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/vsa_vcp_screener.py))
+  - Sub-tab 3: **🏆 Cổ Phiếu Tạo Đáy Trước VN-Index**
+  - Sub-tab 4: **🌊 Khối Ngoại Mua Ròng & Cầu Chủ Động Tuần (CVD)**
+  - Sub-tab 5: **📈 Cổ Phiếu Nằm Trên MA100 & MA200**
+* **Mục tiêu:** Tầm soát từ 1.546 mã nhị phân EOD, chọn ra các viên ngọc quý bằng 5 phễu lọc chuyên biệt:
 
-1. **Bộ Lọc 1 (Tab 7 — Cổ Phiếu Trên MA100 & MA200):**
-   - Đảm bảo cổ phiếu nằm trong chu kỳ tăng trưởng trung - dài hạn (Stage 2 Uptrend của Stan Weinstein & Mark Minervini).
-   - Điều kiện bắt buộc: $\text{Close} > MA100$ và $\text{Close} > MA200$.
-2. **Bộ Lọc 2 (Tab 5 — Cổ Phiếu Tạo Đáy Trước VN-Index):**
-   - Dò tìm các "siêu cổ phiếu" có dấu ấn Smart Money đỡ giá: Cổ phiếu ngừng rơi và tạo đáy trước VN-Index $\ge 3$ phiên, bật tăng trở lại trong khi VN-Index vẫn còn đang giảm điểm (`holds_bottom = True`).
-3. **Bộ Lọc 3 (Tab 4 — NN Mua Ròng & Cầu Chủ Động Tuần):**
-   - Lọc các cổ phiếu có Khối ngoại mua ròng dương mạnh trong 5 phiên gần nhất.
-   - Kiểm tra **Volume Delta tích lũy (CVD)** dương: Lực đặt mua chủ động áp đảo lực đặt bán chủ động.
-4. **Bộ Lọc 4 (Tab 3 — Bảng Quét Tín Hiệu VSA - VCP):**
+1. **Bộ Lọc 1 (🛡️ Đề Kháng & Radar T+5):**
+   - Lọc các cổ phiếu giữ nền vững chắc, không giảm hoặc bật tăng xanh khi VN-Index đỏ lửa.
+   - Cơ chế Radar động: Tự động khóa mốc $T+0$ tại ngày quan sát (`as_of_date`), theo dõi $T+1 \to T+5$ kiểm chứng phân hóa:
+     * 🚀 `BỨT PHÁ DẪN SÓNG`: Tăng $\ge +5\%$ hoặc nổ nến SOS (Vol $\ge 1.4\times$, Close Pos $\ge 70\%$).
+     * ❌ `BÁN BÙ / LOẠI BỎ`: Thủng hỗ trợ đáy gần nhất hoặc gãy MA20 kèm Vol $\ge 1.2\times$.
+     * ⏳ `ĐANG THỬ LỬA`: Tiếp tục giữ vững nền giá an toàn.
+2. **Bộ Lọc 2 (🎯 Quét Tín Hiệu VSA - VCP):**
    - Quét tín hiệu nổ chuẩn:
      * 🟢 **`LPS (Sau SOS)`**: Điểm tựa mua đẹp nhất, xuất hiện sau cây nến bùng nổ SOS, khối lượng nhịp chỉnh cạn kiệt (`Vol Slope < 0`).
      * 🔵 **`Test Cung` / `No Supply`**: Phiên kiểm tra cung cuối cùng tại nền giá trước khi bứt phá.
      * 🔵 **`EVR-A`**: Nỗ lực hấp thụ nguồn cung trôi nổi tại hỗ trợ.
-
-> *<!-- Placeholder: Chèn ảnh chụp Bảng Quét Screener Tab 3 & Tab 5 tại đây -->*
+3. **Bộ Lọc 3 (🏆 Cổ Phiếu Tạo Đáy Trước VN-Index):**
+   - Dò tìm các "siêu cổ phiếu" có dấu ấn Smart Money đỡ giá: Cổ phiếu ngừng rơi và tạo đáy trước VN-Index $\ge 3$ phiên, bật tăng trở lại trong khi VN-Index vẫn còn đang giảm điểm (`holds_bottom = True`).
+4. **Bộ Lọc 4 (🌊 Khối Ngoại Mua Ròng & Cầu Chủ Động Tuần - CVD):**
+   - Lọc các cổ phiếu có Khối ngoại mua ròng dương mạnh trong 5 phiên gần nhất.
+   - Kiểm tra **Volume Delta tích lũy (CVD)** dương: Lực đặt mua chủ động áp đảo lực đặt bán chủ động.
+5. **Bộ Lọc 5 (📈 Cổ Phiếu Trên MA100 & MA200):**
+   - Đảm bảo cổ phiếu nằm trong chu kỳ tăng trưởng trung - dài hạn (Stage 2 Uptrend của Stan Weinstein & Mark Minervini).
+   - Điều kiện bắt buộc: $\text{Close} > MA100$ và $\text{Close} > MA200$.
 
 ---
 
-### GIAI ĐOẠN 3: THẨM ĐỊNH ĐA TẦNG & CHẤM ĐIỂM CONFLUENCE (TAB 1 & TAB 2)
-* **Vị trí trên giao diện:** **Tab 1: 📊 Phân Tích Đa Tầng** và **Tab 2: ⏱️ Đa Khung Thời Gian W1 vs D1** (Module: [`src/signal_generator.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/signal_generator.py)).
+### 🔬 BƯỚC 3: PHÂN TÍCH ĐA TẦNG & AI (DEEP-DIVE & AI MULTI-AGENT)
+* **Vị trí trên giao diện:** **Bước 3: 🔬 Phân Tích Đa Tầng & AI**
+  - Sub-tab 1: **📊 Biểu Đồ 4 Tầng D1 & Điểm Confluence**
+  - Sub-tab 2: **⏱️ Đa Khung Thời Gian W1 vs D1**
+  - Sub-tab 3: **🔍 Soi Nến Bar-by-Bar & AI Wyckoff Multi-Agent + Playbook**
 
 #### A. Khung Chấm Điểm Confluence Score (0 – 100 điểm)
 Hệ thống tự động tổng hợp 36 cột dữ liệu định lượng và chấm điểm theo 5 tiêu chuẩn khắt khe:
@@ -175,42 +180,28 @@ Hệ thống tự động tổng hợp 36 cột dữ liệu định lượng và
   - ⚪ **Từ 45 – 59 điểm (THEO DÕI):** Chưa đủ độ hội tụ; đưa vào Quick Watchlist (bấm nút `⭐ Thêm vào Watchlist`).
   - 🔴 **Dưới 45 điểm (BÁN / ĐỨNG NGOÀI):** Cổ phiếu yếu hoặc vi phạm xu hướng.
 
-#### B. Kiểm Tra Biểu Đồ Đa Tầng 4 Lớp:
+#### B. Kiểm Tra Biểu Đồ Đa Tầng 4 Lớp & Đa Khung W1 vs D1:
 1. **Lớp 1 (Nến OHLC + VSA + VCP):** Các vòng cung VCP phải siết chặt biên độ; không có nến cảnh báo `Upthrust (UT)` hay `EVR - Phân phối ngầm (EVR-D)`.
 2. **Lớp 2 (Mansfield RS):** Đường RS phải nằm trên đường 0 (tô màu xanh ngọc/xanh lá).
 3. **Lớp 3 (Khối ngoại):** Cột mua ròng chiếm ưu thế.
 4. **Lớp 4 (CVD & Cung Cầu):** Đường CVD tích lũy dốc lên đồng thuận với nhịp tăng giá.
+5. **Đa khung W1 vs D1:** Xu hướng Tuần (W1) làm kim chỉ nam bảo vệ lưng, điểm vào chi tiết thực thi tại Ngày (D1).
 
-> *<!-- Placeholder: Chèn ảnh chụp Thẻ Khuyến Nghị & Phiếu Lệnh Tổng Hợp Tab 1 tại đây -->*
-
----
-
-### GIAI ĐOẠN 4: SOI NẾN VI MÔ & BẮT ĐIỂM VÀO LỆNH CHUẨN (TAB 10)
-* **Vị trí trên giao diện:** **Tab 10: 🔍 Soi Nến Hằng Ngày (Bar-by-Bar)** (Module: [`src/candle_reader.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/candle_reader.py)).
-* **Mục tiêu:** Bóc tách phiên giao dịch gần nhất dưới kính hiển vi để tránh mua phải phiên phân phối ngầm hoặc bẫy tăng ảo.
-
-#### A. Bộ 4 Thẻ Đo Lường Vi Mô:
-1. **Biến Động Giá & Vị Trí Đóng Cửa (`Close Position`):**
-   $$\text{Close Position} = \frac{\text{Close} - \text{Low}}{\text{High} - \text{Low}} \times 100\%$$
-   - *Chuẩn điểm mua:* $\text{Close Position} \ge 65\%$ (đóng cửa nửa trên, phe mua làm chủ phiên).
-2. **Biên Độ Nến (`Spread Ratio` vs $MA20_{Spread}$):**
-   - Với phiên bùng nổ vượt nền (SOS): Biên độ phải **Rộng đột biến ($> 1.3\times$)**.
-   - Với phiên điều chỉnh rũ cung (LPS / No Supply): Biên độ phải **Nén siêu hẹp ($< 0.8\times$)**.
-3. **Khối Lượng Giao Dịch (`Vol Ratio` vs $MA20_{Vol}$):**
-   - Với nhịp điều chỉnh: Khối lượng bắt buộc phải **Cạn kiệt ($< 0.75\times$)** và thấp hơn phiên trước. Nếu nến giảm nhưng Vol cực đại ($> 1.8\times$) $\rightarrow$ Hủy lệnh mua ngay lập tức vì có lực xả hàng của tổ chức.
-4. **Tỷ Lệ Râu Nến (Wick Analysis):**
-   - Râu dưới dài ($> 35\%$ tổng biên độ): Thể hiện lực cầu bắt đáy rút chân mạnh mẽ.
-   - Râu trên dài ($> 40\%$ tổng biên độ): Cảnh báo lực cung chặn bán từ phía trên, không nên mua đuổi.
-
-#### B. Khung Callout Diễn Giải Hành Vi Cung Cầu Smart Money:
-Đọc kỹ lời bình luận tự động để nắm bắt ý đồ của "tay to": Xác nhận nỗ lực đẩy giá đã mang lại kết quả tăng xứng đáng (Effort vs Result thuận chiều) hay xuất hiện tín hiệu bất thường.
-
-> *<!-- Placeholder: Chèn ảnh chụp Bảng Giải Mã Cây Nến Tab 10 tại đây -->*
+#### C. Soi Nến Bar-by-Bar & Hội Đồng AI Wyckoff Multi-Agent:
+- **Bộ 4 Thẻ Vi Mô:** Vị trí đóng cửa (`Close Position`), Biên độ nến (`Spread Ratio`), Khối lượng nến (`Vol Ratio`), Tỷ lệ râu nến (Wick Analysis).
+- **Hội đồng AI Multi-Agent độc lập:**
+  * 🟢 Agent 1: Wyckoff & VSA Specialist.
+  * 🟡 Agent 2: Minervini VCP & Momentum Specialist.
+  * 🔵 Agent 3: Orderflow & Smart Money Specialist.
+  * ⚖️ Agent 4: Chief Quantitative Risk Manager tổng hợp ma trận khuyến nghị và Playbook kịch bản hành động chi tiết.
 
 ---
 
-### GIAI ĐOẠN 5: TÍNH TOÁN QUY MÔ LỆNH & QUẢN TRỊ VỊ THẾ THỰC TẾ (TAB 1 & TAB 8)
-* **Vị trí trên giao diện:** Công cụ Position Sizing (cuối Tab 1) & Sổ Lệnh Danh Mục (**Tab 8: 💼 Sổ Lệnh & Vị Thế Thực Tế**) (Module: [`src/risk_manager.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/risk_manager.py) & [`src/portfolio_tracker.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/portfolio_tracker.py)).
+### 🛡️ BƯỚC 4: ĐI TIỀN & RỦI RO (POSITION SIZING & RISK MANAGEMENT)
+* **Vị trí trên giao diện:** **Bước 4: 🛡️ Đi Tiền & Rủi Ro**
+  - Sub-tab 1: **🧮 Định Cỡ Vị Thế & Kế Hoạch 4 Bước**
+  - Sub-tab 2: **🎯 Kiểm Thử & Xác Suất Lịch Sử (Backtest)**
+* **Mục tiêu:** Tính toán số lượng cổ phiếu cần mua chính xác theo chuẩn lô chẵn 100 CP dựa trên rủi ro cho phép $\le 1.5\%$ NAV và kiểm chứng xác suất thắng.
 
 #### A. Công Thức Tính Quy Mô Lệnh Theo Lô Chẵn 100 CP:
 $$\text{Số tiền rủi ro tối đa} = \text{Tổng Vốn (NAV)} \times \text{\% Rủi ro cho phép (Mặc định 1.5\%)}$$
@@ -231,15 +222,28 @@ $$\text{Số lượng CP cần mua} = \left\lfloor \frac{\text{Số tiền rủi
 4. **Bước 4 (Cắt lỗ dứt khoát nếu sai):**
    - Nếu giá giảm chạm mức **Stop Loss** (thủng đáy cây nến LPS hoặc chạm ngưỡng $-5\%$ đến tối đa $-8\%$): **Bán cắt lỗ dứt khoát 100% vị thế**, bảo toàn vốn gốc cho các cơ hội tiếp theo.
 
-#### C. Lưu Trữ & Giám Sát Tự Động Tại Tab 8:
-- Ngay sau khi khớp lệnh thực tế, mở **Tab 8**, nhập thông tin và bấm **`➕ Thêm Vị Thế Vào Danh Mục`**.
+#### C. Thẩm Định Xác Suất Lịch Sử (Backtest Engine):
+- Kiểm thử xác suất thắng (`Win Rate %`), tỷ lệ chạm `TP1 (+7%)`, `TP2 (+15%)`, dính `SL (-5%)` và tỷ lệ `Realized R:R` thực tế tại các mốc nắm giữ $T+5, T+10, T+20$.
+
+---
+
+### 💼 BƯỚC 5: SỔ LỆNH THỰC CHIẾN (PORTFOLIO TRACKING & WATCHLIST)
+* **Vị trí trên giao diện:** **Bước 5: 💼 Sổ Lệnh Thực Chiến**
+  - Sub-tab 1: **💼 Sổ Lệnh & Vị Thế Thực Tế** (Module: [`src/portfolio_tracker.py`](file:///d:/Antigravyti/Kiemcom_chungkhoan/src/portfolio_tracker.py))
+  - Sub-tab 2: **⭐ Quản Lý Danh Mục Theo Dõi (Watchlist Manager)**
+* **Mục tiêu:** Giám sát danh mục đầu tư thực tế hàng ngày, tự động kích hoạt cảnh báo TP/SL và quản lý các danh sách cổ phiếu theo dõi linh hoạt.
+
+#### A. Giám Sát Tự Động Sổ Lệnh Thực Tế:
+- Ngay sau khi khớp lệnh thực tế, mở **Bước 5**, nhập thông tin và bấm **`➕ Thêm Vị Thế Vào Danh Mục`**.
 - Dữ liệu được ghi bền vững vào file [`data/portfolio_positions.csv`](file:///d:/Antigravyti/Kiemcom_chungkhoan/data/portfolio_positions.csv).
-- Mỗi ngày khi mở app, Tab 8 sẽ tự động so sánh giá thị trường hiện tại với Giá Vốn, tính % PnL và bật đèn thông báo:
+- Mỗi ngày khi mở app, Bước 5 sẽ tự động so sánh giá thị trường hiện tại với Giá Vốn, tính % PnL và bật đèn thông báo:
   * 🎯 `CHẠM TP1 (Gợi ý chốt lời 50%)`
   * 🚀 `CHẠM TP2 (Chốt lời toàn bộ)`
   * 🚨 `CHẠM STOP LOSS (Cắt lỗ bảo vệ vốn)`
 
-> *<!-- Placeholder: Chèn ảnh chụp Bảng Quản Trị Vị Thế Tab 8 tại đây -->*
+#### B. Quản Lý Watchlist:
+- Gom nhóm các cổ phiếu tiềm năng theo từng chủ đề hoặc đợt sóng thị trường.
+- Tra cứu nhanh và xuất dữ liệu báo cáo khi cần.
 
 ---
 
