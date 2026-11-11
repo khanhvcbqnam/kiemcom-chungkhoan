@@ -550,16 +550,24 @@ def add_to_resilient_watchlist(
     if swing_low_support <= 0:
         swing_low_support = round(anchor_price * 0.95, 2)
 
-    # Xác định Mode: LIVE vs REPLAY
-    if mode is None:
-        if latest_market_date and target_anchor_date < str(latest_market_date):
-            mode = "REPLAY"
-        else:
-            mode = "LIVE"
+    # Chuẩn hóa định dạng so sánh ngày để xác định Mode: LIVE vs REPLAY
+    target_mode = "LIVE"
+    if latest_market_date:
+        try:
+            anchor_dt = pd.to_datetime(target_anchor_date)
+            latest_dt = pd.to_datetime(latest_market_date)
+            if anchor_dt < latest_dt:
+                target_mode = "REPLAY"
+            else:
+                target_mode = "LIVE"
+        except Exception:
+            target_mode = "REPLAY" if target_anchor_date < str(latest_market_date) else "LIVE"
+    elif mode in ["LIVE", "REPLAY"]:
+        target_mode = mode
 
     record = {
         "symbol": sym_upper,
-        "mode": mode,
+        "mode": target_mode,
         "anchor_date": target_anchor_date,
         "anchor_price": round(float(anchor_price), 2),
         "anchor_ma20": round(float(anchor_ma20), 2),
@@ -617,6 +625,62 @@ def remove_from_resilient_watchlist(
     return True
 
 
+def sanitize_radar_records_mode(
+    data_dir: Union[str, Path] = DATA_DIR,
+    latest_market_date: Optional[str] = None,
+) -> int:
+    """
+    Rà soát toàn bộ các bản ghi trong data/resilient_watchlist.json:
+    - Nếu anchor_date < latest_market_date: chuyển mode thành "REPLAY".
+    - Nếu anchor_date >= latest_market_date: chuyển mode thành "LIVE".
+    Trả về số lượng bản ghi đã được dọn dẹp và chuẩn hóa mode.
+    """
+    _ensure_watchlist_dir()
+    wl = get_resilient_watchlist()
+    if not wl:
+        return 0
+
+    p_dir = Path(data_dir)
+    target_latest_dt = None
+
+    if latest_market_date:
+        try:
+            target_latest_dt = pd.to_datetime(latest_market_date)
+        except Exception:
+            target_latest_dt = None
+
+    if target_latest_dt is None:
+        try:
+            bm_df = load_benchmark_data(p_dir, DEFAULT_BENCHMARK)
+            if bm_df is not None and not bm_df.empty:
+                target_latest_dt = pd.to_datetime(bm_df["date"]).max()
+        except Exception:
+            pass
+
+    if target_latest_dt is None:
+        return 0
+
+    changed_count = 0
+    for it in wl:
+        anc_date_str = it.get("anchor_date") or it.get("added_date")
+        if not anc_date_str:
+            continue
+        try:
+            anc_dt = pd.to_datetime(anc_date_str)
+            expected_mode = "REPLAY" if anc_dt < target_latest_dt else "LIVE"
+            if it.get("mode") != expected_mode:
+                it["mode"] = expected_mode
+                changed_count += 1
+        except Exception:
+            pass
+
+    if changed_count > 0:
+        with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
+            json.dump(wl, f, ensure_ascii=False, indent=2)
+
+    return changed_count
+
+
 def audit_radar_records(
     data_dir: Union[str, Path] = DATA_DIR,
     current_view_date: Optional[str] = None,
@@ -631,11 +695,13 @@ def audit_radar_records(
        -> Gắn nhãn: ⏳ ĐANG THỬ LỬA (T+{elapsed_bars})
     """
     _ensure_watchlist_dir()
+    p_dir = Path(data_dir)
+    # Tự động chuẩn hóa mode LIVE vs REPLAY trước khi audit
+    sanitize_radar_records_mode(data_dir=p_dir)
     wl = get_resilient_watchlist()
     if not wl:
         return []
 
-    p_dir = Path(data_dir)
     updated_wl = []
 
     for item in wl:

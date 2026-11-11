@@ -905,5 +905,165 @@
     "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `CTS` | **Chu kỳ:** `20 phiên` (từ 2026-10-14 đến 2026-11-10)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `23.05` | **Hiệu suất chu kỳ:** `+21.32%` | **Mansfield RS:** `+8.97 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:*...",
     "created_at": "2026-11-10 18:46:51",
     "updated_at": "2026-11-10 18:47:07"
+  },
+  {
+    "id": "CTS_2026-11-11",
+    "symbol": "CTS",
+    "eval_date": "2026-11-11",
+    "entry_price": 23.2,
+    "sl_price": 21.93,
+    "tp1_price": 25.06,
+    "tp2_price": 26.91,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "CTS",
+      "lookback_bars": 5,
+      "as_of_date": "2026-11-11",
+      "last_bar": {
+        "date": "2026-11-11",
+        "open": 23.05,
+        "high": 23.35,
+        "low": 22.8,
+        "close": 23.2,
+        "pct_change": 0.65,
+        "volume": 1521600,
+        "vol_ratio": 0.68,
+        "spread_ratio": 0.6,
+        "close_pos": 0.73,
+        "upper_wick_pct": 27.3,
+        "lower_wick_pct": 45.5,
+        "vsa_short": "TEST",
+        "vsa_signal": "Test Cung"
+      },
+      "structure_metrics": {
+        "symbol": "CTS",
+        "lookback_bars": 5,
+        "start_date": "2026-11-05",
+        "end_date": "2026-11-11",
+        "start_price": 23.4,
+        "end_price": 23.2,
+        "net_pct_change": -0.85,
+        "high_max": 23.75,
+        "low_min": 22.15,
+        "amplitude_pct": 7.22,
+        "up_bars_count": 2,
+        "down_bars_count": 3,
+        "avg_vol_ratio": 1.25
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-11-06",
+          "close": 23.35,
+          "pct_change": 2.41,
+          "volume": 4060700,
+          "vol_ratio": 2.0,
+          "spread_ratio": 1.57,
+          "close_pos": 0.86,
+          "upper_wick_pct": 14.3,
+          "lower_wick_pct": 3.6,
+          "vsa_short": "SOS"
+        }
+      ],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-11-11",
+          "close": 23.2,
+          "pct_change": 0.65,
+          "volume": 1521600,
+          "vol_ratio": 0.68,
+          "spread_ratio": 0.6,
+          "close_pos": 0.73,
+          "vsa_short": "TEST"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-11-06",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 23.35,
+          "vol_ratio": 2.0,
+          "spread_ratio": 1.57
+        },
+        {
+          "date": "2026-11-11",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 23.2,
+          "vol_ratio": 0.68,
+          "spread_ratio": 0.6
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 23.2,
+        "ma20": 21.97,
+        "ma50": 21.42,
+        "ma200": 22.56,
+        "above_ma20": true,
+        "above_ma50": true,
+        "above_ma200": true,
+        "mansfield_rs": 9.34,
+        "rs_status": "Leader (Hạ nhiệt)",
+        "rs_category": "Leader",
+        "rs_slope": -0.68,
+        "rolling_high_60": 24.0,
+        "distance_to_high_60_pct": -3.33,
+        "foreign_net_val_cum_period": -3414908672.0,
+        "foreign_net_val_billion": -3.41,
+        "foreign_net_vol_shares": -143710.0,
+        "foreign_net_val_str": "Khối ngoại bán ròng nhẹ: 3.41 tỷ VNĐ (143,710 CP)",
+        "foreign_net_vol_str": "-143,710 CP",
+        "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-05",
+          "close": 22.8,
+          "vol_ratio": 1.47,
+          "foreign_net_val_ty": -10.91,
+          "volume_delta": -879528,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 8.31
+        },
+        {
+          "date": "2026-11-06",
+          "close": 23.35,
+          "vol_ratio": 2.0,
+          "foreign_net_val_ty": 9.6,
+          "volume_delta": 347657,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 11.77
+        },
+        {
+          "date": "2026-11-09",
+          "close": 23.05,
+          "vol_ratio": 0.77,
+          "foreign_net_val_ty": -1.0,
+          "volume_delta": -31439,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 10.92
+        },
+        {
+          "date": "2026-11-10",
+          "close": 23.05,
+          "vol_ratio": 1.31,
+          "foreign_net_val_ty": -1.43,
+          "volume_delta": -504591,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 8.97
+        },
+        {
+          "date": "2026-11-11",
+          "close": 23.2,
+          "vol_ratio": 0.68,
+          "foreign_net_val_ty": 0.33,
+          "volume_delta": 848997,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 9.34
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `CTS` | **Chu kỳ:** `5 phiên` (từ 2026-11-05 đến 2026-11-11)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `23.20` | **Hiệu suất chu kỳ:** `-0.85%` | **Mansfield RS:** `+9.34 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:** ...",
+    "created_at": "2026-11-11 20:55:03"
   }
 ]

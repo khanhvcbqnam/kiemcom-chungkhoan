@@ -35,6 +35,7 @@ from src.resilient_scanner import (
     clean_violated_radar_records,
     get_resilient_watchlist,
     remove_from_resilient_watchlist,
+    sanitize_radar_records_mode,
     update_and_audit_resilient_watchlist,
 )
 from src.market_regime import analyze_market_regime
@@ -3797,6 +3798,22 @@ def main() -> None:
 
         # Load benchmark VNI for swing detection
         vni_raw = load_benchmark_data(data_dir=Path(data_dir_input), benchmark_symbol=benchmark_sym or DEFAULT_BENCHMARK)
+        if vni_raw is not None and not vni_raw.empty:
+            latest_system_date_ts = pd.to_datetime(vni_raw["date"]).max()
+            latest_system_date_str = latest_system_date_ts.strftime("%Y-%m-%d")
+        else:
+            latest_system_date_ts = pd.to_datetime("today")
+            latest_system_date_str = latest_system_date_ts.strftime("%Y-%m-%d")
+
+        # Xác định chính xác chế độ REPLAY hay LIVE dựa trên so sánh ngày chuẩn hóa
+        is_replay_mode = False
+        if tab11_as_of_date:
+            try:
+                as_of_dt = pd.to_datetime(tab11_as_of_date)
+                is_replay_mode = bool(as_of_dt < latest_system_date_ts)
+            except Exception:
+                is_replay_mode = str(tab11_as_of_date) < latest_system_date_str
+
         vni_swing = (
             res_scanner.detect_recent_market_swings(vni_raw, window=40, as_of_date=tab11_as_of_date)
             if vni_raw is not None
@@ -4047,9 +4064,8 @@ def main() -> None:
                     btn_save_type = "secondary"
 
                 if st.button(btn_save_label, type=btn_save_type, use_container_width=True, key="btn_save_radar_action"):
-                    anchor_date_val = str(tab11_as_of_date or vni_swing.get("current_date", "2026-11-10"))
-                    latest_mkt_date = str(vni_swing.get("current_date", ""))
-                    radar_mode = "REPLAY" if (tab11_as_of_date and latest_mkt_date and str(tab11_as_of_date) < latest_mkt_date) else "LIVE"
+                    anchor_date_val = str(tab11_as_of_date) if tab11_as_of_date else latest_system_date_str
+                    radar_mode = "REPLAY" if is_replay_mode else "LIVE"
 
                     if num_ticked > 0:
                         added_count = 0
@@ -4069,7 +4085,7 @@ def main() -> None:
                                 mode=radar_mode,
                                 notes=notes_t,
                                 data_dir=Path(data_dir_input),
-                                latest_market_date=latest_mkt_date,
+                                latest_market_date=latest_system_date_str,
                             )
                             added_count += 1
                         st.toast(f"Đã lưu thành công {added_count} mã vào Radar với mốc T+0 là ngày {anchor_date_val} ({radar_mode})!", icon="⭐")
@@ -4088,7 +4104,7 @@ def main() -> None:
                             mode=radar_mode,
                             notes=f"Giữ nhịp {sel_res_str} | Alpha {sel_alpha_str} | Vol {sel_vol:,} | GTGD {sel_gtgd:.1f} tỷ",
                             data_dir=Path(data_dir_input),
-                            latest_market_date=latest_mkt_date,
+                            latest_market_date=latest_system_date_str,
                         )
                         st.toast(f"Đã lưu {selected_res_sym} vào Radar với mốc T+0 là ngày {anchor_date_val} tại mức giá {sel_ref_price:,.2f} ({radar_mode})!", icon="⭐")
                         st.rerun()
@@ -4116,10 +4132,7 @@ def main() -> None:
         st.markdown("### 3. 🎯 Radar Theo Dõi Động (Kiểm Chứng Bán Bù vs Bứt Phá)")
 
         # Tự động nhận diện ngữ cảnh: REPLAY LỊCH SỬ vs LIVE THỜI GIAN THỰC
-        latest_market_date_str = str(vni_swing.get("current_date", ""))
-        is_replay_context = bool(tab11_as_of_date and latest_market_date_str and str(tab11_as_of_date) < latest_market_date_str)
-
-        if is_replay_context:
+        if is_replay_mode:
             st.markdown(
                 f"""
                 <div style="background: linear-gradient(90deg, rgba(168, 85, 247, 0.20) 0%, rgba(147, 51, 234, 0.10) 100%);
@@ -4140,7 +4153,7 @@ def main() -> None:
                 <div style="background: linear-gradient(90deg, rgba(34, 197, 94, 0.20) 0%, rgba(22, 163, 74, 0.10) 100%);
                             border-left: 5px solid #22C55E; border-radius: 8px; padding: 12px 16px; margin-bottom: 15px;">
                     <div style="color: #DCFCE7; font-weight: 700; font-size: 1.05rem;">
-                        🟢 CHẾ ĐỘ LIVE RADAR (Thời gian thực - Ngày {latest_market_date_str or 'Hiện tại'})
+                        🟢 CHẾ ĐỘ LIVE RADAR (Thời gian thực - Ngày {latest_system_date_str})
                     </div>
                     <div style="color: #86EFAC; font-size: 0.88rem; margin-top: 4px;">
                         Theo dõi trực tiếp danh mục cổ phiếu kháng thị trường cho các phiên giao dịch tới để sẵn sàng kích hoạt điểm mua gia tăng hoặc quản trị rủi ro.
@@ -4149,6 +4162,9 @@ def main() -> None:
                 """,
                 unsafe_allow_html=True,
             )
+
+        # Tự động dọn dẹp các mã đang bị lưu sai mode="LIVE" khi anchor_date < latest_date
+        sanitize_radar_records_mode(Path(data_dir_input), latest_market_date=latest_system_date_str)
 
         audited_wl = audit_radar_records(Path(data_dir_input), current_view_date=tab11_as_of_date)
 
@@ -4170,7 +4186,7 @@ def main() -> None:
                         f"🧪 Kiểm Nghiệm Quá Khứ (Replay) ({len(replay_items)})",
                         f"🟢 Theo Dõi Thực Chiến (Live) ({len(live_items)})",
                     ],
-                    index=1 if is_replay_context and replay_items else (2 if not is_replay_context and live_items else 0),
+                    index=1 if is_replay_mode and replay_items else (2 if not is_replay_mode and live_items else 0),
                     horizontal=True,
                     key="tab11_radar_view_mode_radio",
                 )
