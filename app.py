@@ -1440,7 +1440,7 @@ def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str, key_prefix: st
             save_trade = st.button(
                 "📝 Lưu vị thế này vào Sổ Giao Dịch",
                 type="primary",
-                key=f"btn_save_trade_{symbol}",
+                key=f"{key_prefix}_btn_save_trade_{symbol}",
                 help="Lưu mã, giá vào lệnh, khối lượng lô 100, Stop Loss và Take Profit vào data/portfolio_positions.csv",
             )
             if save_trade:
