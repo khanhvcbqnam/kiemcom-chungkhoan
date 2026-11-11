@@ -1065,5 +1065,328 @@
     },
     "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `CTS` | **Chu kỳ:** `5 phiên` (từ 2026-11-05 đến 2026-11-11)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `23.20` | **Hiệu suất chu kỳ:** `-0.85%` | **Mansfield RS:** `+9.34 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:** ...",
     "created_at": "2026-11-11 20:55:03"
+  },
+  {
+    "id": "CTD_2026-11-11",
+    "symbol": "CTD",
+    "eval_date": "2026-11-11",
+    "entry_price": 71.0,
+    "sl_price": 66.33,
+    "tp1_price": 76.68,
+    "tp2_price": 82.36,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "CTD",
+      "lookback_bars": 5,
+      "as_of_date": "2026-11-11",
+      "last_bar": {
+        "date": "2026-11-11",
+        "open": 71.4,
+        "high": 71.5,
+        "low": 70.5,
+        "close": 71.0,
+        "pct_change": -0.56,
+        "volume": 468600,
+        "vol_ratio": 0.73,
+        "spread_ratio": 0.49,
+        "close_pos": 0.5,
+        "upper_wick_pct": 10.0,
+        "lower_wick_pct": 50.0,
+        "vsa_short": "TEST",
+        "vsa_signal": "Test Cung"
+      },
+      "structure_metrics": {
+        "symbol": "CTD",
+        "lookback_bars": 5,
+        "start_date": "2026-11-05",
+        "end_date": "2026-11-11",
+        "start_price": 68.5,
+        "end_price": 71.0,
+        "net_pct_change": 3.65,
+        "high_max": 71.9,
+        "low_min": 67.0,
+        "amplitude_pct": 7.31,
+        "up_bars_count": 3,
+        "down_bars_count": 2,
+        "avg_vol_ratio": 1.23
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-11-09",
+          "close": 70.5,
+          "pct_change": 3.22,
+          "volume": 1295400,
+          "vol_ratio": 2.11,
+          "spread_ratio": 1.11,
+          "close_pos": 0.96,
+          "upper_wick_pct": 4.2,
+          "lower_wick_pct": 0.0,
+          "vsa_short": ""
+        }
+      ],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-11-06",
+          "close": 68.3,
+          "pct_change": 0.0,
+          "volume": 411200,
+          "vol_ratio": 0.72,
+          "spread_ratio": 0.7,
+          "close_pos": 0.87,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-11-11",
+          "close": 71.0,
+          "pct_change": -0.56,
+          "volume": 468600,
+          "vol_ratio": 0.73,
+          "spread_ratio": 0.49,
+          "close_pos": 0.5,
+          "vsa_short": "TEST"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-11-06",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 68.3,
+          "vol_ratio": 0.72,
+          "spread_ratio": 0.7
+        },
+        {
+          "date": "2026-11-11",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 71.0,
+          "vol_ratio": 0.73,
+          "spread_ratio": 0.49
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 71.0,
+        "ma20": 66.56,
+        "ma50": 62.5,
+        "ma200": 70.32,
+        "above_ma20": true,
+        "above_ma50": true,
+        "above_ma200": true,
+        "mansfield_rs": 14.53,
+        "rs_status": "Leader",
+        "rs_category": "Leader",
+        "rs_slope": 2.19,
+        "rolling_high_60": 71.9,
+        "distance_to_high_60_pct": -1.25,
+        "foreign_net_val_cum_period": 68276176128.0,
+        "foreign_net_val_billion": 68.28,
+        "foreign_net_vol_shares": 972469.0,
+        "foreign_net_val_str": "Khối ngoại mua ròng tích cực: +68.28 tỷ VNĐ (+972,469 CP)",
+        "foreign_net_vol_str": "+972,469 CP",
+        "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-05",
+          "close": 68.3,
+          "vol_ratio": 1.33,
+          "foreign_net_val_ty": 13.36,
+          "volume_delta": -261744,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 12.09
+        },
+        {
+          "date": "2026-11-06",
+          "close": 68.3,
+          "vol_ratio": 0.72,
+          "foreign_net_val_ty": 2.84,
+          "volume_delta": 13833,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 12.79
+        },
+        {
+          "date": "2026-11-09",
+          "close": 70.5,
+          "vol_ratio": 2.11,
+          "foreign_net_val_ty": 16.11,
+          "volume_delta": -286144,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 16.74
+        },
+        {
+          "date": "2026-11-10",
+          "close": 71.4,
+          "vol_ratio": 1.29,
+          "foreign_net_val_ty": 22.0,
+          "volume_delta": -1016133,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 15.84
+        },
+        {
+          "date": "2026-11-11",
+          "close": 71.0,
+          "vol_ratio": 0.73,
+          "foreign_net_val_ty": 13.97,
+          "volume_delta": -72591,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 14.53
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `CTD` | **Chu kỳ:** `5 phiên` (từ 2026-11-05 đến 2026-11-11)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `71.00` | **Hiệu suất chu kỳ:** `+3.65%` | **Mansfield RS:** `+14.53 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:**...",
+    "created_at": "2026-11-11 21:02:16"
+  },
+  {
+    "id": "SZC_2026-11-11",
+    "symbol": "SZC",
+    "eval_date": "2026-11-11",
+    "entry_price": 20.6,
+    "sl_price": 19.75,
+    "tp1_price": 22.25,
+    "tp2_price": 23.9,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "SZC",
+      "lookback_bars": 5,
+      "as_of_date": "2026-11-11",
+      "last_bar": {
+        "date": "2026-11-11",
+        "open": 20.35,
+        "high": 21.2,
+        "low": 20.25,
+        "close": 20.6,
+        "pct_change": 1.23,
+        "volume": 1300200,
+        "vol_ratio": 1.37,
+        "spread_ratio": 1.3,
+        "close_pos": 0.37,
+        "upper_wick_pct": 63.2,
+        "lower_wick_pct": 10.5,
+        "vsa_short": "",
+        "vsa_signal": ""
+      },
+      "structure_metrics": {
+        "symbol": "SZC",
+        "lookback_bars": 5,
+        "start_date": "2026-11-05",
+        "end_date": "2026-11-11",
+        "start_price": 21.5,
+        "end_price": 20.6,
+        "net_pct_change": -4.19,
+        "high_max": 21.5,
+        "low_min": 19.95,
+        "amplitude_pct": 7.77,
+        "up_bars_count": 2,
+        "down_bars_count": 3,
+        "avg_vol_ratio": 1.38
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-11-05",
+          "close": 20.75,
+          "pct_change": 0.97,
+          "volume": 1353400,
+          "vol_ratio": 1.75,
+          "spread_ratio": 1.18,
+          "close_pos": 0.06,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 6.2,
+          "vsa_short": "UT"
+        },
+        {
+          "date": "2026-11-06",
+          "close": 20.35,
+          "pct_change": -1.93,
+          "volume": 1263700,
+          "vol_ratio": 1.53,
+          "spread_ratio": 1.28,
+          "close_pos": 0.28,
+          "upper_wick_pct": 72.2,
+          "lower_wick_pct": 16.7,
+          "vsa_short": ""
+        }
+      ],
+      "dryup_vol_bars": [],
+      "key_vsa_signals": [
+        {
+          "date": "2026-11-05",
+          "code": "UT",
+          "signal_name": "Upthrust / Climax",
+          "close": 20.75,
+          "vol_ratio": 1.75,
+          "spread_ratio": 1.18
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 20.6,
+        "ma20": 19.48,
+        "ma50": 18.41,
+        "ma200": 22.89,
+        "above_ma20": true,
+        "above_ma50": true,
+        "above_ma200": false,
+        "mansfield_rs": 12.9,
+        "rs_status": "Leader (Hạ nhiệt)",
+        "rs_category": "Leader",
+        "rs_slope": -2.27,
+        "rolling_high_60": 21.5,
+        "distance_to_high_60_pct": -4.19,
+        "foreign_net_val_cum_period": -2138540928.0,
+        "foreign_net_val_billion": -2.14,
+        "foreign_net_vol_shares": -104440.0,
+        "foreign_net_val_str": "Khối ngoại bán ròng nhẹ: 2.14 tỷ VNĐ (104,440 CP)",
+        "foreign_net_vol_str": "-104,440 CP",
+        "cvd_divergence": "Đồng thuận"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-05",
+          "close": 20.75,
+          "vol_ratio": 1.75,
+          "foreign_net_val_ty": -0.59,
+          "volume_delta": -445313,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 15.42
+        },
+        {
+          "date": "2026-11-06",
+          "close": 20.35,
+          "vol_ratio": 1.53,
+          "foreign_net_val_ty": -0.09,
+          "volume_delta": -210302,
+          "cvd_divergence": "Phân kỳ Dương (Hấp thụ Cầu)",
+          "mansfield_rs": 13.91
+        },
+        {
+          "date": "2026-11-09",
+          "close": 20.25,
+          "vol_ratio": 1.1,
+          "foreign_net_val_ty": -1.26,
+          "volume_delta": -207032,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 13.75
+        },
+        {
+          "date": "2026-11-10",
+          "close": 20.35,
+          "vol_ratio": 1.16,
+          "foreign_net_val_ty": -0.0,
+          "volume_delta": -272870,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 12.12
+        },
+        {
+          "date": "2026-11-11",
+          "close": 20.6,
+          "vol_ratio": 1.37,
+          "foreign_net_val_ty": -0.2,
+          "volume_delta": -805123,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 12.9
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `SZC` | **Chu kỳ:** `5 phiên` (từ 2026-11-05 đến 2026-11-11)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `20.60` | **Hiệu suất chu kỳ:** `-4.19%` | **Mansfield RS:** `+12.90 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:**...",
+    "created_at": "2026-11-11 21:10:07"
   }
 ]

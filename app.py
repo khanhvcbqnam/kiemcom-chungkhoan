@@ -34,6 +34,7 @@ from src.resilient_scanner import (
     audit_radar_records,
     clean_violated_radar_records,
     get_resilient_watchlist,
+    recalibrate_radar_anchor_prices,
     remove_from_resilient_watchlist,
     sanitize_radar_records_mode,
     update_and_audit_resilient_watchlist,
@@ -4097,7 +4098,7 @@ def main() -> None:
                         sel_res_str = str(sel_row.get("Tỷ Lệ Giữ Nhịp (%)", ""))
                         sel_alpha_str = str(sel_row.get("Hiệu Suất Vượt VNI (Alpha)", ""))
                         sel_gtgd = float(sel_row.get("GTGD TB 20P (Tỷ)", 0.0))
-                        add_to_resilient_watchlist(
+                        saved_rec = add_to_resilient_watchlist(
                             symbol=selected_res_sym,
                             anchor_date=anchor_date_val,
                             entry_ref_price=sel_ref_price,
@@ -4106,7 +4107,8 @@ def main() -> None:
                             data_dir=Path(data_dir_input),
                             latest_market_date=latest_system_date_str,
                         )
-                        st.toast(f"Đã lưu {selected_res_sym} vào Radar với mốc T+0 là ngày {anchor_date_val} tại mức giá {sel_ref_price:,.2f} ({radar_mode})!", icon="⭐")
+                        saved_price = float(saved_rec.get("anchor_price", sel_ref_price))
+                        st.toast(f"Đã lưu {selected_res_sym} vào Radar với mốc T+0 là ngày {anchor_date_val} tại mức giá {saved_price:,.2f} ({radar_mode})!", icon="⭐")
                         st.rerun()
 
             with act_c3:
@@ -4165,6 +4167,7 @@ def main() -> None:
 
         # Tự động dọn dẹp các mã đang bị lưu sai mode="LIVE" khi anchor_date < latest_date
         sanitize_radar_records_mode(Path(data_dir_input), latest_market_date=latest_system_date_str)
+        recalibrate_radar_anchor_prices(Path(data_dir_input))
 
         audited_wl = audit_radar_records(Path(data_dir_input), current_view_date=tab11_as_of_date)
 

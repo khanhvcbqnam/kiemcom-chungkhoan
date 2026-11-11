@@ -512,39 +512,52 @@ def add_to_resilient_watchlist(
 
     target_anchor_date = str(anchor_date or added_date)
 
-    # Đọc dữ liệu để tính toán các tham số neo tại ngày T+0
-    anchor_price = (
-        float(entry_ref_price)
-        if entry_ref_price is not None and float(entry_ref_price) > 0
-        else 0.0
-    )
+    # Đọc dữ liệu để tính toán các tham số neo chuẩn xác tại ngày T+0
+    anchor_price = 0.0
     anchor_ma20 = 0.0
     swing_low_support = 0.0
 
     try:
         sdf = load_stock_data(sym_upper, data_dir=p_dir)
         if sdf is not None and not sdf.empty:
-            sdf["date"] = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
+            sdf["date_str"] = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
             sdf = sdf.sort_values("date").reset_index(drop=True)
-            sub = sdf[sdf["date"] <= target_anchor_date]
-            if not sub.empty:
-                if anchor_price <= 0:
-                    anchor_price = float(sub["close"].iloc[-1])
-                sub_ma20 = sub["close"].rolling(20, min_periods=5).mean()
-                anchor_ma20 = float(sub_ma20.iloc[-1])
-                # Đáy thấp nhất gần nhất trong 20 phiên tính đến anchor_date
-                swing_low_support = float(sub["low"].tail(20).min())
-            else:
-                if anchor_price <= 0:
-                    anchor_price = float(sdf["close"].iloc[0])
-                anchor_ma20 = anchor_price
-                swing_low_support = anchor_price * 0.95
-    except Exception:
-        if anchor_price <= 0:
-            anchor_price = 10.0
-        anchor_ma20 = anchor_price
-        swing_low_support = anchor_price * 0.95
+            sdf["ma20"] = sdf["close"].rolling(20, min_periods=5).mean()
 
+            target_row = sdf[sdf["date_str"] == target_anchor_date]
+            if not target_row.empty:
+                anchor_price = float(target_row["close"].values[0])
+                anchor_ma20 = (
+                    float(target_row["ma20"].values[0])
+                    if not pd.isna(target_row["ma20"].values[0])
+                    else anchor_price
+                )
+                past_df = sdf[sdf["date_str"] <= target_anchor_date]
+                swing_low_support = float(past_df["low"].tail(20).min())
+            else:
+                # Fallback tìm ngày giao dịch gần nhất trước hoặc bằng target_anchor_date
+                past_df = sdf[sdf["date_str"] <= target_anchor_date]
+                if not past_df.empty:
+                    anchor_price = float(past_df["close"].iloc[-1])
+                    anchor_ma20 = (
+                        float(past_df["ma20"].iloc[-1])
+                        if not pd.isna(past_df["ma20"].iloc[-1])
+                        else anchor_price
+                    )
+                    swing_low_support = float(past_df["low"].tail(20).min())
+                else:
+                    anchor_price = float(sdf["close"].iloc[0])
+                    anchor_ma20 = anchor_price
+                    swing_low_support = anchor_price * 0.95
+    except Exception:
+        pass
+
+    if anchor_price <= 0:
+        anchor_price = (
+            float(entry_ref_price)
+            if entry_ref_price is not None and float(entry_ref_price) > 0
+            else 10.0
+        )
     if anchor_ma20 <= 0:
         anchor_ma20 = anchor_price
     if swing_low_support <= 0:
@@ -681,6 +694,87 @@ def sanitize_radar_records_mode(
     return changed_count
 
 
+def recalibrate_radar_anchor_prices(
+    data_dir: Union[str, Path] = DATA_DIR,
+) -> int:
+    """
+    Tự động quét lại toàn bộ các bản ghi trong data/resilient_watchlist.json:
+    - Đối với các bản ghi mode == "REPLAY": Đọc lại file dữ liệu của mã đó, tìm đúng giá đóng cửa tại anchor_date
+      để ghi đè lại anchor_price chuẩn xác (ví dụ CTD ngày 2026-11-03 phải là 65.50 thay vì 71.00).
+    - Tính lại % Lãi/Lỗ: pnl_pct = ((current_price - anchor_price) / anchor_price) * 100.
+    Trả về số lượng bản ghi đã được hiệu chỉnh.
+    """
+    _ensure_watchlist_dir()
+    wl = get_resilient_watchlist()
+    if not wl:
+        return 0
+
+    p_dir = Path(data_dir)
+    changed_count = 0
+
+    for it in wl:
+        mode = it.get("mode", "LIVE")
+        anc_date = it.get("anchor_date") or it.get("added_date")
+        sym = it.get("symbol")
+        if not sym or not anc_date:
+            continue
+
+        if mode == "REPLAY":
+            try:
+                sdf = load_stock_data(sym, data_dir=p_dir)
+                if sdf is None or sdf.empty:
+                    continue
+
+                sdf["date_str"] = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
+                sdf = sdf.sort_values("date").reset_index(drop=True)
+                sdf["ma20"] = sdf["close"].rolling(20, min_periods=5).mean()
+
+                target_row = sdf[sdf["date_str"] == str(anc_date)]
+                if not target_row.empty:
+                    correct_price = float(target_row["close"].values[0])
+                    correct_ma20 = (
+                        float(target_row["ma20"].values[0])
+                        if not pd.isna(target_row["ma20"].values[0])
+                        else correct_price
+                    )
+                    past_df = sdf[sdf["date_str"] <= str(anc_date)]
+                    correct_sup = float(past_df["low"].tail(20).min())
+                else:
+                    past_df = sdf[sdf["date_str"] <= str(anc_date)]
+                    if not past_df.empty:
+                        correct_price = float(past_df["close"].iloc[-1])
+                        correct_ma20 = (
+                            float(past_df["ma20"].iloc[-1])
+                            if not pd.isna(past_df["ma20"].iloc[-1])
+                            else correct_price
+                        )
+                        correct_sup = float(past_df["low"].tail(20).min())
+                    else:
+                        continue
+
+                old_price = float(it.get("anchor_price", 0.0))
+                if abs(correct_price - old_price) > 0.001:
+                    it["anchor_price"] = round(correct_price, 2)
+                    it["entry_ref_price"] = round(correct_price, 2)
+                    it["anchor_ma20"] = round(correct_ma20, 2)
+                    it["swing_low_support"] = round(correct_sup, 2)
+                    changed_count += 1
+
+                # Tính lại % Lãi/Lỗ: pnl_pct = ((current_price - anchor_price) / anchor_price) * 100
+                cur_p = float(it.get("current_price", 0.0))
+                if cur_p > 0 and correct_price > 0:
+                    it["pct_gain"] = round(((cur_p - correct_price) / correct_price) * 100.0, 2)
+
+            except Exception:
+                continue
+
+    if changed_count > 0:
+        with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
+            json.dump(wl, f, ensure_ascii=False, indent=2)
+
+    return changed_count
+
+
 def audit_radar_records(
     data_dir: Union[str, Path] = DATA_DIR,
     current_view_date: Optional[str] = None,
@@ -696,8 +790,9 @@ def audit_radar_records(
     """
     _ensure_watchlist_dir()
     p_dir = Path(data_dir)
-    # Tự động chuẩn hóa mode LIVE vs REPLAY trước khi audit
+    # Tự động chuẩn hóa mode LIVE vs REPLAY và hiệu chỉnh anchor_price trước khi audit
     sanitize_radar_records_mode(data_dir=p_dir)
+    recalibrate_radar_anchor_prices(data_dir=p_dir)
     wl = get_resilient_watchlist()
     if not wl:
         return []
@@ -719,6 +814,30 @@ def audit_radar_records(
 
             sdf["date"] = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
             sdf = sdf.sort_values("date").reset_index(drop=True)
+            sdf["ma20"] = sdf["close"].rolling(20, min_periods=5).mean()
+            sdf["vol_ma20"] = sdf["volume"].rolling(20, min_periods=5).mean()
+            sdf["spread"] = sdf["high"] - sdf["low"]
+            sdf["close_pos"] = (sdf["close"] - sdf["low"]) / (
+                sdf["spread"] + 1e-9
+            )
+
+            # Lấy anchor_price, anchor_ma20 và swing_low_support chuẩn xác tại mốc anchor_date
+            sub_anchor = sdf[sdf["date"] <= anchor_date]
+            if not sub_anchor.empty:
+                correct_anc_price = float(sub_anchor["close"].iloc[-1])
+                if item.get("mode") == "REPLAY" or anchor_price <= 0:
+                    anchor_price = correct_anc_price
+                anchor_ma20 = float(
+                    sub_anchor["ma20"].iloc[-1]
+                    if not pd.isna(sub_anchor["ma20"].iloc[-1])
+                    else anchor_price
+                )
+                swing_low_support = float(sub_anchor["low"].tail(20).min())
+            else:
+                anchor_ma20 = float(item.get("anchor_ma20") or anchor_price)
+                swing_low_support = float(
+                    item.get("swing_low_support") or (anchor_price * 0.95)
+                )
 
             if current_view_date:
                 sdf_view = sdf[sdf["date"] <= str(current_view_date)].copy()
@@ -728,31 +847,6 @@ def audit_radar_records(
             if sdf_view.empty:
                 updated_wl.append(item)
                 continue
-
-            sdf_view["ma20"] = sdf_view["close"].rolling(20, min_periods=5).mean()
-            sdf_view["vol_ma20"] = (
-                sdf_view["volume"].rolling(20, min_periods=5).mean()
-            )
-            sdf_view["spread"] = sdf_view["high"] - sdf_view["low"]
-            sdf_view["close_pos"] = (sdf_view["close"] - sdf_view["low"]) / (
-                sdf_view["spread"] + 1e-9
-            )
-
-            # Lấy anchor_ma20 và swing_low_support tại thời điểm neo nếu chưa có
-            sub_anchor = sdf_view[sdf_view["date"] <= anchor_date]
-            if not sub_anchor.empty:
-                anchor_ma20 = float(
-                    item.get("anchor_ma20") or sub_anchor["ma20"].iloc[-1]
-                )
-                swing_low_support = float(
-                    item.get("swing_low_support")
-                    or sub_anchor["low"].tail(20).min()
-                )
-            else:
-                anchor_ma20 = float(item.get("anchor_ma20") or anchor_price)
-                swing_low_support = float(
-                    item.get("swing_low_support") or (anchor_price * 0.95)
-                )
 
             # Chuỗi ngày giao dịch thực tế từ anchor_date đến current_view_date
             trading_bars = sdf_view[sdf_view["date"] >= anchor_date].copy()
