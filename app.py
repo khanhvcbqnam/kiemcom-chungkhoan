@@ -1096,6 +1096,60 @@ def render_market_regime_banner(data_dir: Path, as_of_date: Optional[str] = None
         """,
         unsafe_allow_html=True,
     )
+
+    # Khung mở rộng xem chi tiết các ngày phân phối & độ rộng
+    with st.expander(
+        f"🔍 Bấm để xem chi tiết {regime['dist_days_count']} Ngày Phân Phối & Độ Rộng Thị Trường",
+        expanded=False,
+    ):
+        ec1, ec2 = st.columns([1.8, 1.2])
+        with ec1:
+            st.markdown(
+                f"**Danh sách {len(regime['dist_days_details'])} phiên phân phối trong 25 phiên gần nhất (Chuẩn CANSLIM O'Neil):**"
+            )
+            if regime["dist_days_details"]:
+                dist_table = []
+                for d in regime["dist_days_details"]:
+                    b_ago = d["bars_ago"]
+                    expire_txt = "⚠️ Hết hạn ở phiên tới" if b_ago >= 24 else f"Còn {25 - b_ago} phiên"
+                    dist_table.append(
+                        {
+                            "Ngày Phân Phối": d["date"],
+                            "% Giảm Điểm": f"{d['change_pct']:+.2f}%",
+                            "Tỷ Lệ Vol vs Phiên Trước": f"{d['vol_ratio']:.2f}x",
+                            "Khoảng Cách": f"Cách đây {b_ago} phiên",
+                            "Thời Hạn Tự Xóa (25P)": expire_txt,
+                        }
+                    )
+                st.dataframe(
+                    pd.DataFrame(dist_table),
+                    hide_index=True,
+                    use_container_width=True,
+                )
+            else:
+                st.info("Không có ngày phân phối nào trong 25 phiên gần nhất.")
+
+        with ec2:
+            st.markdown("**Độ Rộng & Vị Thế Kỹ Thuật Chỉ Số:**")
+            st.markdown(
+                f"- **VN-Index:** `{regime['vni_close']:,.2f}` | **MA20:** `{regime['vni_ma20']:,.2f}` ({'✅ Trên MA20' if regime['vni_above_ma20'] else '❌ Dưới MA20'})"
+            )
+            st.markdown(
+                f"- **Đường MA50:** `{regime['vni_ma50']:,.2f}` ({'✅ Trên MA50' if regime['vni_above_ma50'] else '❌ Dưới MA50'})"
+            )
+            st.markdown(
+                f"- **Mẫu cổ phiếu quét:** `{regime.get('stocks_scanned', 100)}` mã thanh khoản cao."
+            )
+            st.markdown(
+                f"- **Tỷ lệ > MA20:** `{regime['pct_above_ma20']}%`"
+            )
+            st.markdown(
+                f"- **Tỷ lệ > MA50:** `{regime['pct_above_ma50']}%` (Ngưỡng an toàn >= 50%)"
+            )
+            st.caption(
+                "💡 *Theo William O'Neil: Ngày phân phối tự xóa sau 25 phiên giao dịch hoặc khi chỉ số tăng vượt đỉnh phiên đó >= 5.0%. Thị trường cần xuất hiện Ngày Bùng Nổ Theo Đà (FTD) để chuyển sang Đèn Vàng/Xanh.*"
+            )
+
     return regime
 
 
