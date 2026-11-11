@@ -1,0 +1,372 @@
+"""
+==============================================================================
+AGENT 1: QUANTITATIVE DIAGNOSTICIAN (LÕI CHẨN ĐOÁN THUẦN SỐ HỌC)
+Dự án: Kiemcom_chungkhoan
+Vai trò: Bóc tách, tính toán và trích xuất Fact Sheet định lượng sạch 100%,
+         tuyệt đối không chứa câu từ cảm tính hay nhận định chủ quan.
+==============================================================================
+"""
+
+from typing import Any, Dict, List, Optional
+import numpy as np
+import pandas as pd
+from src.agents.base_agent import BaseAgent
+
+
+class QuantDiagnostician(BaseAgent):
+    """
+    Agent 1: Động cơ Chẩn đoán Định lượng thuần túy (Pure Quantitative Engine).
+    Nhiệm vụ:
+    - Quét vi mô dữ liệu giá và khối lượng trên chu kỳ lookback_bars (5 hoặc 20 phiên).
+    - Trích xuất toàn bộ phiên nổ Vol dị biệt (Shock Vol), phiên cạn cung (Dry-up Vol).
+    - Thống kê các nhãn VSA, chỉ số xu hướng, MA20/MA50/MA200, Mansfield RS, CVD,
+      và dòng tiền Nước ngoài.
+    - Xuất Fact Sheet định dạng Dict/JSON cấu trúc chuẩn.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            name="QuantDiagnostician",
+            role="Chẩn đoán Số liệu & Trích xuất Fact Sheet Định Lượng",
+        )
+
+    def extract_fact_sheet(
+        self,
+        df: pd.DataFrame,
+        symbol: str,
+        lookback_bars: int = 20,
+        as_of_date: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Trích xuất Fact Sheet định lượng hoàn toàn động theo symbol, mốc as_of_date và lookback_bars.
+        """
+        if df is None or df.empty:
+            return {"error": "DataFrame rỗng hoặc không hợp lệ"}
+
+        work_df = df.copy()
+
+        # Lọc theo as_of_date nếu có (hỗ trợ Replay quá khứ)
+        if as_of_date:
+            try:
+                target_dt = pd.to_datetime(as_of_date)
+                work_df["_dt_temp"] = pd.to_datetime(work_df["date"])
+                work_df = work_df[work_df["_dt_temp"] <= target_dt].drop(columns=["_dt_temp"])
+            except Exception:
+                pass
+
+        if work_df.empty:
+            return {"error": f"Không có dữ liệu trước mốc {as_of_date}"}
+
+        n_bars = len(work_df)
+        actual_lookback = min(n_bars, max(2, lookback_bars))
+        sub_df = work_df.tail(actual_lookback).copy()
+
+        # Tính toán các cột nếu chưa có sẵn
+        if "spread" not in sub_df.columns:
+            sub_df["spread"] = (sub_df["high"] - sub_df["low"]).abs()
+        if "close_pos" not in sub_df.columns:
+            sub_spread = (sub_df["high"] - sub_df["low"]).abs().replace(0, 1e-4)
+            sub_df["close_pos"] = (sub_df["close"] - sub_df["low"]) / sub_spread
+
+        # ---------------------------------------------------------------------
+        # 1. SỰ KIỆN DỊ BIỆT: SHOCK VOL BARS (vol_ratio >= 1.5x)
+        # ---------------------------------------------------------------------
+        shock_vol_bars: List[Dict[str, Any]] = []
+        for idx in range(len(sub_df)):
+            row = sub_df.iloc[idx]
+            v_ratio = float(row.get("vol_ratio", 1.0))
+            if v_ratio >= 1.5:
+                # Tính toán hình học nến
+                c_val = float(row["close"])
+                o_val = float(row["open"])
+                h_val = float(row["high"])
+                l_val = float(row["low"])
+                spread = max(h_val - l_val, 1e-4)
+                
+                # Tính % thay đổi so với phiên trước
+                if idx > 0:
+                    prev_c = float(sub_df.iloc[idx - 1]["close"])
+                    pct_chg = ((c_val - prev_c) / max(prev_c, 1e-4)) * 100.0
+                elif len(work_df) > actual_lookback:
+                    prev_c = float(work_df.iloc[-(actual_lookback + 1)]["close"])
+                    pct_chg = ((c_val - prev_c) / max(prev_c, 1e-4)) * 100.0
+                else:
+                    pct_chg = ((c_val - o_val) / max(o_val, 1e-4)) * 100.0
+
+                upper_wick = max(0.0, h_val - max(c_val, o_val))
+                lower_wick = max(0.0, min(c_val, o_val) - l_val)
+                u_wick_pct = (upper_wick / spread) * 100.0
+                l_wick_pct = (lower_wick / spread) * 100.0
+                c_pos = float(row.get("close_pos", (c_val - l_val) / spread))
+                if c_pos > 1.0:
+                    c_pos = c_pos / 100.0
+
+                shock_vol_bars.append({
+                    "date": pd.to_datetime(row["date"]).strftime("%Y-%m-%d"),
+                    "close": round(c_val, 2),
+                    "pct_change": round(pct_chg, 2),
+                    "volume": int(row["volume"]),
+                    "vol_ratio": round(v_ratio, 2),
+                    "spread_ratio": round(float(row.get("spread_ratio", 1.0)), 2),
+                    "close_pos": round(c_pos, 2),
+                    "upper_wick_pct": round(u_wick_pct, 1),
+                    "lower_wick_pct": round(l_wick_pct, 1),
+                    "vsa_short": str(row.get("vsa_short", "")),
+                })
+
+        # ---------------------------------------------------------------------
+        # 2. SỰ KIỆN DỊ BIỆT: DRY-UP VOL BARS (vol_ratio <= 0.75x & spread_ratio <= 0.85x)
+        # ---------------------------------------------------------------------
+        dryup_vol_bars: List[Dict[str, Any]] = []
+        for idx in range(len(sub_df)):
+            row = sub_df.iloc[idx]
+            v_ratio = float(row.get("vol_ratio", 1.0))
+            s_ratio = float(row.get("spread_ratio", 1.0))
+            if v_ratio <= 0.75 and s_ratio <= 0.85:
+                c_val = float(row["close"])
+                o_val = float(row["open"])
+                h_val = float(row["high"])
+                l_val = float(row["low"])
+                spread = max(h_val - l_val, 1e-4)
+
+                if idx > 0:
+                    prev_c = float(sub_df.iloc[idx - 1]["close"])
+                    pct_chg = ((c_val - prev_c) / max(prev_c, 1e-4)) * 100.0
+                else:
+                    pct_chg = ((c_val - o_val) / max(o_val, 1e-4)) * 100.0
+
+                c_pos = float(row.get("close_pos", (c_val - l_val) / spread))
+                if c_pos > 1.0:
+                    c_pos = c_pos / 100.0
+
+                dryup_vol_bars.append({
+                    "date": pd.to_datetime(row["date"]).strftime("%Y-%m-%d"),
+                    "close": round(c_val, 2),
+                    "pct_change": round(pct_chg, 2),
+                    "volume": int(row["volume"]),
+                    "vol_ratio": round(v_ratio, 2),
+                    "spread_ratio": round(s_ratio, 2),
+                    "close_pos": round(c_pos, 2),
+                    "vsa_short": str(row.get("vsa_short", "")),
+                })
+
+        # ---------------------------------------------------------------------
+        # 3. DANH MỤC TÍN HIỆU VSA ĐÃ KÍCH HOẠT (KEY VSA SIGNALS)
+        # ---------------------------------------------------------------------
+        key_vsa_signals: List[Dict[str, Any]] = []
+        for _, row in sub_df.iterrows():
+            sig_name = str(row.get("vsa_signal", "")).strip()
+            sig_code = str(row.get("vsa_short", "")).strip()
+            if sig_name or sig_code:
+                key_vsa_signals.append({
+                    "date": pd.to_datetime(row["date"]).strftime("%Y-%m-%d"),
+                    "code": sig_code if sig_code else "VSA",
+                    "signal_name": sig_name if sig_name else sig_code,
+                    "close": round(float(row["close"]), 2),
+                    "vol_ratio": round(float(row.get("vol_ratio", 1.0)), 2),
+                    "spread_ratio": round(float(row.get("spread_ratio", 1.0)), 2),
+                })
+
+        # ---------------------------------------------------------------------
+        # 4. CHỈ SỐ XU HƯỚNG & KỸ THUẬT (TREND METRICS) & NẾN MỚI NHẤT (LAST BAR)
+        # ---------------------------------------------------------------------
+        last_row = sub_df.iloc[-1]
+        current_price = round(float(last_row["close"]), 2)
+        ma20 = round(float(last_row.get("ma20", 0.0)), 2)
+        ma50 = round(float(last_row.get("ma50", 0.0)), 2)
+        ma200 = round(float(last_row.get("ma200", 0.0)), 2)
+        rolling_high_60 = round(float(last_row.get("rolling_high_60", current_price)), 2)
+
+        # Trích xuất chi tiết hình học nến mới nhất (last_bar)
+        lb_close = current_price
+        lb_open = round(float(last_row["open"]), 2)
+        lb_high = round(float(last_row["high"]), 2)
+        lb_low = round(float(last_row["low"]), 2)
+        lb_spread = max(lb_high - lb_low, 1e-4)
+
+        if len(sub_df) > 1:
+            lb_prev_c = float(sub_df.iloc[-2]["close"])
+            lb_pct_chg = ((lb_close - lb_prev_c) / max(lb_prev_c, 1e-4)) * 100.0
+        else:
+            lb_pct_chg = ((lb_close - lb_open) / max(lb_open, 1e-4)) * 100.0
+
+        lb_u_wick = max(0.0, lb_high - max(lb_close, lb_open))
+        lb_l_wick = max(0.0, min(lb_close, lb_open) - lb_low)
+        lb_u_wick_pct = (lb_u_wick / lb_spread) * 100.0
+        lb_l_wick_pct = (lb_l_wick / lb_spread) * 100.0
+        lb_c_pos = float(last_row.get("close_pos", (lb_close - lb_low) / lb_spread))
+        if lb_c_pos > 1.0:
+            lb_c_pos = lb_c_pos / 100.0
+
+        last_bar = {
+            "date": pd.to_datetime(last_row["date"]).strftime("%Y-%m-%d"),
+            "open": lb_open,
+            "high": lb_high,
+            "low": lb_low,
+            "close": lb_close,
+            "pct_change": round(lb_pct_chg, 2),
+            "volume": int(last_row["volume"]),
+            "vol_ratio": round(float(last_row.get("vol_ratio", 1.0) or 1.0), 2),
+            "spread_ratio": round(float(last_row.get("spread_ratio", 1.0) or 1.0), 2),
+            "close_pos": round(lb_c_pos, 2),
+            "upper_wick_pct": round(lb_u_wick_pct, 1),
+            "lower_wick_pct": round(lb_l_wick_pct, 1),
+            "vsa_short": str(last_row.get("vsa_short", "") or "").strip(),
+            "vsa_signal": str(last_row.get("vsa_signal", "") or "").strip(),
+        }
+
+        dist_to_h60_pct = round(((current_price - rolling_high_60) / max(rolling_high_60, 1e-4)) * 100.0, 2)
+        mansfield_rs = round(float(last_row.get("mansfield_rs", 0.0)), 2)
+        rs_status = str(last_row.get("rs_status", "N/A"))
+        rs_category = str(last_row.get("rs_category", "N/A"))
+        rs_slope = round(float(last_row.get("rs_slope", 0.0)), 2)
+
+        # Tính tổng khối ngoại mua ròng trong chu kỳ
+        foreign_net_val_period = 0.0
+        if "foreign_net_val" in sub_df.columns:
+            foreign_net_val_period = float(sub_df["foreign_net_val"].fillna(0).sum())
+        elif "foreign_buy_val" in sub_df.columns and "foreign_sell_val" in sub_df.columns:
+            foreign_net_val_period = float((sub_df["foreign_buy_val"].fillna(0) - sub_df["foreign_sell_val"].fillna(0)).sum())
+
+        foreign_net_vol_period = 0.0
+        if "foreign_net" in sub_df.columns:
+            foreign_net_vol_period = float(sub_df["foreign_net"].fillna(0).sum())
+        elif "foreign_buy" in sub_df.columns and "foreign_sell" in sub_df.columns:
+            foreign_net_vol_period = float((sub_df["foreign_buy"].fillna(0) - sub_df["foreign_sell"].fillna(0)).sum())
+
+        # Chuẩn hóa biến foreign_net_val_billion và câu chữ khối ngoại theo các ngưỡng
+        foreign_val_billion = round(foreign_net_val_period / 1e9, 2)
+        fn_shares = foreign_net_vol_period
+
+        if abs(foreign_val_billion) < 2.0:
+            foreign_val_str = f"Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể ({foreign_val_billion:+.2f} tỷ VNĐ), tác động không lớn đến xu hướng giá."
+        elif foreign_val_billion <= -5.0:
+            foreign_val_str = f"Khối ngoại bán ròng gây sức ép: {abs(foreign_val_billion):.2f} tỷ VNĐ ({abs(fn_shares):,.0f} CP)"
+        elif foreign_val_billion >= 5.0:
+            foreign_val_str = f"Khối ngoại mua ròng tích cực: +{foreign_val_billion:.2f} tỷ VNĐ (+{fn_shares:,.0f} CP)"
+        elif foreign_val_billion < 0:
+            foreign_val_str = f"Khối ngoại bán ròng nhẹ: {abs(foreign_val_billion):.2f} tỷ VNĐ ({abs(fn_shares):,.0f} CP)"
+        else:
+            foreign_val_str = f"Khối ngoại mua ròng nhẹ: +{foreign_val_billion:.2f} tỷ VNĐ (+{fn_shares:,.0f} CP)"
+
+        trend_metrics = {
+            "current_price": current_price,
+            "ma20": ma20,
+            "ma50": ma50,
+            "ma200": ma200,
+            "above_ma20": bool(current_price >= ma20 if ma20 > 0 else True),
+            "above_ma50": bool(current_price >= ma50 if ma50 > 0 else True),
+            "above_ma200": bool(current_price >= ma200 if ma200 > 0 else True),
+            "mansfield_rs": mansfield_rs,
+            "rs_status": rs_status,
+            "rs_category": rs_category,
+            "rs_slope": rs_slope,
+            "rolling_high_60": rolling_high_60,
+            "distance_to_high_60_pct": dist_to_h60_pct,
+            "foreign_net_val_cum_period": round(foreign_net_val_period, 0),
+            "foreign_net_val_billion": foreign_val_billion,
+            "foreign_net_vol_shares": fn_shares,
+            "foreign_net_val_str": foreign_val_str,
+            "foreign_net_vol_str": f"{fn_shares:+,.0f} CP",
+            "cvd_divergence": str(last_row.get("cvd_divergence", "Không có")),
+        }
+
+        # ---------------------------------------------------------------------
+        # 5. CẤU TRÚC BIẾN ĐỘNG CHU KỲ (STRUCTURE METRICS)
+        # ---------------------------------------------------------------------
+        start_row = sub_df.iloc[0]
+        start_date = pd.to_datetime(start_row["date"]).strftime("%Y-%m-%d")
+        end_date = pd.to_datetime(last_row["date"]).strftime("%Y-%m-%d")
+        start_price = round(float(start_row["open"]), 2)
+        end_price = current_price
+        net_pct_change = round(((end_price - start_price) / max(start_price, 1e-4)) * 100.0, 2)
+
+        high_max = round(float(sub_df["high"].max()), 2)
+        low_min = round(float(sub_df["low"].min()), 2)
+        amp_pct = round(((high_max - low_min) / max(low_min, 1e-4)) * 100.0, 2)
+
+        is_up = sub_df["close"] >= sub_df["open"]
+        up_bars = int(is_up.sum())
+        down_bars = int((~is_up).sum())
+        avg_vol_ratio = round(float(sub_df.get("vol_ratio", pd.Series([1.0])).mean()), 2)
+
+        structure_metrics = {
+            "symbol": symbol,
+            "lookback_bars": actual_lookback,
+            "start_date": start_date,
+            "end_date": end_date,
+            "start_price": start_price,
+            "end_price": end_price,
+            "net_pct_change": net_pct_change,
+            "high_max": high_max,
+            "low_min": low_min,
+            "amplitude_pct": amp_pct,
+            "up_bars_count": up_bars,
+            "down_bars_count": down_bars,
+            "avg_vol_ratio": avg_vol_ratio,
+        }
+
+        # ---------------------------------------------------------------------
+        # 6. DÒNG TIỀN 5 PHIÊN GẦN NHẤT (DAILY FLOW TIMELINE)
+        # ---------------------------------------------------------------------
+        flow_sub = sub_df.tail(min(len(sub_df), 5))
+        daily_flow_timeline: List[Dict[str, Any]] = []
+        for _, r in flow_sub.iterrows():
+            if "foreign_net_val" in r and pd.notna(r.get("foreign_net_val")):
+                f_val = float(r.get("foreign_net_val", 0.0) or 0.0)
+            elif "foreign_buy_val" in r and "foreign_sell_val" in r:
+                f_val = float(r.get("foreign_buy_val", 0.0) or 0.0) - float(r.get("foreign_sell_val", 0.0) or 0.0)
+            else:
+                f_val = 0.0
+
+            vol_delta = int(round(float(r.get("volume_delta", 0.0) or 0.0), 0))
+            cvd_div = str(r.get("cvd_divergence", "Bình thường") or "Bình thường").strip()
+            if not cvd_div or cvd_div.lower() in ("nan", "none", "không có", ""):
+                cvd_div = "Bình thường"
+
+            daily_flow_timeline.append({
+                "date": pd.to_datetime(r["date"]).strftime("%Y-%m-%d"),
+                "close": round(float(r["close"]), 2),
+                "vol_ratio": round(float(r.get("vol_ratio", 1.0) or 1.0), 2),
+                "foreign_net_val_ty": round(f_val / 1e9, 2),
+                "volume_delta": vol_delta,
+                "cvd_divergence": cvd_div,
+                "mansfield_rs": round(float(r.get("mansfield_rs", 0.0) or 0.0), 2),
+            })
+
+        return {
+            "symbol": symbol,
+            "lookback_bars": actual_lookback,
+            "as_of_date": as_of_date if as_of_date else end_date,
+            "last_bar": last_bar,
+            "structure_metrics": structure_metrics,
+            "shock_vol_bars": shock_vol_bars,
+            "dryup_vol_bars": dryup_vol_bars,
+            "key_vsa_signals": key_vsa_signals,
+            "trend_metrics": trend_metrics,
+            "daily_flow_timeline": daily_flow_timeline,
+        }
+
+    def run(self, input_data: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Giao tiếp chuẩn hóa: nhận df, symbol, lookback_bars, as_of_date.
+        """
+        df = input_data.get("df")
+        symbol = input_data.get("symbol", "CP")
+        lookback = int(input_data.get("lookback_bars", 20))
+        as_of_date = input_data.get("as_of_date")
+
+        fact_sheet = self.extract_fact_sheet(
+            df=df,
+            symbol=symbol,
+            lookback_bars=lookback,
+            as_of_date=as_of_date,
+        )
+
+        return {
+            "status": "success" if "error" not in fact_sheet else "error",
+            "agent": self.name,
+            "role": self.role,
+            "fact_sheet": fact_sheet,
+        }
+

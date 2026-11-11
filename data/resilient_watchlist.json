@@ -1,0 +1,26 @@
+[
+  {
+    "symbol": "VCP",
+    "added_date": "2026-11-10",
+    "entry_ref_price": 35.6,
+    "status": "⏳ Thử Lửa (T+0)",
+    "notes": "Tỷ lệ giữ nhịp 100.0% | Alpha 59.97%",
+    "current_price": 35.6,
+    "pct_gain": -0.0,
+    "days_elapsed": 0,
+    "recommendation": "Tiếp tục quan sát giữ nền MA20",
+    "as_of_checked": "2026-11-10"
+  },
+  {
+    "symbol": "TCH",
+    "added_date": "2026-11-10",
+    "entry_ref_price": 13.6,
+    "status": "⏳ Thử Lửa (T+0)",
+    "notes": "Giữ nhịp 62.5% | Alpha +15.08% | Vol 10,738,500 (1.2x MA20)",
+    "current_price": 13.6,
+    "pct_gain": 0.0,
+    "days_elapsed": 0,
+    "recommendation": "Tiếp tục quan sát giữ nền MA20",
+    "as_of_checked": "2026-11-10"
+  }
+]

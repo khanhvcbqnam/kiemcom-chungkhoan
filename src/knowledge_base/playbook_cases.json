@@ -1,0 +1,65 @@
+{
+  "max_successful_cases": 5,
+  "max_failed_cases": 3,
+  "successful_cases": [
+    {
+      "case_id": "CASE_SOS_LPS_EXPANSION_01",
+      "type": "SUCCESSFUL_EXPANSION",
+      "symbol": "CTD",
+      "date": "2026-10-20",
+      "entry_price": 66.0,
+      "tp_reached": "TP1 (+8.0%)",
+      "max_gain_pct": 12.08,
+      "pattern_summary": "Bùng nổ vượt nền tích lũy VCP (SOS) với Vol 3.3x MA20, sau đó test cung cạn kiệt (TEST 0.72x MA20) giữ vững thân nến SOS.",
+      "key_criteria": [
+        "Khối lượng nổ lớn vượt 2.5x MA20 đóng cửa sát đỉnh phiên (>90%)",
+        "Mansfield RS dương mạnh (+16.7) và dốc lên thuộc nhóm Leader",
+        "Khối ngoại mua ròng liên tục (+55.8 tỷ VNĐ) làm bệ đỡ thanh khoản vững chắc"
+      ],
+      "lesson_learned": "Giải ngân gia tăng tại nhịp rũ cạn cung (LPS/TEST) sau cây nến SOS bùng nổ mang lại tỷ lệ R:R tối ưu và xác suất thắng cao nhất."
+    }
+  ],
+  "failed_cases": [
+    {
+      "case_id": "CASE_FALSE_TEST_BREAKDOWN",
+      "type": "FAILED_BREAKOUT_TRAP",
+      "symbol": "PVD",
+      "date": "2026-08-22",
+      "entry_price": 28.2,
+      "sl_hit": "Stop Loss (-6.5%)",
+      "pattern_summary": "Nến tưởng chừng cạn cung Test Cung nhưng thực chất là No Demand (Tăng thiếu cầu, thanh khoản tụt dốc nhưng giá đóng cửa nửa dưới). Sau đó thị trường chung xuất hiện ngày phân phối lớn khiến cổ phiếu gãy nền.",
+      "failure_triggers": [
+        "Nến cạn vol nhưng vị trí đóng cửa ở nửa dưới thân nến (Close Pos < 45%), chứng tỏ không có lực cầu chủ động đẩy giá",
+        "Thị trường chung (VN-Index) xuất hiện phiên phân phối lớn với biên độ giảm rộng",
+        "Thiếu vắng dòng tiền bảo kê của tổ chức dẫn đến hiện tượng trôi dạt tự do gãy nền"
+      ],
+      "lesson_learned": "Test Cung bắt buộc phải có rút chân đóng cửa nửa trên nến (Close Pos >= 60%) và spread hẹp; nếu nến đóng nửa dưới kèm thiếu cầu (No Demand) tuyệt đối không được mở vị thế mới."
+    },
+    {
+      "case_id": "AUTO_DIG_2026-10-21",
+      "type": "FAILED_BREAKOUT_TRAP",
+      "symbol": "DIG",
+      "date": "2026-10-21",
+      "entry_price": 10.2,
+      "sl_hit": "Stop Loss (-6.9%) tại T+8",
+      "pattern_summary": "Cổ phiếu DIG sau nhịp đẩy giá quanh 10.20 đã gặp áp lực cung dội ngược làm thủng mốc SL 9.50.",
+      "failure_triggers": [
+        "Giá bị bán thủng mốc hỗ trợ Stop Loss 9.50 tại phiên T+8"
+      ],
+      "lesson_learned": "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ."
+    },
+    {
+      "case_id": "AUTO_PNJ_2026-11-09",
+      "type": "FAILED_BREAKOUT_TRAP",
+      "symbol": "PNJ",
+      "date": "2026-11-09",
+      "entry_price": 14.2,
+      "sl_hit": "Stop Loss (0.0%) tại T+1",
+      "pattern_summary": "Cổ phiếu PNJ sau nhịp đẩy giá quanh 14.20 đã gặp áp lực cung dội ngược làm thủng mốc SL 14.20.",
+      "failure_triggers": [
+        "Giá bị bán thủng mốc hỗ trợ Stop Loss 14.20 tại phiên T+1"
+      ],
+      "lesson_learned": "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ."
+    }
+  ]
+}

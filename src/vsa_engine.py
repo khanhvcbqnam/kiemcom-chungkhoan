@@ -1,0 +1,715 @@
+from typing import Any, Dict, List, Optional, Tuple, Union
+
+import numpy as np
+import pandas as pd
+
+from config import (
+    CLOSE_HIGH,
+    CLOSE_LOW,
+    CLOSE_SOS,
+    CLOSE_STOPPING,
+    SPREAD_NARROW,
+    SPREAD_WIDE,
+    VOL_DRYUP,
+    VOL_HIGH,
+    VOL_ULTRA,
+    VCP_CONTRACTION_TOLERANCE,
+    VCP_FINAL_VOL_RATIO,
+    VCP_LOOKBACK,
+    VCP_MIN_CONTRACTIONS,
+    VCP_SWING_WINDOW,
+    VCP_VOL_MA_PERIOD,
+    VSA_LOOKBACK,
+    VSA_SIGNAL_CONFIG,
+)
+
+
+def _calc_volume_linear_slope(vols: np.ndarray) -> float:
+    """
+    Tính hệ số góc hồi quy tuyến tính chuẩn hóa (Normalized Linear Trend Slope)
+    của chuỗi khối lượng theo thời gian:
+      slope = Cov(t, V) / (Var(t) * Mean(V))
+    Giá trị âm (< 0) xác nhận khối lượng đang có xu hướng dốc xuống (cạn cung dần).
+    """
+    n = len(vols)
+    if n < 2:
+        return 0.0
+    v = np.asarray(vols, dtype=float)
+    mean_v = float(np.mean(v))
+    if mean_v <= 1e-9:
+        return 0.0
+    t = np.arange(n, dtype=float)
+    t_centered = t - (n - 1) / 2.0
+    denom = float(np.sum(t_centered ** 2))
+    if denom <= 1e-12:
+        return 0.0
+    slope_raw = float(np.sum(t_centered * (v - mean_v)) / denom)
+    return slope_raw / mean_v
+
+
+def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
+    """
+    Tính toán các chỉ số nền tảng VSA (Volume Spread Analysis) và gắn nhãn tín hiệu nến:
+    - spread = high - low
+    - spread_ma = rolling_mean(spread, 20)
+    - spread_ratio = spread / spread_ma
+    - close_pos = (close - low) / spread
+    - vol_ma20 = rolling_mean(volume, 20)
+    - vol_ma50 = rolling_mean(volume, 50)
+    - vol_ratio = volume / vol_ma20
+    - rolling_high_60 = rolling_max(high, 60)
+    - vol_slope_5 = Độ dốc tuyến tính chuẩn hóa của Volume 5 phiên gần nhất
+    - vsa_signal, vsa_short, vsa_color, vsa_type
+    """
+    if df is None or df.empty:
+        return pd.DataFrame()
+
+    out = df.copy()
+
+    # 1. Tính Spread & Spread Ratio
+    out["spread"] = (out["high"] - out["low"]).clip(lower=0.0)
+    out["spread_ma"] = out["spread"].rolling(window=lookback, min_periods=5).mean()
+    out["spread_ratio"] = np.where(
+        out["spread_ma"] > 1e-9,
+        out["spread"] / out["spread_ma"],
+        1.0,
+    )
+
+    # 2. Tính vị trí đóng cửa (Close Position: 0.0 -> đóng ở đáy, 1.0 -> đóng ở đỉnh)
+    out["close_pos"] = np.where(
+        out["spread"] > 1e-9,
+        (out["close"] - out["low"]) / out["spread"],
+        0.5,
+    )
+
+    # 3. Tính Volume Ratio, MA Khối lượng & Độ dốc tuyến tính Khối lượng 5 phiên (Volume Linear Slope)
+    out["vol_ma20"] = out["volume"].rolling(window=lookback, min_periods=5).mean()
+    out["vol_ma50"] = out["volume"].rolling(window=VCP_VOL_MA_PERIOD, min_periods=10).mean()
+    out["vol_ratio"] = np.where(
+        out["vol_ma20"] > 1e-9,
+        out["volume"] / out["vol_ma20"],
+        1.0,
+    )
+
+    # Tính nhanh bằng vector công thức OLS Slope 5 phiên: weights = [-2, -1, 0, 1, 2] / 10
+    v_s = out["volume"].astype(float)
+    cov_5 = (-2.0 * v_s.shift(4) - 1.0 * v_s.shift(3) + 1.0 * v_s.shift(1) + 2.0 * v_s) / 10.0
+    mean_v5 = v_s.rolling(window=5, min_periods=2).mean()
+    out["vol_slope_5"] = np.where(mean_v5 > 1e-9, cov_5 / mean_v5, 0.0)
+
+    # Các biến phụ trợ xác định bối cảnh giá & vị trí (Location Context)
+    prev_close = out["close"].shift(1)
+    prev_low = out["low"].shift(1)
+    prev_vol = out["volume"].shift(1)
+    prev_vol_2 = out["volume"].shift(2)
+    recent_high_10 = out["high"].shift(1).rolling(window=10, min_periods=3).max()
+    rolling_high_60 = out["high"].rolling(window=60, min_periods=10).max()
+    out["rolling_high_60"] = rolling_high_60
+
+    ma20_price = out["close"].rolling(window=20, min_periods=5).mean()
+    out["ma20"] = ma20_price
+    out["ma50"] = out["close"].rolling(window=50, min_periods=15).mean()
+    out["ma100"] = out["close"].rolling(window=100, min_periods=30).mean()
+    out["ma200"] = out["close"].rolling(window=200, min_periods=60).mean()
+    out["above_ma100"] = out["close"] > out["ma100"]
+    out["above_ma200"] = out["close"] > out["ma200"]
+    out["above_ma100_and_200"] = out["above_ma100"] & out["above_ma200"]
+
+    # --------------------------------------------------------------------------
+    # ĐIỀU KIỆN GẮN NHÃN NẾN VSA (TOM WILLIAMS & WYCKOFF CONTEXT)
+    # --------------------------------------------------------------------------
+    # a) No Supply (NS): Nến giảm nhẹ hoặc chỉnh (close < open hoặc close < prev_close),
+    #    biên độ hẹp (<= SPREAD_NARROW), Vol cạn kiệt (< VOL_DRYUP), đóng cửa nửa dưới/giữa, Vol < prev_vol
+    cond_no_supply = (
+        ((out["close"] < out["open"]) | (out["close"] < prev_close))
+        & (out["spread_ratio"] <= SPREAD_NARROW)
+        & (out["vol_ratio"] < VOL_DRYUP)
+        & (out["close_pos"] <= 0.65)
+        & (out["volume"] < prev_vol)
+    )
+
+    # b) Test Cung (Test for Supply): Nến hẹp (hoặc vừa), Vol cạn kiệt (< 0.75),
+    #    Vol thấp hơn phiên trước (hoặc thấp nhất 3 phiên), nhúng xuống và rút chân đóng cửa >= 0.45
+    cond_test_supply = (
+        (out["spread_ratio"] <= 1.05)
+        & (out["vol_ratio"] < VOL_DRYUP)
+        & (out["volume"] < prev_vol)
+        & (
+            ((out["low"] <= prev_low) & (out["close_pos"] >= 0.45))
+            | ((out["close"] >= ma20_price * 0.97) & (out["close_pos"] > 0.65) & (out["volume"] < prev_vol_2) & (out["low"] <= out["open"]))
+        )
+    )
+
+    # c) No Demand (ND - Tăng thiếu cầu theo chuẩn Tom Williams):
+    #    1. Là nến tăng hoặc giằng co giữ giá: close >= open và close >= close[t-1]
+    #    2. Biên độ nến nén hẹp: spread_ratio < 0.85 (hoặc <= SPREAD_NARROW)
+    #    3. Khối lượng cạn kiệt rõ rệt: vol_ratio < VOL_DRYUP (0.75) và volume < volume[t-1]
+    #    4. Không thỏa mãn các điều kiện nến Test Cung
+    cond_no_demand = (
+        (out["close"] >= out["open"])
+        & (out["close"] >= prev_close)
+        & (out["spread_ratio"] < 0.85)
+        & (out["vol_ratio"] < VOL_DRYUP)
+        & (out["volume"] < prev_vol)
+        & (~cond_test_supply)
+    )
+
+    # d) Stopping Volume (SV): Nến giảm mạnh (đóng cửa thấp hơn phiên trước), Vol cực đại (> 1.8), rút chân > 0.4
+    cond_stopping_vol = (
+        (out["close"] < prev_close)
+        & (out["vol_ratio"] > VOL_ULTRA)
+        & (out["close_pos"] > CLOSE_STOPPING)
+        & (out["spread_ratio"] >= 0.9)
+    )
+
+    # e) Upthrust / Climax (UT): Vượt đỉnh ngắn hạn trong phiên nhưng đóng cửa sát đáy (< 0.35), Vol lớn
+    cond_upthrust = (
+        (out["high"] >= recent_high_10)
+        & (out["close_pos"] < CLOSE_LOW)
+        & (out["vol_ratio"] >= VOL_HIGH)
+    )
+
+    # f) Sign of Strength (SOS / Breakout): Nến tăng thân dài (> 1.3), đóng cửa sát đỉnh (> 0.75), Vol bùng nổ
+    cond_sos = (
+        (out["close"] > out["open"])
+        & (out["close"] > prev_close)
+        & (out["spread_ratio"] > SPREAD_WIDE)
+        & (out["close_pos"] >= CLOSE_SOS)
+        & (out["vol_ratio"] >= VOL_HIGH)
+    )
+
+    # g) Effort vs Result (EVR) phân loại theo Bối cảnh Vị trí (Location Context):
+    #    Khi vol_ratio >= VOL_HIGH (1.5) nhưng spread_ratio <= SPREAD_NARROW (0.8):
+    #    - Trường hợp 1 (Vùng đỉnh / Kháng cự): close >= rolling_high_60 * 0.95 hoặc close > ma50 * 1.15
+    #      -> "EVR - Phân phối ngầm (Dumping)" (EVR-D)
+    #    - Trường hợp 2 (Vùng nền / Chân cản / Sau nhịp rũ):
+    #      -> "EVR - Hấp thụ cung (Absorption)" (EVR-A)
+    cond_evr_base = (
+        (out["vol_ratio"] >= VOL_HIGH)
+        & (out["spread_ratio"] <= SPREAD_NARROW)
+    )
+    is_top_evr_context = (
+        (out["close"] >= rolling_high_60 * 0.95)
+        | (out["ma50"].notna() & (out["close"] > out["ma50"] * 1.15))
+    )
+    cond_evr_dumping = cond_evr_base & is_top_evr_context
+    cond_evr_absorption = cond_evr_base & (~is_top_evr_context)
+
+    # Ưu tiên gán nhãn theo mức độ quan trọng của hành động giá
+    signals = np.full(len(out), "", dtype=object)
+    signals = np.where(cond_no_demand, "No Demand (Tăng thiếu cầu)", signals)
+    signals = np.where(cond_no_supply, "No Supply", signals)
+    signals = np.where(cond_test_supply, "Test Cung", signals)
+    signals = np.where(cond_evr_absorption, "EVR - Hấp thụ cung (Absorption)", signals)
+    signals = np.where(cond_evr_dumping, "EVR - Phân phối ngầm (Dumping)", signals)
+    signals = np.where(cond_stopping_vol, "Stopping Volume", signals)
+    signals = np.where(cond_upthrust, "Upthrust / Climax", signals)
+    signals = np.where(cond_sos, "SOS / Breakout", signals)
+
+    out["vsa_signal"] = signals
+
+    # Quét nâng cấp các điểm No Supply / Test Cung sau phiên SOS (trong 1-8 phiên) thành "LPS (Sau SOS)"
+    # kết hợp điều kiện Khối lượng dốc xuống (Volume Slope / Linear Trend < 0)
+    n_bars = len(out)
+    if n_bars >= 5:
+        closes_arr = out["close"].to_numpy(dtype=float)
+        opens_arr = out["open"].to_numpy(dtype=float)
+        lows_arr = out["low"].to_numpy(dtype=float)
+        vols_arr = out["volume"].to_numpy(dtype=float)
+        vol_ratios_arr = out["vol_ratio"].to_numpy(dtype=float)
+        spread_ratios_arr = out["spread_ratio"].to_numpy(dtype=float)
+        close_pos_arr = out["close_pos"].to_numpy(dtype=float)
+
+        pct_gain_arr = np.zeros(n_bars, dtype=float)
+        pct_gain_arr[1:] = (closes_arr[1:] - closes_arr[:-1]) / np.maximum(closes_arr[:-1], 1e-6)
+
+        is_sos_candidate = (signals == "SOS / Breakout") | (
+            (closes_arr > opens_arr)
+            & (close_pos_arr >= 0.70)
+            & (vol_ratios_arr >= 1.25)
+            & ((spread_ratios_arr >= 1.10) | (pct_gain_arr >= 0.025))
+        )
+
+        for t in range(2, n_bars):
+            # Phiên t phải là nến kiểm định cạn cung (No Supply / Test Cung hoặc nến hẹp cạn Vol rút chân,
+            # không nâng cấp nếu là nến tăng rướn thiếu cầu ở đỉnh xa)
+            is_test_bar = (signals[t] in ("No Supply", "Test Cung")) or (
+                spread_ratios_arr[t] <= 0.90
+                and vol_ratios_arr[t] < 0.75
+                and (close_pos_arr[t] >= 0.40 or vols_arr[t] < vols_arr[t - 1])
+                and (closes_arr[t] <= closes_arr[t - 1] * 1.015 or lows_arr[t] <= lows_arr[t - 1])
+            )
+            if not is_test_bar or signals[t] == "SOS / Breakout":
+                continue
+
+            # Tìm phiên SOS gần nhất trong khoảng [t - 8, t - 1] (1 đến 8 phiên trước đó)
+            sos_idx = None
+            for k in range(t - 1, max(-1, t - 9), -1):
+                if is_sos_candidate[k]:
+                    sos_idx = k
+                    break
+
+            if sos_idx is None:
+                continue
+
+            sos_low_eff = min(lows_arr[sos_idx], closes_arr[sos_idx - 1]) if sos_idx > 0 else lows_arr[sos_idx]
+            sos_range = closes_arr[sos_idx] - sos_low_eff
+            if sos_range <= 0:
+                continue
+
+            pb_lows = lows_arr[sos_idx + 1 : t + 1]
+            pb_closes = closes_arr[sos_idx + 1 : t + 1]
+            pb_opens = opens_arr[sos_idx + 1 : t + 1]
+            pb_vols = vols_arr[sos_idx + 1 : t + 1]
+            pb_vol_ratios = vol_ratios_arr[sos_idx + 1 : t + 1]
+            pb_close_pos = close_pos_arr[sos_idx + 1 : t + 1]
+
+            # 1. Giữ hỗ trợ thân nến SOS:
+            # - Cho phép râu nến (low) nhúng xuống kiểm định đáy cây SOS (Test Cung rút chân >= sos_low_eff * 0.99)
+            # - Giá đóng cửa của toàn bộ nhịp chỉnh giữ trên mốc 25% thân SOS và phiên LPS đóng cửa >= 35% thân SOS
+            support_close_min = sos_low_eff + 0.25 * sos_range
+            support_close_lps = sos_low_eff + 0.35 * sos_range
+            if (
+                np.min(pb_lows) < sos_low_eff * 0.99
+                or np.min(pb_closes) < support_close_min
+                or closes_arr[t] < support_close_lps
+            ):
+                continue
+
+            # 2. Không có nến phân phối khối lượng lớn trong nhịp chỉnh
+            red_mask = pb_closes < pb_opens
+            if np.any(red_mask & (pb_vol_ratios > 1.40) & (pb_close_pos < 0.30)):
+                continue
+
+            # 3. Điều kiện Khối lượng dốc xuống (Volume Slope / Linear Trend < 0) & Cạn cung:
+            # - Hệ số góc tuyến tính của khối lượng tính từ phiên SOS đến phiên LPS phải dốc xuống (< -0.04)
+            # - Hoặc hệ số góc nội tại của các phiên trong nhịp Pullback dốc xuống (<= 0.02) kèm 3 phiên cuối < 0.85x MA20
+            seq_vol_slope = _calc_volume_linear_slope(vols_arr[sos_idx : t + 1])
+            pb_vol_slope = _calc_volume_linear_slope(pb_vols) if len(pb_vols) >= 2 else seq_vol_slope
+            vol_trend_down_ok = (seq_vol_slope < -0.04) and (pb_vol_slope <= 0.02 or vols_arr[t] < np.mean(pb_vols))
+
+            tail_vr = pb_vol_ratios[-min(3, len(pb_vol_ratios)) :]
+            if vol_trend_down_ok and float(np.mean(tail_vr)) < 0.85 and vol_ratios_arr[t] < 0.78:
+                signals[t] = "LPS (Sau SOS)"
+
+        out["vsa_signal"] = signals
+
+    out["vsa_short"] = [
+        VSA_SIGNAL_CONFIG[s]["short"] if s in VSA_SIGNAL_CONFIG else ""
+        for s in out["vsa_signal"]
+    ]
+    out["vsa_color"] = [
+        VSA_SIGNAL_CONFIG[s]["color"] if s in VSA_SIGNAL_CONFIG else "#9E9E9E"
+        for s in out["vsa_signal"]
+    ]
+    out["vsa_type"] = [
+        VSA_SIGNAL_CONFIG[s]["type"] if s in VSA_SIGNAL_CONFIG else "none"
+        for s in out["vsa_signal"]
+    ]
+
+    return out
+
+
+def detect_sos_lps_sequence(
+    df: pd.DataFrame,
+    lookback: int = 10,
+    min_pullback_bars: int = 1,
+    max_pullback_bars: int = 8,
+    return_details: bool = False,
+) -> Union[bool, Dict[str, Any]]:
+    """
+    Kiểm tra xem sau 1 phiên SOS gần đây (trong vòng 1-8 phiên trước),
+    cổ phiếu có đang hình thành nhịp LPS (Last Point of Support) cạn cung chuẩn Wyckoff
+    với đường xu hướng khối lượng dốc xuống (Volume Slope < 0) hay không.
+    """
+    empty_detail = {
+        "is_lps": False,
+        "sos_date": None,
+        "sos_close": np.nan,
+        "days_since_sos": 0,
+        "support_level": np.nan,
+        "pullback_vol_ratio": np.nan,
+        "latest_vol_ratio": np.nan,
+        "vol_slope": np.nan,
+        "vol_trend_down": False,
+    }
+
+    if df is None or len(df) < max(5, min_pullback_bars + 2):
+        return empty_detail if return_details else False
+
+    work_df = df if "vol_ratio" in df.columns and "close_pos" in df.columns else analyze_vsa(df)
+    recent = work_df.tail(lookback + 1).reset_index(drop=True)
+    n = len(recent)
+    if n < min_pullback_bars + 2:
+        return empty_detail if return_details else False
+
+    # 1. Duyệt NGƯỢC từ (n - 1 - min_pullback_bars) về đầu cửa sổ để tìm phiên SOS gần nhất
+    sos_idx: Optional[int] = None
+    start_search = n - 1 - min_pullback_bars
+    end_search = max(0, n - 1 - max_pullback_bars)
+
+    for i in range(start_search, end_search - 1, -1):
+        row = recent.loc[i]
+        prev_c = float(recent.loc[i - 1, "close"]) if i > 0 else float(row["open"])
+        pct_gain = (float(row["close"]) - prev_c) / max(prev_c, 1e-6)
+        is_sos_bar = (
+            str(row.get("vsa_signal", "")) in ("SOS / Breakout", "Sign of Strength (SOS)")
+            or (
+                float(row["close"]) > float(row["open"])
+                and float(row["close"]) > prev_c
+                and float(row["close_pos"]) >= 0.70
+                and float(row["vol_ratio"]) >= 1.25
+                and (float(row["spread_ratio"]) >= 1.10 or pct_gain >= 0.025)
+            )
+        )
+        if is_sos_bar:
+            sos_idx = i
+            break
+
+    if sos_idx is None:
+        return empty_detail if return_details else False
+
+    sos_bar = recent.loc[sos_idx]
+    prev_sos_close = float(recent.loc[sos_idx - 1, "close"]) if sos_idx > 0 else float(sos_bar["low"])
+    effective_sos_low = min(float(sos_bar["low"]), prev_sos_close)
+    sos_close = float(sos_bar["close"])
+    sos_range = sos_close - effective_sos_low
+
+    if sos_range <= 0:
+        return empty_detail if return_details else False
+
+    pullback_bars = recent.loc[sos_idx + 1 :].copy()
+    latest_bar = recent.iloc[-1]
+    prev_bar = recent.iloc[-2]
+
+    # 2. Điều kiện giữ hỗ trợ thân nến SOS (Holds Support):
+    support_25 = effective_sos_low + 0.25 * sos_range
+    support_35 = effective_sos_low + 0.35 * sos_range
+    holds_support = (
+        float(pullback_bars["low"].min()) >= effective_sos_low * 0.99
+        and float(pullback_bars["close"].min()) >= support_25
+        and float(latest_bar["close"]) >= support_35
+    )
+
+    # 3. Kiểm tra không có nến bán tháo khối lượng lớn trong nhịp chỉnh
+    red_bars = pullback_bars[pullback_bars["close"] < pullback_bars["open"]]
+    has_heavy_selling = bool(
+        ((red_bars["vol_ratio"] > 1.40) & (red_bars["close_pos"] < 0.30)).any()
+    ) if not red_bars.empty else False
+
+    # 4. Thanh khoản cạn kiệt & Độ dốc khối lượng dốc xuống (Volume Slope / Linear Trend < 0)
+    seq_vols = recent.loc[sos_idx:, "volume"].to_numpy(dtype=float)
+    pb_vols = pullback_bars["volume"].to_numpy(dtype=float)
+    seq_vol_slope = _calc_volume_linear_slope(seq_vols)
+    pb_vol_slope = _calc_volume_linear_slope(pb_vols) if len(pb_vols) >= 2 else seq_vol_slope
+    vol_trend_down = bool(
+        (seq_vol_slope < -0.04)
+        and (pb_vol_slope <= 0.02 or float(latest_bar["volume"]) < float(np.mean(pb_vols)))
+    )
+
+    tail_pullback = pullback_bars.tail(min(3, len(pullback_bars)))
+    avg_tail_vol = float(tail_pullback["vol_ratio"].mean())
+    is_dryup = (avg_tail_vol < 0.85) and (not has_heavy_selling) and vol_trend_down
+
+    # 5. Phiên hiện tại xuất hiện nến No Supply hoặc Test Cung rút chân cạn Vol
+    latest_vr = float(latest_bar["vol_ratio"])
+    latest_sr = float(latest_bar["spread_ratio"])
+    latest_cp = float(latest_bar["close_pos"])
+    vol_lower_than_prev = float(latest_bar["volume"]) < float(prev_bar["volume"])
+
+    is_testing = (
+        (latest_sr < 0.85 and latest_vr < 0.75)
+        or (latest_sr <= 1.05 and latest_vr < 0.78 and latest_cp >= 0.45 and vol_lower_than_prev)
+        or (str(latest_bar.get("vsa_signal", "")) in ("No Supply", "Test Cung", "LPS (Sau SOS)"))
+    )
+
+    is_lps = bool(holds_support and is_dryup and is_testing)
+
+    if not return_details:
+        return is_lps
+
+    return {
+        "is_lps": is_lps,
+        "sos_date": pd.to_datetime(sos_bar["date"]).strftime("%Y-%m-%d") if "date" in sos_bar else None,
+        "sos_close": round(sos_close, 2),
+        "days_since_sos": int(n - 1 - sos_idx),
+        "support_level": round(support_35, 2),
+        "stop_loss_level": round(support_25, 2),
+        "pullback_vol_ratio": round(avg_tail_vol, 2),
+        "latest_vol_ratio": round(latest_vr, 2),
+        "vol_slope": round(pb_vol_slope, 4),
+        "vol_trend_down": vol_trend_down,
+    }
+
+
+def _find_swing_points(
+    highs: np.ndarray,
+    lows: np.ndarray,
+    window: int = VCP_SWING_WINDOW,
+) -> Tuple[List[int], List[int]]:
+    """
+    Tìm các chỉ số đỉnh cục bộ (Swing Highs) và đáy cục bộ (Swing Lows)
+    trong chuỗi giá bằng cửa sổ trượt [-window, +window].
+    """
+    n = len(highs)
+    swing_highs: List[int] = []
+    swing_lows: List[int] = []
+
+    if n < 2 * window + 1:
+        return swing_highs, swing_lows
+
+    for i in range(window, n - window):
+        h_slice = highs[i - window : i + window + 1]
+        l_slice = lows[i - window : i + window + 1]
+
+        if highs[i] == np.max(h_slice) and np.argmax(h_slice) == window:
+            swing_highs.append(i)
+        if lows[i] == np.min(l_slice) and np.argmin(l_slice) == window:
+            swing_lows.append(i)
+
+    return swing_highs, swing_lows
+
+
+def _extract_contraction_waves(
+    dates: np.ndarray,
+    highs: np.ndarray,
+    lows: np.ndarray,
+    volumes: np.ndarray,
+    swing_highs: List[int],
+    swing_lows: List[int],
+) -> List[Dict[str, Any]]:
+    """
+    Ghép các cặp Đỉnh (Swing High) -> Đáy kế tiếp (Swing Low) để tạo thành
+    các nhịp điều chỉnh thu hẹp biên độ (Contractions: V1, V2, V3...).
+    """
+    n = len(highs)
+    waves: List[Dict[str, Any]] = []
+
+    # Nếu chưa có swing high đầu tiên, lấy đỉnh cao nhất đầu chu kỳ làm mốc khởi đầu
+    candidate_highs = sorted(set(swing_highs))
+    if not candidate_highs:
+        candidate_highs = [int(np.argmax(highs[: max(10, n // 2)]))]
+
+    last_low_idx = -1
+    for h_idx in candidate_highs:
+        if h_idx <= last_low_idx:
+            continue
+
+        # Tìm đáy Swing Low sau đỉnh h_idx trước khi giá vượt lại đỉnh h_idx
+        subsequent_lows = [l_idx for l_idx in swing_lows if l_idx > h_idx]
+        if not subsequent_lows:
+            # Kiểm tra đáy thấp nhất từ h_idx đến cuối chuỗi nếu đủ số phiên
+            if n - 1 - h_idx >= 2:
+                l_idx = h_idx + int(np.argmin(lows[h_idx:]))
+                if l_idx > h_idx:
+                    subsequent_lows = [l_idx]
+
+        if not subsequent_lows:
+            continue
+
+        # Tìm đỉnh kế tiếp để giới hạn phạm vi tìm đáy của nhịp hiện tại
+        next_highs = [nh for nh in candidate_highs if nh > h_idx + 2 and highs[nh] >= highs[h_idx] * 0.94]
+        bound_idx = next_highs[0] if next_highs else n - 1
+
+        lows_in_range = [l_idx for l_idx in subsequent_lows if l_idx <= bound_idx]
+        if not lows_in_range:
+            lows_in_range = [subsequent_lows[0]]
+
+        # Chọn đáy sâu nhất trong nhịp điều chỉnh này
+        best_low_idx = min(lows_in_range, key=lambda idx: lows[idx])
+        peak_price = float(highs[h_idx])
+        trough_price = float(lows[best_low_idx])
+
+        if peak_price <= 0:
+            continue
+
+        depth_pct = ((peak_price - trough_price) / peak_price) * 100.0
+        # Bỏ qua nhiễu quá nhỏ (< 1.2%)
+        if depth_pct < 1.2:
+            continue
+
+        wave_vols = volumes[h_idx : best_low_idx + 1]
+        wave_vol_mean = float(np.mean(wave_vols))
+        wave_vol_slope = _calc_volume_linear_slope(wave_vols)
+        waves.append({
+            "high_idx": h_idx,
+            "low_idx": best_low_idx,
+            "high_date": pd.to_datetime(dates[h_idx]),
+            "low_date": pd.to_datetime(dates[best_low_idx]),
+            "high_price": peak_price,
+            "low_price": trough_price,
+            "depth_pct": round(depth_pct, 2),
+            "avg_volume": wave_vol_mean,
+            "vol_slope": round(wave_vol_slope, 4),
+        })
+        last_low_idx = best_low_idx
+
+    return waves
+
+
+def detect_vcp_multi_stage(
+    df: pd.DataFrame,
+    lookback: int = VCP_LOOKBACK,
+    swing_window: int = VCP_SWING_WINDOW,
+) -> Dict[str, Any]:
+    """
+    Thuật toán VCP đa nhịp (detect_vcp_multi_stage):
+    - Tìm các điểm Swing High / Swing Low trong 60 phiên gần nhất.
+    - Xác định các nhịp điều chỉnh giảm liên tiếp (V1, V2, V3...).
+    - Kiểm tra tính chất thu hẹp biên độ (%) (Depth_1 > Depth_2 > Depth_3),
+      độ dốc khối lượng dốc xuống (Volume Slope < 0) và sự cạn kiệt thanh khoản
+      (< 0.6 lần trung bình 50 phiên ở nhịp cuối / 5 phiên cuối).
+    - Trả về trạng thái VCP (Đạt chuẩn / Chưa đạt), số vòng co hẹp (V1, V2, V3)
+      và mức giá Pivot kích hoạt bứt phá.
+    """
+    default_result: Dict[str, Any] = {
+        "is_vcp": False,
+        "is_tightening": False,
+        "status": "Chưa đạt",
+        "num_contractions": 0,
+        "stage_label": "Chưa hình thành",
+        "contractions": [],
+        "depths": [],
+        "depths_str": "N/A",
+        "pivot_price": np.nan,
+        "distance_to_pivot_pct": np.nan,
+        "final_vol_ratio": np.nan,
+        "final_vol_slope": np.nan,
+        "vol_dryup_ok": False,
+        "swing_highs": [],
+        "swing_lows": [],
+    }
+
+    if df is None or len(df) < 30:
+        return default_result
+
+    sub = df.iloc[-lookback:].copy().reset_index(drop=True)
+    highs = sub["high"].to_numpy(dtype=float)
+    lows = sub["low"].to_numpy(dtype=float)
+    closes = sub["close"].to_numpy(dtype=float)
+    volumes = sub["volume"].to_numpy(dtype=float)
+    dates = sub["date"].to_numpy()
+
+    # Trung bình khối lượng 50 phiên
+    vol_ma50_series = df["volume"].rolling(window=VCP_VOL_MA_PERIOD, min_periods=15).mean()
+    vol_ma50 = float(vol_ma50_series.iloc[-1]) if not np.isnan(vol_ma50_series.iloc[-1]) else float(np.mean(volumes))
+
+    swing_highs, swing_lows = _find_swing_points(highs, lows, window=swing_window)
+    all_waves = _extract_contraction_waves(dates, highs, lows, volumes, swing_highs, swing_lows)
+
+    if len(all_waves) < 2:
+        # Thử giảm bán kính swing_window = 2 nếu cổ phiếu co hẹp ngắn ngày
+        sh2, sl2 = _find_swing_points(highs, lows, window=2)
+        all_waves = _extract_contraction_waves(dates, highs, lows, volumes, sh2, sl2)
+        swing_highs, swing_lows = sh2, sl2
+
+    if not all_waves:
+        return default_result
+
+    # Tìm chuỗi con các nhịp điều chỉnh gần nhất có biên độ thu hẹp dần (Depth_1 > Depth_2 > Depth_3)
+    best_chain: List[Dict[str, Any]] = []
+    # Duyệt từ các nhịp gần cuối ngược về trước để lấy chuỗi co hẹp mới nhất
+    for start_i in range(len(all_waves)):
+        chain = [all_waves[start_i]]
+        for j in range(start_i + 1, len(all_waves)):
+            prev_depth = chain[-1]["depth_pct"]
+            curr_depth = all_waves[j]["depth_pct"]
+            # Nhịp sau phải thu hẹp hơn nhịp trước và đỉnh nhịp sau không thấp hơn quá sâu (> 82% đỉnh trước)
+            if (
+                curr_depth < prev_depth * VCP_CONTRACTION_TOLERANCE
+                and all_waves[j]["high_price"] >= chain[0]["high_price"] * 0.82
+            ):
+                chain.append(all_waves[j])
+        if len(chain) >= len(best_chain):
+            best_chain = chain
+
+    # Nếu chưa có chuỗi >= 2 nhịp co hẹp, lấy tối đa 3 nhịp cuối để hiển thị thông số thực tế
+    active_waves = best_chain if len(best_chain) >= 2 else all_waves[-3:]
+    # Giới hạn tối đa 4 vòng (V1..V4)
+    if len(active_waves) > 4:
+        active_waves = active_waves[-4:]
+
+    depths = [w["depth_pct"] for w in active_waves]
+    num_c = len(active_waves)
+    stage_names = [f"V{i + 1}" for i in range(num_c)]
+    stage_label = " -> ".join(f"V{i + 1} ({d:.1f}%)" for i, d in enumerate(depths))
+    depths_str = " / ".join(f"-{d:.1f}%" for d in depths)
+
+    # Kiểm tra điều kiện Depth_1 > Depth_2 (> Depth_3 nếu có >= 3 nhịp)
+    is_strictly_contracting = (
+        num_c >= VCP_MIN_CONTRACTIONS
+        and all(depths[k + 1] < depths[k] * VCP_CONTRACTION_TOLERANCE for k in range(num_c - 1))
+    )
+
+    # Tính tỷ lệ khối lượng nhịp cuối (hoặc trung bình 3-5 phiên gần nhất ở đáy nhịp cuối) so với MA50 Vol
+    # và độ dốc tuyến tính của khối lượng (Volume Slope / Linear Trend)
+    last_wave_low_idx = active_waves[-1]["low_idx"]
+    recent_tail_vols = volumes[max(0, len(volumes) - 5) :]
+    min_recent_3d_vol = float(pd.Series(volumes[-10:]).rolling(3, min_periods=1).mean().min())
+    last_wave_vol = min(active_waves[-1]["avg_volume"], float(np.mean(recent_tail_vols)), min_recent_3d_vol)
+
+    final_vol_slope = min(
+        float(active_waves[-1].get("vol_slope", 0.0)),
+        _calc_volume_linear_slope(volumes[max(0, len(volumes) - 8) :]),
+    )
+    final_vol_ratio = (last_wave_vol / vol_ma50) if vol_ma50 > 0 else 1.0
+    vol_dryup_ok = bool(
+        (final_vol_ratio < VCP_FINAL_VOL_RATIO)
+        or (final_vol_ratio < 0.72 and final_vol_slope < -0.05)
+    )
+
+    # Mức giá Pivot kích hoạt bứt phá: đỉnh Swing High gần nhất của cấu trúc VCP (hoặc kháng cự 20 phiên)
+    pivot_candidates = [active_waves[-1]["high_price"]]
+    if len(active_waves) >= 2:
+        pivot_candidates.append(active_waves[-2]["high_price"])
+    recent_20_high = float(np.max(highs[-20:]))
+    pivot_price = float(max(active_waves[-1]["high_price"], min(max(pivot_candidates), recent_20_high)))
+
+    current_close = float(closes[-1])
+    distance_to_pivot_pct = ((current_close - pivot_price) / pivot_price) * 100.0 if pivot_price > 0 else 0.0
+
+    # Giá hiện tại không bị gãy nền (nằm trên đáy nhịp cuối và trong vùng 85%..108% quanh Pivot)
+    price_structure_intact = (
+        current_close >= active_waves[-1]["low_price"] * 0.98
+        and current_close >= pivot_price * 0.85
+    )
+
+    is_vcp = bool(is_strictly_contracting and vol_dryup_ok and price_structure_intact)
+    is_tightening = bool(
+        is_strictly_contracting
+        and (final_vol_ratio < 0.85 or final_vol_slope < -0.04)
+        and price_structure_intact
+    )
+
+    if is_vcp:
+        status = f"Đạt chuẩn ({', '.join(stage_names)})"
+    elif is_tightening:
+        status = f"Đang co hẹp ({', '.join(stage_names)})"
+    else:
+        status = "Chưa đạt"
+
+    return {
+        "is_vcp": is_vcp,
+        "is_tightening": is_tightening,
+        "status": status,
+        "num_contractions": num_c,
+        "stage_label": ", ".join(stage_names),
+        "stage_detail": stage_label,
+        "contractions": active_waves,
+        "depths": depths,
+        "depths_str": depths_str,
+        "pivot_price": round(pivot_price, 2),
+        "distance_to_pivot_pct": round(distance_to_pivot_pct, 2),
+        "final_vol_ratio": round(final_vol_ratio, 2),
+        "final_vol_slope": round(final_vol_slope, 4),
+        "vol_dryup_ok": vol_dryup_ok,
+        "swing_highs": [
+            {"date": pd.to_datetime(dates[idx]), "price": float(highs[idx])}
+            for idx in swing_highs
+        ],
+        "swing_lows": [
+            {"date": pd.to_datetime(dates[idx]), "price": float(lows[idx])}
+            for idx in swing_lows
+        ],
+    }
+
