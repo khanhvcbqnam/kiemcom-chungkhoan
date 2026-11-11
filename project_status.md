@@ -723,7 +723,23 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
      * Bắt buộc số phiên giao dịch trong các phiên VN-Index giảm phải đạt $\ge 80\%$ số phiên đỏ.
      * **Điều kiện khắt khe cho nhãn `🔥 Siêu Dẫn Sóng (Leader)`:** Chỉ những mã có thanh khoản thực tế và dòng tiền tổ chức vững vàng (`avg_vol_20 >= 150,000 CP` và `GTGD TB 20P >= 2.0 tỷ VNĐ`) mới được trao danh hiệu Leader; các mã vốn hóa nhỏ sẽ được gắn nhãn `💪 Khỏe Hơn Thị Trường` hoặc `👀 Theo Dõi Thêm`.
 
-11. **Hiện Trạng Hệ Thống:**
+11. **Nâng Cấp Toàn Diện Radar Thử Lửa T+5 (Kiến Trúc Lưu Trữ, Phân Tách Live vs Replay & Thuật Toán Audit):**
+   - **Kiến trúc lưu trữ đa chiều (`data/resilient_watchlist.json`):**
+     * Mỗi bản ghi lưu trữ đầy đủ: `symbol`, `mode` (`"LIVE"` hoặc `"REPLAY"`), mốc ngày neo $T+0$ (`anchor_date`), giá neo (`anchor_price`), giá trị MA20 neo (`anchor_ma20`) và đáy hỗ trợ gần nhất (`swing_low_support`).
+     * Khi lưu tại ngày quá khứ (`as_of_date < latest_date`): Tự động gán `mode = "REPLAY"` và lấy ngày của phiên đó làm mốc $T+0$, không dùng thời gian thực của máy tính.
+     * Khi lưu tại ngày mới nhất: Gán `mode = "LIVE"`.
+   - **Thuật toán kiểm chứng đường đi của giá (`audit_radar_records`):**
+     * Đồng bộ chuỗi ngày giao dịch thực tế từ `anchor_date` đến `current_view_date`, đếm chính xác số phiên $T+X$ (`elapsed_bars`).
+     * **1. Kích hoạt mua bứt phá (SOS Breakout):** Giá tăng $\ge +5\%$ từ `anchor_price` hoặc xuất hiện nến `SOS` (Vol $\ge 1.4x$ MA20, Close Pos $\ge 70\%$) $\rightarrow$ Gắn nhãn `🚀 BỨT PHÁ DẪN SÓNG (T+{X})`.
+     * **2. Loại bỏ vi phạm (Bán bù):** Giá đóng cửa thủng `swing_low_support` hoặc gãy MA20 kèm Vol $\ge 1.2x$ $\rightarrow$ Gắn nhãn `❌ BÁN BÙ / LOẠI BỎ (T+{X})`.
+     * **3. Đang kiểm định nền giá:** Vẫn giữ trên MA20 và hỗ trợ $\rightarrow$ Gắn nhãn `⏳ ĐANG THỬ LỬA (T+{X})`.
+   - **Giao diện phân tách trực quan (Tab 11 - Streamlit):**
+     * Tự động hiển thị **Banner Tím (`🧪 CHẾ ĐỘ REPLAY LỊCH SỬ`)** khi người dùng soi ngày quá khứ, và **Banner Xanh (`🟢 CHẾ ĐỘ LIVE RADAR`)** khi ở thời gian thực.
+     * Bộ lọc 3 chế độ: `Tất cả`, `🧪 Kiểm Nghiệm Quá Khứ (Replay)` và `🟢 Theo Dõi Thực Chiến (Live)`.
+     * Nút **`🧹 Dọn Dẹp Mã Đã Vi Phạm (Bán Bù)`**: Tự động thanh lọc toàn bộ các mã vi phạm bán bù khỏi danh mục Radar chỉ với 1 click.
+     * Nút **`🗑️ Xóa`** từng mã theo mốc neo cụ thể.
+
+12. **Hiện Trạng Hệ Thống:**
    - Toàn bộ 11 Tab nghiệp vụ, 16 module `src/`, phân hệ `src/agents/` và `src/knowledge_base/` hoạt động mượt mà, không có lỗi runtime. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
 
 ---

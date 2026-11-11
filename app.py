@@ -31,6 +31,8 @@ from src.early_bottom_scanner import run_early_reversal_screener, DATA_DIR
 from src.resilient_scanner import (
     ResilientMarketScanner,
     add_to_resilient_watchlist,
+    audit_radar_records,
+    clean_violated_radar_records,
     get_resilient_watchlist,
     remove_from_resilient_watchlist,
     update_and_audit_resilient_watchlist,
@@ -3976,6 +3978,10 @@ def main() -> None:
                     btn_save_type = "secondary"
 
                 if st.button(btn_save_label, type=btn_save_type, use_container_width=True, key="btn_save_radar_action"):
+                    anchor_date_val = str(tab11_as_of_date or vni_swing.get("current_date", "2026-11-10"))
+                    latest_mkt_date = str(vni_swing.get("current_date", ""))
+                    radar_mode = "REPLAY" if (tab11_as_of_date and latest_mkt_date and str(tab11_as_of_date) < latest_mkt_date) else "LIVE"
+
                     if num_ticked > 0:
                         added_count = 0
                         for _, r in ticked_rows.iterrows():
@@ -3983,33 +3989,39 @@ def main() -> None:
                             ref_p = float(r.get("Giá Hiện Tại", 0.0))
                             cur_v = int(r.get("Khối Lượng (CP)", 0))
                             v_ratio = float(r.get("Tỷ Lệ Vol", 1.0))
-                            res_ratio_str = str(r.get('Tỷ Lệ Giữ Nhịp (%)', ''))
-                            alpha_str = str(r.get('Hiệu Suất Vượt VNI (Alpha)', ''))
-                            gtgd_val = float(r.get('GTGD TB 20P (Tỷ)', 0.0))
+                            res_ratio_str = str(r.get("Tỷ Lệ Giữ Nhịp (%)", ""))
+                            alpha_str = str(r.get("Hiệu Suất Vượt VNI (Alpha)", ""))
+                            gtgd_val = float(r.get("GTGD TB 20P (Tỷ)", 0.0))
                             notes_t = f"Giữ nhịp {res_ratio_str} | Alpha {alpha_str} | Vol {cur_v:,} ({v_ratio:.1f}x MA20) | GTGD {gtgd_val:.1f} tỷ"
                             add_to_resilient_watchlist(
                                 symbol=sym_t,
-                                added_date=str(tab11_as_of_date or vni_swing.get("current_date", "2026-11-10")),
+                                anchor_date=anchor_date_val,
                                 entry_ref_price=ref_p,
+                                mode=radar_mode,
                                 notes=notes_t,
+                                data_dir=Path(data_dir_input),
+                                latest_market_date=latest_mkt_date,
                             )
                             added_count += 1
-                        st.toast(f"Đã lưu thành công {added_count} mã đã tick vào Radar T+5!", icon="⭐")
+                        st.toast(f"Đã lưu thành công {added_count} mã vào Radar với mốc T+0 là ngày {anchor_date_val} ({radar_mode})!", icon="⭐")
                         st.rerun()
                     else:
                         sel_row = res_df[res_df["Mã CP"] == selected_res_sym].iloc[0]
                         sel_ref_price = float(sel_row.get("Giá Hiện Tại", 0.0))
                         sel_vol = int(sel_row.get("Khối Lượng (CP)", 0))
-                        sel_res_str = str(sel_row.get('Tỷ Lệ Giữ Nhịp (%)', ''))
-                        sel_alpha_str = str(sel_row.get('Hiệu Suất Vượt VNI (Alpha)', ''))
-                        sel_gtgd = float(sel_row.get('GTGD TB 20P (Tỷ)', 0.0))
+                        sel_res_str = str(sel_row.get("Tỷ Lệ Giữ Nhịp (%)", ""))
+                        sel_alpha_str = str(sel_row.get("Hiệu Suất Vượt VNI (Alpha)", ""))
+                        sel_gtgd = float(sel_row.get("GTGD TB 20P (Tỷ)", 0.0))
                         add_to_resilient_watchlist(
                             symbol=selected_res_sym,
-                            added_date=str(tab11_as_of_date or vni_swing.get("current_date", "2026-11-10")),
+                            anchor_date=anchor_date_val,
                             entry_ref_price=sel_ref_price,
+                            mode=radar_mode,
                             notes=f"Giữ nhịp {sel_res_str} | Alpha {sel_alpha_str} | Vol {sel_vol:,} | GTGD {sel_gtgd:.1f} tỷ",
+                            data_dir=Path(data_dir_input),
+                            latest_market_date=latest_mkt_date,
                         )
-                        st.toast(f"Đã lưu {selected_res_sym} (Giá {sel_ref_price}) vào Radar T+5!", icon="⭐")
+                        st.toast(f"Đã lưu {selected_res_sym} vào Radar với mốc T+0 là ngày {anchor_date_val} tại mức giá {sel_ref_price:,.2f} ({radar_mode})!", icon="⭐")
                         st.rerun()
 
             with act_c3:
@@ -4031,45 +4043,135 @@ def main() -> None:
 
         st.markdown("---")
 
-        # 3. KHU VỰC "RADAR THEO DÕI ĐỘNG T+5"
-        st.markdown("### 3. 🎯 Radar Theo Dõi Động T+5 (Kiểm Chứng Áp Lực Bán Bù vs Bứt Phá)")
-        st.caption(
-            "Các cổ phiếu khỏe cần trải qua **3–5 phiên thử lửa** sau khi VNI tạo đáy. "
-            "Nếu bùng nổ tiếp tục giữ MA20 -> Dẫn sóng thật. Nếu bị bán bù gãy MA20 -> Bẫy giá cần loại bỏ ngay."
-        )
+        # 3. KHU VỰC "RADAR THEO DÕI ĐỘNG (KIỂM CHỨNG BÁN BÙ VS BỨT PHÁ)"
+        st.markdown("### 3. 🎯 Radar Theo Dõi Động (Kiểm Chứng Bán Bù vs Bứt Phá)")
 
-        audited_wl = update_and_audit_resilient_watchlist(Path(data_dir_input), as_of_date=tab11_as_of_date)
+        # Tự động nhận diện ngữ cảnh: REPLAY LỊCH SỬ vs LIVE THỜI GIAN THỰC
+        latest_market_date_str = str(vni_swing.get("current_date", ""))
+        is_replay_context = bool(tab11_as_of_date and latest_market_date_str and str(tab11_as_of_date) < latest_market_date_str)
+
+        if is_replay_context:
+            st.markdown(
+                f"""
+                <div style="background: linear-gradient(90deg, rgba(168, 85, 247, 0.20) 0%, rgba(147, 51, 234, 0.10) 100%);
+                            border-left: 5px solid #A855F7; border-radius: 8px; padding: 12px 16px; margin-bottom: 15px;">
+                    <div style="color: #E9D5FF; font-weight: 700; font-size: 1.05rem;">
+                        🧪 CHẾ ĐỘ REPLAY LỊCH SỬ (Ngày quan sát: {tab11_as_of_date})
+                    </div>
+                    <div style="color: #C084FC; font-size: 0.88rem; margin-top: 4px;">
+                        Hệ thống đang kiểm chứng tức thì diễn biến T+1, T+2, T+3... sau ngày neo T+0 để xem cổ phiếu thực sự bùng nổ dẫn sóng hay bị bán bù gãy nền mà không cần chờ đợi.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                f"""
+                <div style="background: linear-gradient(90deg, rgba(34, 197, 94, 0.20) 0%, rgba(22, 163, 74, 0.10) 100%);
+                            border-left: 5px solid #22C55E; border-radius: 8px; padding: 12px 16px; margin-bottom: 15px;">
+                    <div style="color: #DCFCE7; font-weight: 700; font-size: 1.05rem;">
+                        🟢 CHẾ ĐỘ LIVE RADAR (Thời gian thực - Ngày {latest_market_date_str or 'Hiện tại'})
+                    </div>
+                    <div style="color: #86EFAC; font-size: 0.88rem; margin-top: 4px;">
+                        Theo dõi trực tiếp danh mục cổ phiếu kháng thị trường cho các phiên giao dịch tới để sẵn sàng kích hoạt điểm mua gia tăng hoặc quản trị rủi ro.
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        audited_wl = audit_radar_records(Path(data_dir_input), current_view_date=tab11_as_of_date)
+
+        # Thanh công cụ & phân tách nhóm Replay vs Live
         if audited_wl:
-            for item in audited_wl:
-                s_sym = item.get("symbol")
-                s_stat = item.get("status", "")
-                s_gain = item.get("pct_gain", 0.0)
-                s_entry = item.get("entry_ref_price", 0.0)
-                s_cur = item.get("current_price", 0.0)
-                s_date = item.get("added_date", "")
-                s_rec = item.get("recommendation", "")
-                s_days = item.get("days_elapsed", 0)
+            replay_items = [it for it in audited_wl if it.get("mode") == "REPLAY"]
+            live_items = [it for it in audited_wl if it.get("mode") != "REPLAY"]
+            violated_items = [
+                it for it in audited_wl
+                if it.get("status_type") == "VIOLATED" or "BÁN BÙ" in it.get("status", "")
+            ]
 
-                with st.expander(
-                    f"**{s_sym}** — {s_stat} (Lãi/Lỗ: {s_gain:+.2f}%) | Ngày thêm: {s_date}",
-                    expanded=True,
-                ):
-                    rc1, rc2, rc3, rc4 = st.columns([1.5, 1.5, 3.2, 1.0])
-                    with rc1:
-                        st.metric("Giá Vào Radar", f"{s_entry:,.2f}")
-                    with rc2:
-                        st.metric("Giá Hiện Tại", f"{s_cur:,.2f}", f"{s_gain:+.2f}%")
-                    with rc3:
-                        st.markdown(f"**Trạng thái:** `{s_stat}` (Đã trải qua **T+{s_days}** phiên)")
-                        st.markdown(f"**Định hướng hành động:** {s_rec}")
-                    with rc4:
-                        if st.button("🗑️ Xóa", key=f"del_tab11_wl_{s_sym}", use_container_width=True):
-                            remove_from_resilient_watchlist(s_sym)
-                            st.toast(f"Đã xóa {s_sym} khỏi Radar T+5!", icon="🗑️")
-                            st.rerun()
+            filter_r1, filter_r2 = st.columns([3.2, 1.8])
+            with filter_r1:
+                radar_view_tab = st.radio(
+                    "Bộ lọc danh mục Radar:",
+                    options=[
+                        f"Tất cả ({len(audited_wl)})",
+                        f"🧪 Kiểm Nghiệm Quá Khứ (Replay) ({len(replay_items)})",
+                        f"🟢 Theo Dõi Thực Chiến (Live) ({len(live_items)})",
+                    ],
+                    index=1 if is_replay_context and replay_items else (2 if not is_replay_context and live_items else 0),
+                    horizontal=True,
+                    key="tab11_radar_view_mode_radio",
+                )
+
+            with filter_r2:
+                if len(violated_items) > 0:
+                    btn_clean_label = f"🧹 Dọn Dẹp {len(violated_items)} Mã Đã Vi Phạm (Bán Bù)"
+                    btn_clean_type = "primary"
+                else:
+                    btn_clean_label = "🧹 Dọn Dẹp Mã Bán Bù (0 vi phạm)"
+                    btn_clean_type = "secondary"
+
+                if st.button(btn_clean_label, type=btn_clean_type, use_container_width=True, key="btn_clean_violated_radar"):
+                    removed = clean_violated_radar_records(Path(data_dir_input), current_view_date=tab11_as_of_date)
+                    st.toast(f"Đã dọn dẹp {removed} mã vi phạm bán bù khỏi Radar!", icon="🧹")
+                    st.rerun()
+
+            # Lọc danh sách theo nhóm được chọn
+            if "Replay" in radar_view_tab:
+                display_wl = replay_items
+            elif "Live" in radar_view_tab:
+                display_wl = live_items
+            else:
+                display_wl = audited_wl
+
+            if display_wl:
+                for item in display_wl:
+                    s_sym = item.get("symbol")
+                    s_stat = item.get("status", "")
+                    s_gain = item.get("pct_gain", 0.0)
+                    s_entry = float(item.get("anchor_price") or item.get("entry_ref_price", 0.0))
+                    s_cur = float(item.get("current_price", 0.0))
+                    s_anchor_date = item.get("anchor_date") or item.get("added_date", "")
+                    s_rec = item.get("recommendation", "")
+                    s_days = item.get("days_elapsed", 0)
+                    s_mode = item.get("mode", "LIVE")
+                    s_ma20 = float(item.get("anchor_ma20", 0.0))
+                    s_cur_ma20 = float(item.get("current_ma20", 0.0))
+                    s_sup = float(item.get("swing_low_support", 0.0))
+                    s_max_g = float(item.get("max_gain_pct", s_gain))
+                    s_max_d = float(item.get("max_drawdown_pct", s_gain))
+
+                    badge_mode = "🧪 [REPLAY]" if s_mode == "REPLAY" else "🟢 [LIVE]"
+
+                    with st.expander(
+                        f"**{s_sym}** {badge_mode} — {s_stat} (Lãi/Lỗ: {s_gain:+.2f}%) | Mốc T+0: {s_anchor_date}",
+                        expanded=True,
+                    ):
+                        rc1, rc2, rc3, rc4 = st.columns([1.5, 1.5, 3.2, 1.0])
+                        with rc1:
+                            st.metric("Giá Neo T+0", f"{s_entry:,.2f}", f"Hỗ trợ: {s_sup:,.2f}")
+                            st.caption(f"MA20 neo: {s_ma20:,.2f}")
+                        with rc2:
+                            st.metric("Giá Hiện Tại", f"{s_cur:,.2f}", f"{s_gain:+.2f}%")
+                            st.caption(f"Đỉnh nhịp: +{s_max_g:.1f}% | Đáy nhịp: {s_max_d:+.1f}%")
+                        with rc3:
+                            st.markdown(f"**Trạng thái:** `{s_stat}` (Chu kỳ: **T+{s_days}** phiên)")
+                            st.markdown(f"**Định hướng:** {s_rec}")
+                            if item.get("notes"):
+                                st.caption(f"📝 {item.get('notes')}")
+                        with rc4:
+                            if st.button("🗑️ Xóa", key=f"del_tab11_wl_{s_sym}_{s_anchor_date}", use_container_width=True):
+                                remove_from_resilient_watchlist(s_sym, anchor_date=s_anchor_date)
+                                st.toast(f"Đã xóa {s_sym} (mốc {s_anchor_date}) khỏi Radar!", icon="🗑️")
+                                st.rerun()
+            else:
+                st.info(f"Không có mã nào trong nhóm '{radar_view_tab}'.")
         else:
             st.info(
-                "Chưa có cổ phiếu nào trong Radar T+5. Bấm nút **'⭐ Lưu Vào Radar T+5'** tại bảng xếp hạng ở trên để theo dõi."
+                "Chưa có cổ phiếu nào trong Radar. Hãy tick chọn các mã trong bảng xếp hạng ở trên và bấm **'⭐ Lưu Vào Radar'** để bắt đầu theo dõi thử lửa."
             )
 
         st.markdown("---")

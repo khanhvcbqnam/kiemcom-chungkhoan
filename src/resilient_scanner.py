@@ -437,7 +437,6 @@ class ResilientMarketScanner:
             columns=["_priority", "_res_ratio", "_cum_ret", "_alpha"]
         )
         return res_df
-        return res_df
 
 
 # ==============================================================================
@@ -493,56 +492,143 @@ def get_resilient_watchlist() -> List[Dict[str, Any]]:
 
 
 def add_to_resilient_watchlist(
-    symbol: str, added_date: str, entry_ref_price: float, notes: str = ""
-) -> bool:
-    """Lưu mã cổ phiếu vào Radar T+5."""
+    symbol: str,
+    anchor_date: str,
+    entry_ref_price: Optional[float] = None,
+    mode: Optional[str] = None,
+    notes: str = "",
+    data_dir: Union[str, Path] = DATA_DIR,
+    latest_market_date: Optional[str] = None,
+    added_date: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Lưu mã cổ phiếu vào Radar Thử Lửa với mốc T+0 là anchor_date.
+    Tự động tính anchor_price, anchor_ma20 và swing_low_support tại mốc anchor_date.
+    """
     _ensure_watchlist_dir()
     wl = get_resilient_watchlist()
     sym_upper = symbol.strip().upper()
+    p_dir = Path(data_dir)
 
-    for item in wl:
-        if item.get("symbol") == sym_upper:
-            item["added_date"] = str(added_date)
-            item["entry_ref_price"] = float(entry_ref_price)
-            item["notes"] = notes
-            with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
-                json.dump(wl, f, ensure_ascii=False, indent=2)
-            return True
+    target_anchor_date = str(anchor_date or added_date)
 
-    wl.append(
-        {
-            "symbol": sym_upper,
-            "added_date": str(added_date),
-            "entry_ref_price": float(entry_ref_price),
-            "status": "⏳ Đang thử lửa (T+0)",
-            "notes": notes,
-        }
+    # Đọc dữ liệu để tính toán các tham số neo tại ngày T+0
+    anchor_price = (
+        float(entry_ref_price)
+        if entry_ref_price is not None and float(entry_ref_price) > 0
+        else 0.0
     )
+    anchor_ma20 = 0.0
+    swing_low_support = 0.0
+
+    try:
+        sdf = load_stock_data(sym_upper, data_dir=p_dir)
+        if sdf is not None and not sdf.empty:
+            sdf["date"] = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
+            sdf = sdf.sort_values("date").reset_index(drop=True)
+            sub = sdf[sdf["date"] <= target_anchor_date]
+            if not sub.empty:
+                if anchor_price <= 0:
+                    anchor_price = float(sub["close"].iloc[-1])
+                sub_ma20 = sub["close"].rolling(20, min_periods=5).mean()
+                anchor_ma20 = float(sub_ma20.iloc[-1])
+                # Đáy thấp nhất gần nhất trong 20 phiên tính đến anchor_date
+                swing_low_support = float(sub["low"].tail(20).min())
+            else:
+                if anchor_price <= 0:
+                    anchor_price = float(sdf["close"].iloc[0])
+                anchor_ma20 = anchor_price
+                swing_low_support = anchor_price * 0.95
+    except Exception:
+        if anchor_price <= 0:
+            anchor_price = 10.0
+        anchor_ma20 = anchor_price
+        swing_low_support = anchor_price * 0.95
+
+    if anchor_ma20 <= 0:
+        anchor_ma20 = anchor_price
+    if swing_low_support <= 0:
+        swing_low_support = round(anchor_price * 0.95, 2)
+
+    # Xác định Mode: LIVE vs REPLAY
+    if mode is None:
+        if latest_market_date and target_anchor_date < str(latest_market_date):
+            mode = "REPLAY"
+        else:
+            mode = "LIVE"
+
+    record = {
+        "symbol": sym_upper,
+        "mode": mode,
+        "anchor_date": target_anchor_date,
+        "anchor_price": round(float(anchor_price), 2),
+        "anchor_ma20": round(float(anchor_ma20), 2),
+        "swing_low_support": round(float(swing_low_support), 2),
+        "entry_ref_price": round(float(anchor_price), 2),
+        "added_date": target_anchor_date,
+        "status": "⏳ ĐANG THỬ LỬA (T+0)",
+        "notes": notes,
+    }
+
+    # Cập nhật nếu trùng cả symbol lẫn anchor_date, hoặc thêm mới
+    found = False
+    for i, it in enumerate(wl):
+        if it.get("symbol") == sym_upper and (
+            it.get("anchor_date") == target_anchor_date
+            or it.get("added_date") == target_anchor_date
+        ):
+            wl[i] = {**it, **record}
+            found = True
+            break
+
+    if not found:
+        wl.append(record)
+
     with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
         json.dump(wl, f, ensure_ascii=False, indent=2)
-    return True
+
+    return record
 
 
-def remove_from_resilient_watchlist(symbol: str) -> bool:
-    """Xóa mã khỏi Radar T+5."""
+def remove_from_resilient_watchlist(
+    symbol: str, anchor_date: Optional[str] = None
+) -> bool:
+    """Xóa mã khỏi Radar T+5 (có thể chọn xóa theo cả mốc anchor_date)."""
     _ensure_watchlist_dir()
     wl = get_resilient_watchlist()
     sym_upper = symbol.strip().upper()
-    new_wl = [item for item in wl if item.get("symbol") != sym_upper]
+    if anchor_date:
+        new_wl = [
+            item
+            for item in wl
+            if not (
+                item.get("symbol") == sym_upper
+                and (
+                    item.get("anchor_date") == str(anchor_date)
+                    or item.get("added_date") == str(anchor_date)
+                )
+            )
+        ]
+    else:
+        new_wl = [item for item in wl if item.get("symbol") != sym_upper]
+
     with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
         json.dump(new_wl, f, ensure_ascii=False, indent=2)
     return True
 
 
-def update_and_audit_resilient_watchlist(
+def audit_radar_records(
     data_dir: Union[str, Path] = DATA_DIR,
-    as_of_date: Optional[str] = None,
+    current_view_date: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
-    Quét và kiểm chứng các mã trong Radar T+5 sau 3-5 phiên:
-    - Bùng nổ tiếp tục tăng (> +5% từ ngày thêm) hoặc giữ vững MA20: Gắn nhãn '✅ Xác Nhận Dẫn Sóng'
-    - Bị bán bù gãy MA20 kèm Vol > 1.3x: Gắn nhãn '❌ Bán Bù / Loại Bỏ' và đề xuất loại bỏ
-    - Đang tích lũy: Gắn nhãn '⏳ Thử Lửa (T+n)'
+    Thuật toán kiểm chứng chuỗi đường đi giá từ anchor_date đến current_view_date:
+    1. KÍCH HOẠT MUA BỨT PHÁ (SOS BREAKOUT): Giá tăng >= +5% hoặc có nến SOS (Vol >= 1.4x MA20, Close Pos >= 70%)
+       -> Gắn nhãn: 🚀 BỨT PHÁ DẪN SÓNG (T+{elapsed_bars})
+    2. LOẠI BỎ VI PHẠM (BÁN BÙ): Giá đóng cửa thủng swing_low_support hoặc gãy MA20 kèm Vol >= 1.2x
+       -> Gắn nhãn: ❌ BÁN BÙ / LOẠI BỎ (T+{elapsed_bars})
+    3. ĐANG KIỂM ĐỊNH NỀN GIÁ: Vẫn giữ trên MA20 và hỗ trợ, dao động an toàn
+       -> Gắn nhãn: ⏳ ĐANG THỬ LỬA (T+{elapsed_bars})
     """
     _ensure_watchlist_dir()
     wl = get_resilient_watchlist()
@@ -554,8 +640,10 @@ def update_and_audit_resilient_watchlist(
 
     for item in wl:
         sym = item.get("symbol")
-        added_date = item.get("added_date")
-        ref_price = float(item.get("entry_ref_price", 0.0))
+        anchor_date = item.get("anchor_date") or item.get("added_date")
+        anchor_price = float(
+            item.get("anchor_price") or item.get("entry_ref_price", 0.0)
+        )
 
         try:
             sdf = load_stock_data(sym, data_dir=p_dir)
@@ -566,52 +654,130 @@ def update_and_audit_resilient_watchlist(
             sdf["date"] = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
             sdf = sdf.sort_values("date").reset_index(drop=True)
 
-            if as_of_date:
-                sdf = sdf[sdf["date"] <= str(as_of_date)].reset_index(drop=True)
+            if current_view_date:
+                sdf_view = sdf[sdf["date"] <= str(current_view_date)].copy()
+            else:
+                sdf_view = sdf.copy()
 
-            if sdf.empty:
+            if sdf_view.empty:
                 updated_wl.append(item)
                 continue
 
-            sdf["ma20"] = sdf["close"].rolling(20, min_periods=5).mean()
-            sdf["vol_ma20"] = sdf["volume"].rolling(20, min_periods=5).mean()
+            sdf_view["ma20"] = sdf_view["close"].rolling(20, min_periods=5).mean()
+            sdf_view["vol_ma20"] = (
+                sdf_view["volume"].rolling(20, min_periods=5).mean()
+            )
+            sdf_view["spread"] = sdf_view["high"] - sdf_view["low"]
+            sdf_view["close_pos"] = (sdf_view["close"] - sdf_view["low"]) / (
+                sdf_view["spread"] + 1e-9
+            )
 
-            cur_row = sdf.iloc[-1]
+            # Lấy anchor_ma20 và swing_low_support tại thời điểm neo nếu chưa có
+            sub_anchor = sdf_view[sdf_view["date"] <= anchor_date]
+            if not sub_anchor.empty:
+                anchor_ma20 = float(
+                    item.get("anchor_ma20") or sub_anchor["ma20"].iloc[-1]
+                )
+                swing_low_support = float(
+                    item.get("swing_low_support")
+                    or sub_anchor["low"].tail(20).min()
+                )
+            else:
+                anchor_ma20 = float(item.get("anchor_ma20") or anchor_price)
+                swing_low_support = float(
+                    item.get("swing_low_support") or (anchor_price * 0.95)
+                )
+
+            # Chuỗi ngày giao dịch thực tế từ anchor_date đến current_view_date
+            trading_bars = sdf_view[sdf_view["date"] >= anchor_date].copy()
+            elapsed_bars = max(0, len(trading_bars) - 1)
+
+            cur_row = sdf_view.iloc[-1]
             cur_price = float(cur_row["close"])
+            cur_ma20 = (
+                float(cur_row["ma20"])
+                if not pd.isna(cur_row["ma20"])
+                else cur_price
+            )
             cur_vol = float(cur_row["volume"])
-            cur_ma20 = float(cur_row["ma20"]) if not pd.isna(cur_row["ma20"]) else cur_price
             cur_vol_ma20 = (
                 float(cur_row["vol_ma20"])
                 if not pd.isna(cur_row["vol_ma20"])
                 else cur_vol
             )
+            cur_vol_ratio = cur_vol / (cur_vol_ma20 + 1e-9)
 
-            # Tính số phiên giao dịch đã trôi qua
-            trading_sub = sdf[sdf["date"] >= added_date]
-            days_elapsed = max(0, len(trading_sub) - 1)
-
-            pct_gain = (
-                ((cur_price / ref_price) - 1.0) * 100.0 if ref_price > 0 else 0.0
+            cur_pnl_pct = (
+                ((cur_price / anchor_price) - 1.0) * 100.0
+                if anchor_price > 0
+                else 0.0
             )
-            vol_ratio = cur_vol / (cur_vol_ma20 + 1e-9)
+            max_gain_pct = (
+                ((trading_bars["high"].max() / anchor_price) - 1.0) * 100.0
+                if anchor_price > 0 and not trading_bars.empty
+                else cur_pnl_pct
+            )
+            max_drawdown_pct = (
+                ((trading_bars["low"].min() / anchor_price) - 1.0) * 100.0
+                if anchor_price > 0 and not trading_bars.empty
+                else cur_pnl_pct
+            )
 
-            # Phân tích điều kiện thử lửa T+3 đến T+5
-            if pct_gain >= 5.0 or (days_elapsed >= 3 and cur_price >= cur_ma20 and pct_gain >= 0.0):
-                status_label = "✅ Xác Nhận Dẫn Sóng"
-                recommendation = "Duy trì vị thế / Mua gia tăng khi có LPS pullback"
-            elif cur_price < cur_ma20 and vol_ratio >= 1.3:
-                status_label = "❌ Bán Bù / Loại Bỏ"
-                recommendation = "Bị áp lực bán bù gãy MA20 với thanh khoản cao, loại khỏi danh mục"
+            # Kiểm tra nến SOS Breakout trong các phiên sau anchor_date
+            has_sos_breakout = False
+            if len(trading_bars) > 1:
+                after_bars = trading_bars.iloc[1:]
+                for _, b in after_bars.iterrows():
+                    b_vol_ratio = float(b["volume"]) / (
+                        float(b["vol_ma20"]) + 1e-9
+                    )
+                    b_close_pos = float(b["close_pos"])
+                    b_pct = (
+                        float((b["close"] / b["open"] - 1.0) * 100.0)
+                        if b["open"] > 0
+                        else 0.0
+                    )
+                    if b_vol_ratio >= 1.4 and b_close_pos >= 0.70 and b_pct > 0:
+                        has_sos_breakout = True
+                        break
+
+            # 1. KÍCH HOẠT MUA BỨT PHÁ (SOS BREAKOUT)
+            if cur_pnl_pct >= 5.0 or has_sos_breakout:
+                status_label = f"🚀 BỨT PHÁ DẪN SÓNG (T+{elapsed_bars})"
+                status_type = "BREAKOUT"
+                recommendation = "Xác nhận dẫn sóng bùng nổ vượt trội, duy trì vị thế hoặc canh nhịp pullback LPS gia tăng."
+
+            # 2. LOẠI BỎ VI PHẠM (BÁN BÙ)
+            elif cur_price < swing_low_support or (
+                cur_price < cur_ma20 and cur_vol_ratio >= 1.2
+            ):
+                status_label = f"❌ BÁN BÙ / LOẠI BỎ (T+{elapsed_bars})"
+                status_type = "VIOLATED"
+                recommendation = "Bị áp lực bán bù gãy hỗ trợ / gãy MA20 với thanh khoản lớn, kiên quyết loại bỏ."
+
+            # 3. ĐANG KIỂM ĐỊNH NỀN GIÁ
             else:
-                status_label = f"⏳ Thử Lửa (T+{days_elapsed})"
-                recommendation = "Tiếp tục quan sát giữ nền MA20"
+                status_label = f"⏳ ĐANG THỬ LỬA (T+{elapsed_bars})"
+                status_type = "TESTING"
+                recommendation = "Giữ vững nền giá trên MA20 và hỗ trợ, biên độ dao động an toàn. Tiếp tục theo dõi."
 
             item_res = {
                 **item,
+                "anchor_date": str(anchor_date),
+                "anchor_price": round(anchor_price, 2),
+                "anchor_ma20": round(anchor_ma20, 2),
+                "swing_low_support": round(swing_low_support, 2),
+                "entry_ref_price": round(anchor_price, 2),
+                "mode": item.get("mode", "LIVE"),
                 "current_price": round(cur_price, 2),
-                "pct_gain": round(pct_gain, 2),
-                "days_elapsed": days_elapsed,
+                "current_ma20": round(cur_ma20, 2),
+                "current_date": str(cur_row["date"]),
+                "pct_gain": round(cur_pnl_pct, 2),
+                "max_gain_pct": round(max_gain_pct, 2),
+                "max_drawdown_pct": round(max_drawdown_pct, 2),
+                "days_elapsed": elapsed_bars,
                 "status": status_label,
+                "status_type": status_type,
                 "recommendation": recommendation,
                 "as_of_checked": str(cur_row["date"]),
             }
@@ -625,4 +791,39 @@ def update_and_audit_resilient_watchlist(
         json.dump(updated_wl, f, ensure_ascii=False, indent=2)
 
     return updated_wl
+
+
+def clean_violated_radar_records(
+    data_dir: Union[str, Path] = DATA_DIR,
+    current_view_date: Optional[str] = None,
+) -> int:
+    """
+    Dọn dẹp và xóa bỏ toàn bộ các mã đã vi phạm áp lực bán bù khỏi Radar.
+    Trả về số lượng mã đã được dọn dẹp.
+    """
+    _ensure_watchlist_dir()
+    audited = audit_radar_records(
+        data_dir=data_dir, current_view_date=current_view_date
+    )
+    kept = []
+    removed_count = 0
+    for it in audited:
+        if it.get("status_type") == "VIOLATED" or "BÁN BÙ" in it.get(
+            "status", ""
+        ):
+            removed_count += 1
+        else:
+            kept.append(it)
+
+    with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
+        json.dump(kept, f, ensure_ascii=False, indent=2)
+    return removed_count
+
+
+def update_and_audit_resilient_watchlist(
+    data_dir: Union[str, Path] = DATA_DIR,
+    as_of_date: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Backward-compatible wrapper for audit_radar_records."""
+    return audit_radar_records(data_dir=data_dir, current_view_date=as_of_date)
 
