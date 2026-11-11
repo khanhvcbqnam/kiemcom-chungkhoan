@@ -245,10 +245,12 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | `ResilientMarketScanner.detect_recent_market_swings(...)` | `index_df, window=40, as_of_date=None` | `Dict[str, Any]` | Tự động nhận diện đỉnh Swing High gần nhất (ví dụ mốc 2026-10-23 quanh 1,774 điểm), đáy sâu nhất Swing Low (mốc 2026-11-03 quanh 1,699 điểm), trích xuất danh sách các phiên VNI giảm đỏ (`pct_change < 0`), % biến động ròng và mức rút lui tối đa (Max Drawdown). |
 | `ResilientMarketScanner.check_higher_low(...)` | `df, lookback=40` | `bool` | Kiểm tra cấu trúc 2 đáy gần nhất của cổ phiếu có nâng đáy không (`Swing Low 2 > Swing Low 1`), xác nhận tín hiệu tạo nền tích lũy trước thị trường chung. |
 | `ResilientMarketScanner.check_vol_dryup_on_pullback(...)` | `stock_df, down_dates` | `bool` | Kiểm tra thanh khoản ở các phiên VN-Index giảm có cạn kiệt (`vol_ratio < 0.85x MA20` hoặc hệ số góc khối lượng `slope < 0`). |
-| `ResilientMarketScanner.scan_resilient_stocks(...)` | `data_dir, benchmark_symbol, mode, custom_start_date, as_of_date, min_resilience_ratio, min_avg_volume, progress_callback` | `pd.DataFrame` | Quét toàn bộ cổ phiếu trên thị trường, tính toán tỷ lệ giữ nhịp (`resilience_ratio`), số phiên xanh khi VNI đỏ, % biến động nhịp, hiệu suất vượt trội Alpha, cấu trúc Higher Low, Mansfield RS và tín hiệu nến VSA. Phân loại 3 nhóm: `🔥 Siêu Dẫn Sóng (Leader)`, `💪 Khỏe Hơn Thị Trường`, `⚠️ Yếu / Bán Bù (Eliminated)`. |
-| `add_to_resilient_watchlist(...)` | `symbol, added_date, entry_ref_price, notes` | `bool` | Lưu mã cổ phiếu tiềm năng vào danh mục theo dõi động T+5 tại `data/resilient_watchlist.json`. |
-| `update_and_audit_resilient_watchlist(...)` | `data_dir, as_of_date` | `List[Dict[str, Any]]` | Quét kiểm chứng các mã trong Radar sau 3–5 phiên: nếu tăng `> +5%` hoặc giữ vững MA20 $\rightarrow$ `✅ Xác Nhận Dẫn Sóng`; nếu bị bán bù gãy MA20 kèm Vol `> 1.3x` $\rightarrow$ `❌ Bán Bù / Loại Bỏ`. |
-| `remove_from_resilient_watchlist(...)` | `symbol` | `bool` | Xóa mã cổ phiếu khỏi Radar theo dõi động T+5. |
+| `ResilientMarketScanner.scan_resilient_stocks(...)` | `data_dir, benchmark_symbol, mode, custom_start_date, as_of_date, min_resilience_ratio, min_avg_volume=150_000, exchange_filter="Tất cả", progress_callback` | `pd.DataFrame` | Quét toàn bộ cổ phiếu trên thị trường, lọc sàn (HOSE, HNX, UPCOM), loại trừ mã tắt thanh khoản ($< 80\%$ phiên có lệnh), tính toán tỷ lệ giữ nhịp (`resilience_ratio`), số phiên xanh khi VNI đỏ, % biến động nhịp, Alpha, `GTGD TB 20P (Tỷ)`, Higher Low, Mansfield RS và VSA. Phân loại chuẩn: `🔥 Siêu Dẫn Sóng (Leader)` (kèm điều kiện thanh khoản thực tế $\ge 150k$ CP & $\ge 2.0$ tỷ VNĐ), `💪 Khỏe Hơn Thị Trường`, `⚠️ Yếu / Bán Bù (Eliminated)`. |
+| `add_to_resilient_watchlist(...)` | `symbol, anchor_date, entry_ref_price=None, mode=None, notes="", data_dir=DATA_DIR, latest_market_date=None` | `Dict[str, Any]` | Lưu mã vào Radar với mốc neo $T+0$ (`anchor_date`). Tự động tính giá neo (`anchor_price`), MA20 neo (`anchor_ma20`), đáy hỗ trợ (`swing_low_support`) và tự động gán `mode = "REPLAY"` nếu chọn ngày quá khứ hoặc `mode = "LIVE"` nếu ở thời gian thực. |
+| `audit_radar_records(...)` | `data_dir=DATA_DIR, current_view_date=None` | `List[Dict[str, Any]]` | Thuật toán kiểm chứng chuỗi đường đi giá từ $T+0$ đến $T+X$: Đánh giá 3 kịch bản: `🚀 BỨT PHÁ DẪN SÓNG (T+{X})` (tăng $\ge +5\%$ hoặc nổ nến SOS), `❌ BÁN BÙ / LOẠI BỎ (T+{X})` (thủng đáy hỗ trợ hoặc gãy MA20 vol $\ge 1.2x$), `⏳ ĐANG THỬ LỬA (T+{X})` (giữ nền giá an toàn). |
+| `clean_violated_radar_records(...)` | `data_dir=DATA_DIR, current_view_date=None` | `int` | Tự động quét và dọn dẹp sạch toàn bộ các mã đã bị áp lực bán bù gãy nền khỏi Radar, trả về số lượng mã đã thanh lọc. |
+| `remove_from_resilient_watchlist(...)` | `symbol, anchor_date=None` | `bool` | Xóa mã cổ phiếu khỏi Radar theo dõi động (hỗ trợ xóa theo cả mốc ngày neo cụ thể). |
+| `update_and_audit_resilient_watchlist(...)` | `data_dir, as_of_date` | `List[Dict[str, Any]]` | Hàm wrapper tương thích ngược gọi trực tiếp `audit_radar_records`. |
 
 ---
 
@@ -575,19 +577,26 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
 #### 🛡️ Tab 11: Cổ Phiếu Đề Kháng & Dẫn Sóng (Dynamic Resilient Leaders)
 - **Mục đích:** Săn tìm các "Siêu Cổ Phiếu" thể hiện sức đề kháng vượt trội trước các nhịp rung lắc, giảm điểm của thị trường chung (VN-Index), nâng đáy sớm (Higher Low) và cạn kiệt nguồn cung khi điều chỉnh để sẵn sàng bùng nổ dẫn sóng khi thị trường cân bằng.
 - **Bố cục 4 khu vực nghiệp vụ:**
-  1. **Thanh Điều Khiển Chu Kỳ Linh Động:**
+  1. **Thanh Điều Khiển Chu Kỳ & Bộ Lọc Thanh Khoản Linh Động:**
      - Tùy chọn 2 chế độ nhận diện: `Tự động theo nhịp chỉnh VNI gần nhất` (tự động phát hiện đỉnh Swing High 1,774 điểm ngày 2026-10-23 và đáy sâu nhất 1,699 điểm ngày 2026-11-03) hoặc `Tùy chọn mốc đỉnh VNI (Date Input)` cho phép nhà đầu tư chọn ngày bất kỳ.
+     - **Thanh trượt Thanh khoản TB tối thiểu (Vol MA20):** Kéo từ `50,000` đến `1,000,000 CP/phiên` (Mặc định `150,000 CP/phiên`, step 25k CP) loại bỏ toàn bộ cổ phiếu rác.
+     - **Hộp chọn Sàn giao dịch:** `Tất cả`, `Chỉ HOSE & HNX`, `Loại bỏ UPCoM` (đọc chuẩn từ `symbols.json` FireAnt).
      - Banner Metric thời gian thực: Mốc Đỉnh VNI, Mốc Đáy VNI, Mốc Hiện Tại, Tổng số phiên VNI giảm đỏ, % Biến động ròng & Max Drawdown của VN-Index.
      - Thanh trượt tùy chỉnh Tỷ lệ giữ nhịp tối thiểu (Mặc định `60%`).
      - Nút kích hoạt: **`🚀 Tầm Soát Danh Mục Kháng Thị Trường`**.
   2. **Bảng Báo Cáo Xếp Hạng Đề Kháng (Interactive Data Editor):**
-     - Xếp hạng toàn bộ cổ phiếu đạt chuẩn, phân loại 3 nhóm trạng thái: `🔥 Siêu Dẫn Sóng (Leader)`, `💪 Khỏe Hơn Thị Trường`, `⚠️ Yếu / Bán Bù (Eliminated)`.
+     - Xếp hạng toàn bộ cổ phiếu đạt chuẩn, phân loại 3 nhóm: `🔥 Siêu Dẫn Sóng (Leader)` (kèm điều kiện thanh khoản thực tế $\ge 150k$ CP & $\ge 2.0$ tỷ VNĐ), `💪 Khỏe Hơn Thị Trường`, `⚠️ Yếu / Bán Bù (Eliminated)`.
      - Tích hợp cột checkbox **`⭐ Chọn Radar`** ngay đầu bảng: Cho phép nhà đầu tư tick chọn trực tiếp từng mã hoặc hàng loạt mã để lưu vào Radar T+5.
-     - Đầy đủ các cột chỉ số: `⭐ Chọn Radar`, `Mã CP`, `Phân Loại Dòng Tiền`, `Giá Hiện Tại`, **`Khối Lượng (CP)`**, **`Tỷ Lệ Vol (Vol/MA20)`**, `Tỷ Lệ Giữ Nhịp (%)`, `Số Phiên Kháng / Phiên VNI Đỏ`, `% Biến Động Nhịp`, `Hiệu Suất Vượt VNI (Alpha)`, `Đáy Sau Cao Hơn`, `Mansfield RS`, `Tín Hiệu Nến VSA`, `Cạn Cung Khi Chỉnh`.
-     - Thanh hành động linh động: Nút lưu hàng loạt `⭐ Lưu [X] Mã Đã Tick Vào Radar T+5` hoặc lưu nhanh mã đơn lẻ, và nút `🚀 Chọn Làm Mã Phân Tích`.
-  3. **Khu Vực "Radar Theo Dõi Động T+5":**
-     - Quản lý danh mục cổ phiếu đang trong giai đoạn 3–5 phiên thử lửa sau khi thị trường tạo đáy.
-     - Thẻ trạng thái thông minh: Tự động đánh giá `✅ Xác Nhận Dẫn Sóng` (tăng $> +5\%$ hoặc giữ vững MA20) hoặc `❌ Bán Bù / Loại Bỏ` (gãy MA20 kèm Vol $> 1.3x$) kèm đề xuất hành động tác chiến cụ thể.
+     - Đầy đủ 16 cột chỉ số được chuẩn hóa format sạch sẽ: `⭐ Chọn Radar`, `Mã CP`, **`Sàn`**, `Phân Loại Dòng Tiền`, `Giá Hiện Tại`, **`Khối Lượng (CP)`**, **`Tỷ Lệ Vol (Vol/MA20)`**, **`GTGD TB 20P (Tỷ)`**, `Tỷ Lệ Giữ Nhịp (%)` (`{val:.1f}%`), `Số Phiên Kháng / Phiên VNI Đỏ`, `% Biến Động Nhịp` (`{val:+.2f}%`), `Hiệu Suất Vượt VNI (Alpha)` (`{val:+.2f}%`), `Đáy Sau Cao Hơn`, `Mansfield RS`, `Tín Hiệu Nến VSA`, `Cạn Cung Khi Chỉnh`.
+     - Thanh hành động linh động: Nút lưu hàng loạt `⭐ Lưu [X] Mã Đã Tick Vào Radar T+5` hoặc lưu nhanh mã đơn lẻ (tự động lấy mốc $T+0$ và giá của phiên đang xem, gán nhãn `LIVE` hoặc `REPLAY`), và nút `🚀 Chọn Làm Mã Phân Tích`.
+  3. **Khu Vực "Radar Theo Dõi Động (Kiểm Chứng Bán Bù vs Bứt Phá)":**
+     - **Tự động nhận diện ngữ cảnh:** Hiển thị **Banner Tím (`🧪 CHẾ ĐỘ REPLAY LỊCH SỬ`)** khi xem ngày quá khứ và **Banner Xanh (`🟢 CHẾ ĐỘ LIVE RADAR`)** khi ở thời gian thực.
+     - **Bộ lọc 3 nhóm danh mục:** `Tất cả`, `🧪 Kiểm Nghiệm Quá Khứ (Replay)` và `🟢 Theo Dõi Thực Chiến (Live)`.
+     - **Nút hành động dọn dẹp:** Nút **`🧹 Dọn Dẹp Mã Đã Vi Phạm (Bán Bù)`** tự động loại bỏ toàn bộ các mã gãy nền/gãy MA20 khỏi Radar, và nút **`🗑️ Xóa`** từng mã.
+     - **Thẻ theo dõi vi mô:** Hiển thị chi tiết Giá neo $T+0$, MA20 neo, Ngưỡng hỗ trợ đáy, Giá hiện tại, % Lãi/Lỗ, Đỉnh nhịp, Đáy nhịp, Chu kỳ $T+X$ phiên và Trạng thái tự động:
+       * `🚀 BỨT PHÁ DẪN SÓNG (T+{X})`: Tăng $\ge +5\%$ hoặc nổ nến SOS.
+       * `❌ BÁN BÙ / LOẠI BỎ (T+{X})`: Thủng đáy hỗ trợ hoặc gãy MA20 Vol $\ge 1.2x$.
+       * `⏳ ĐANG THỬ LỬA (T+{X})`: Giữ nền giá an toàn trên MA20.
   4. **Biểu Đồ So Kèo Trực Quan Đa Tầng (Stock vs VN-Index):**
      - Dựng 2 tầng biểu đồ nến đồng bộ trục thời gian giữa Cổ phiếu đang chọn và VN-Index kèm đường `MA20`.
      - Tự động phủ dải màu đỏ mờ (Vertical Shaded Bands) trên tất cả các phiên VN-Index giảm điểm, giúp nhà đầu tư nhìn thấy ngay lập tức phản ứng giữ giá hoặc xanh ngược dòng của siêu cổ phiếu.
