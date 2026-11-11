@@ -1655,25 +1655,40 @@ def main() -> None:
             """
         )
 
-    with st.expander("🧭 Hướng Dẫn Sử Dụng Nhanh 7 Tab & Quy Trình 5 Bước Lọc Cổ Phiếu Thực Chiến Hàng Ngày", expanded=False):
+    with st.expander("🧭 Hướng Dẫn Sử Dụng Nhanh 11 Tab & Quy Trình 6 Bước Khai Thác Thực Chiến Mỗi Ngày", expanded=False):
         st.markdown(
             """
-            #### 1. Chức năng cốt lõi của 7 Tab trong Hệ thống (Hỗ trợ chọn Ngày Khai Thác Quá Khứ trên từng Tab)
-            - **📊 Tab 1 (Phân Tích Đa Tầng D1):** Soi chi tiết 4 tầng dữ liệu của 1 mã cổ phiếu + Công cụ tính quy mô lệnh & Quản trị rủi ro + Bộ lọc chọn ngày trong quá khứ để Replay biểu đồ.
+            #### 1. Chức năng cốt lõi của 11 Tab trong Hệ thống (Hỗ trợ chọn Ngày Khai Thác Quá Khứ trên từng Tab)
+            - **📊 Tab 1 (Phân Tích Đa Tầng D1):** Soi chi tiết 4 tầng dữ liệu của 1 mã cổ phiếu (Nến VSA, Cung Cầu Orderflow CVD, Dòng Tiền Khối Ngoại, Mansfield RS 52 tuần) + Công cụ Tính Quy Mô Lệnh & Quản Trị Rủi Ro VSA + Widget Trợ Lý AI Đa Tác Nhân (Multi-Agent) + Bộ lọc chọn ngày trong quá khứ để Replay biểu đồ.
             - **⏱️ Tab 2 (Đa Khung Thời Gian W1 vs D1):** Đối chiếu xu hướng lớn trên khung **Tuần (W1)** ở bên trái với điểm vào lệnh chi tiết trên khung **Ngày (D1)** ở bên phải tại bất kỳ thời điểm nào.
-            - **🔍 Tab 3 (Bảng Quét Tín Hiệu VSA - VCP):** Quét toàn thị trường tìm các mã xuất hiện tín hiệu mua (`LPS (Sau SOS)`, `SOS / Breakout`, `Test Cung`, `No Supply`, `EVR-A`) có `Mansfield RS > 0` và cấu trúc `VCP`.
+            - **🔍 Tab 3 (Bảng Quét Tín Hiệu VSA - VCP):** Quét toàn thị trường tìm các mã xuất hiện tín hiệu mua (`LPS (Sau SOS)`, `SOS / Breakout`, `Test Cung`, `No Supply`, `EVR-A`) có `Mansfield RS > 0` và cấu trúc mẫu hình co hẹp độ biến động `VCP`.
             - **🌊 Tab 4 (Bộ Lọc NN Mua Ròng & Cầu Chủ Động Tuần):** Xếp hạng từ trên xuống dưới các cổ phiếu được **Khối ngoại mua ròng mạnh nhất trong tuần** đồng thời có **Cầu chủ động (`Đặt Mua > Đặt Bán`)** áp đảo.
             - **🚀 Tab 5 (Cổ Phiếu Tạo Đáy Trước VN-Index):** Dò tìm các **Siêu cổ phiếu dẫn sóng (Leader)** đã dừng rơi và tạo đáy đi lên trước `VN-Index` từ `1` đến `>= 3 phiên`.
             - **🎯 Tab 6 (Backtest & Thống Kê Xác Suất):** Kiểm thử xác suất thắng (`Win Rate %`), tỷ lệ chạm `TP1 (+7%)`, `TP2 (+15%)`, dính `SL (-5%)` và tỷ lệ `Realized R:R` tại các mốc nắm giữ **`T+5`, `T+10`, `T+20`** (kèm bộ lọc khoảng thời gian quá khứ).
-            - **📈 Tab 7 (Cổ Phiếu Trên MA100 & MA200):** Lọc các cổ phiếu giữ vững xu hướng trung - dài hạn (`Close > MA100` và `Close > MA200`) kèm hiển thị giá tại `MA20, MA50, MA100, MA200`.
+            - **📈 Tab 7 (Cổ Phiếu Trên MA100 & MA200):** Lọc các cổ phiếu giữ vững xu hướng trung - dài hạn (`Close > MA100` và `Close > MA200`) kèm hiển thị giá và khoảng cách % so với `MA20, MA50, MA100, MA200`.
+            - **💼 Tab 8 (Quản Lý Danh Mục & Vị Thế Thực Tế):** Sổ lệnh theo dõi vị thế mua, tự động tính Lãi/Lỗ theo giá EOD thời gian thực, cảnh báo chốt lời từng phần (TP1/TP2) và kích hoạt Stop Loss bảo vệ vốn.
+            - **🗺️ Tab 9 (Bản Đồ Xoay Vòng Dòng Tiền & Nhóm Ngành):** Ma trận RRG 4 góc phần tư (`Tích Lũy`, `Dẫn Sóng`, `Suy Yếu`, `Tụt Hậu`), bảng xếp hạng RS ngành và danh sách Top cổ phiếu dẫn đầu ngành.
+            - **🔍 Tab 10 (Đọc Nến Hằng Ngày & Soi Hành Động Giá Bar-by-Bar):** Bóc tách vi mô cấu trúc từng cây nến hằng ngày (18 cột dòng tiền, nỗ lực vs kết quả, xuất Excel/CSV) + **🤖 Trợ Lý Đa Tác Nhân (Multi-Agent System)** 4 Agent chuyên sâu + **🧠 Bộ Não Playbook Tự Động Hóa** (Auto-Auditing T+10..T+20).
+            - **🛡️ Tab 11 (Cổ Phiếu Đề Kháng & Dẫn Sóng - Dynamic Resilient Leaders):** Tầm soát siêu cổ phiếu kháng đà giảm VN-Index, nâng đáy trước (Higher Low) và cạn cung khi rung lắc + **Radar Theo Dõi Động T+5** (Kiểm chứng Bứt phá vs Bán bù, chế độ Live & Replay) + Biểu đồ so kèo đa tầng Stock vs VN-Index.
 
             ---
-            #### 2. Quy trình 5 Bước Tầm Soát & Giải Ngân Thực Chiến Mỗi Ngày (Sau 15h00)
-            1. **Bước 1 (Tab 5 & Tab 7):** Quét danh sách cổ phiếu **tạo đáy trước VN-Index `>= 3 phiên`** (Tab 5) hoặc nằm trên **MA100 & MA200** (Tab 7) để nhận diện dòng cổ phiếu khỏe nhất thị trường.
-            2. **Bước 2 (Tab 4):** Kiểm tra xem những cổ phiếu nào đang có sự đồng thuận **Nước ngoài mua ròng tuần > 0** và **Cầu chủ động ròng > 0**.
-            3. **Bước 3 (Tab 3):** Lọc các cổ phiếu xuất hiện điểm mua chuẩn **`LPS (Sau SOS)`**, **`Test Cung`**, **`EVR-A`** hoặc **`SOS / Breakout`** vượt Pivot VCP kèm thanh khoản lớn.
-            4. **Bước 4 (Tab 1 & Tab 2):** Click trực tiếp vào dòng cổ phiếu trên bảng lọc để mở Biểu đồ 4 tầng, xác nhận khung Tuần (`W1`) thuận xu hướng tăng và sử dụng **Công cụ Quản trị Rủi ro** để chia khối lượng đi vốn.
-            5. **Bước 5 (Tab 6):** Kiểm tra thống kê xác suất lịch sử (`Win Rate`, `Realized R:R`) ở **Tab 6** và đặt kỷ luật quản trị rủi ro.
+            #### 2. Quy trình 6 Bước Tầm Soát & Giải Ngân Thực Chiến Mỗi Ngày (Sau 15h00)
+            1. **Bước 1 — Đọc Đèn Giao Thông Thị Trường & Lọc Cổ Phiếu Đề Kháng (Banner & Tab 11):**
+               - Quan sát Banner Đèn Giao Thông trên cùng: Nếu Đèn Đỏ thì ưu tiên phòng thủ & quản trị rủi ro; nếu Đèn Vàng/Xanh thì tìm kiếm cơ hội.
+               - Mở **Tab 11 (`🛡️ Cổ Phiếu Đề Kháng & Dẫn Sóng`)** quét các mã có `Tỷ Lệ Giữ Nhịp >= 75%`, nâng đáy trước VN-Index, cạn cung khi rung lắc và tick chọn lưu vào Radar T+5 để theo dõi thử lửa.
+            2. **Bước 2 — Nhận diện Nhóm Ngành Dẫn Sóng (Tab 9):**
+               - Mở **Tab 9 (`🗺️ Xoay Vòng Dòng Tiền & Ngành`)** kiểm tra nhóm ngành đang ở góc phần tư `Leading` (Dẫn dắt) hoặc `Improving` (Tích lũy đi lên) trên ma trận RRG để chọn đúng dòng thiên thời.
+            3. **Bước 3 — Lọc Cổ Phiếu Tạo Đáy Trước & Khối Ngoại Bảo Trợ (Tab 5, 7, 4):**
+               - Kết hợp **Tab 5 (`🚀 Tạo Đáy Trước VNI`)**, **Tab 7 (`📈 Trên MA100 & MA200`)** và **Tab 4 (`🌊 NN Mua Ròng & Cầu Chủ Động`)** để cô đọng danh sách 3–5 cổ phiếu có dòng tiền tổ chức bảo trợ mạnh mẽ nhất.
+            4. **Bước 4 — Bắt Điểm Mua Chuẩn VSA + VCP Pivot (Tab 3 & Tab 10):**
+               - Vào **Tab 3 (`🔍 Bảng Quét VSA - VCP`)** tìm điểm mua chuẩn `LPS (Sau SOS)`, `Test Cung`, `No Supply`, `EVR-A` hoặc `SOS Breakout` có `Mansfield RS > 0`.
+               - Vào **Tab 10 (`🔍 Soi Nến Bar-by-Bar`)** kiểm tra vi mô nỗ lực vs kết quả 5 phiên gần nhất và tham vấn **Trợ Lý Đa Tác Nhân (Multi-Agent System)** để phòng tránh bẫy giá thất bại.
+            5. **Bước 5 — Kiểm Tra Đa Khung Thời Gian & Xác Suất Thống Kê (Tab 2 & Tab 6):**
+               - Mở **Tab 2 (`⏱️ W1 vs D1`)** đảm bảo khung Tuần đang trong xu hướng tăng rõ ràng.
+               - Mở **Tab 6 (`🎯 Backtest & Thống Kê Xác Suất`)** kiểm tra Win Rate lịch sử và tỷ lệ Realized R:R của mã cổ phiếu.
+            6. **Bước 6 — Đi Tiền 4 Bước & Quản Trị Vị Thế Mở (Tab 1 & Tab 8):**
+               - Tại **Tab 1**, sử dụng **Công Cụ Quản Trị Rủi Ro & Định Cỡ Vị Thế** để tính chính xác khối lượng cổ phiếu theo % rủi ro tối đa (mặc định 1.5% NAV).
+               - Sau khi khớp lệnh, lưu vị thế vào **Tab 8 (`💼 Sổ Lệnh & Vị Thế Thực Tế`)** để hệ thống tự động bám sát lãi/lỗ và cảnh báo kích hoạt TP1 (+7%), TP2 (+15%) hoặc Stop Loss (-5%).
             """
         )
 
