@@ -1267,10 +1267,10 @@ def render_recommendation_card(
     return rec
 
 
-def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str) -> None:
+def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str, key_prefix: str = "tab1") -> None:
     """
     Hiển thị Công cụ Tính toán Quy mô Lệnh & Quản trị Rủi ro (Position Sizing & R:R Planner)
-    ngay bên dưới biểu đồ Đa tầng trong Tab 1.
+    ngay bên dưới biểu đồ Đa tầng trong Tab 1 hoặc tại Bước 4 (Position Sizing).
     """
     if df_d1 is None or df_d1.empty:
         return
@@ -1297,7 +1297,7 @@ def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str) -> None:
                 max_value=500_000.0,
                 value=1_000.0,
                 step=50.0,
-                key=f"rm_nav_{symbol}",
+                key=f"{key_prefix}_rm_nav_{symbol}",
                 help="Tổng vốn ròng (NAV) của tài khoản tính theo đơn vị Triệu VNĐ (ví dụ: 1,000 = 1 Tỷ VNĐ).",
             )
             nav_vnd = float(nav_million) * 1_000_000.0
@@ -1309,7 +1309,7 @@ def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str) -> None:
                 max_value=10.0,
                 value=1.5,
                 step=0.25,
-                key=f"rm_risk_pct_{symbol}",
+                key=f"{key_prefix}_rm_risk_pct_{symbol}",
                 help="Tỷ lệ % tổng NAV tối đa bạn chấp nhận mất nếu lệnh này chạm Stop-Loss (Chuẩn Minervini: 1.0% - 2.0%).",
             )
 
@@ -1320,7 +1320,7 @@ def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str) -> None:
                 max_value=100.0,
                 value=25.0,
                 step=5.0,
-                key=f"rm_alloc_cap_{symbol}",
+                key=f"{key_prefix}_rm_alloc_cap_{symbol}",
                 help="Tỷ trọng vốn tối đa giải ngân vào 1 cổ phiếu để tránh rủi ro tập trung (Mặc định: 25% NAV).",
             )
 
@@ -1332,7 +1332,7 @@ def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str) -> None:
                 value=float(default_entry),
                 step=0.1,
                 format="%.2f",
-                key=f"rm_entry_{symbol}",
+                key=f"{key_prefix}_rm_entry_{symbol}",
             )
 
         with rm_c5:
@@ -1345,7 +1345,7 @@ def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str) -> None:
                 value=float(dynamic_sl_info["suggested_sl"]),
                 step=0.1,
                 format="%.2f",
-                key=f"rm_sl_{symbol}",
+                key=f"{key_prefix}_rm_sl_{symbol}",
             )
 
         pos_res = calculate_position_size(
@@ -1780,7 +1780,7 @@ def main() -> None:
             sdf_risk = load_stock_data(selected_symbol, data_dir=Path(data_dir_input))
             if sdf_risk is not None and not sdf_risk.empty:
                 sdf_analyzed = analyze_vsa(sdf_risk)
-                render_risk_management_tool(sdf_analyzed, selected_symbol)
+                render_risk_management_tool(sdf_analyzed, selected_symbol, key_prefix="step4")
             else:
                 st.warning(f"Không thể tải dữ liệu cổ phiếu {selected_symbol}.")
 
