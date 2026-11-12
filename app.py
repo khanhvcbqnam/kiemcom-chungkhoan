@@ -1468,6 +1468,11 @@ def main() -> None:
     if "selected_symbol" not in st.session_state:
         st.session_state["selected_symbol"] = "FPT"
 
+    # Kiểm tra yêu cầu chuyển bước tác chiến SOP từ các nút bấm 1-click
+    if "pending_sop_mode" in st.session_state and st.session_state["pending_sop_mode"]:
+        st.session_state["workflow_sop_mode"] = st.session_state["pending_sop_mode"]
+        st.session_state["pending_sop_mode"] = None
+
     # Tự động kiểm chứng lịch sử đánh giá và cập nhật Bộ Não Playbook (1 lần mỗi session)
     if "playbook_audited" not in st.session_state:
         try:
@@ -3744,7 +3749,7 @@ def main() -> None:
                             use_container_width=True,
                             key="btn_goto_step3_from_sec",
                         ):
-                            st.session_state["workflow_sop_mode"] = "🔬 BƯỚC 3: Phân Tích Đa Tầng & AI"
+                            st.session_state["pending_sop_mode"] = "🔬 BƯỚC 3: Phân Tích Đa Tầng & AI"
                             st.session_state["selected_symbol"] = cur_inspect_sym
                             st.rerun()
 
