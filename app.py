@@ -1937,6 +1937,50 @@ def main() -> None:
                 else:
                     st.info("Không có tín hiệu VSA đặc biệt trong các phiên gần đây.")
 
+            # ==================================================================
+            # BẢNG NHẬT KÝ CHI TIẾT 30 PHIÊN GIAO DỊCH (CHUẨN CẤU TRÚC EXCEL)
+            # ==================================================================
+            st.markdown("---")
+            st.markdown(f"### 📑 Bảng Thông Số Định Lượng Rút Gọn & Nhật Ký Nến 30 Phiên (Fact Sheet) — <span style='color:#00E5FF;'>{selected_symbol}</span>", unsafe_allow_html=True)
+            st.caption("Bảng tổng hợp chi tiết 18 trường định lượng theo chuẩn Excel: Hình học nến vi mô, khối lượng, tỷ lệ Vol/MA20, râu nến, khối ngoại mua/bán ròng, CVD Delta và diễn giải hành vi Smart Money.")
+
+            df_excel_view = get_recent_candles_table(df_d1, num_bars=30)
+            if not df_excel_view.empty:
+                # 18 cột theo đúng chuẩn cấu trúc file Excel người dùng gửi
+                cols_order = [
+                    "Ngày", "Đóng Cửa", "% Thay Đổi", "Biên Độ (Spread)", "Tỷ Lệ Spread",
+                    "Khối Lượng (CP)", "Tỷ Lệ Vol", "Vị Trí Đóng", "Râu Trên", "Râu Dưới",
+                    "Ký Hiệu VSA", "Tín Hiệu VSA", "NN Mua Ròng (Tỷ)", "Cầu Chủ Động (CVD Delta)",
+                    "Mansfield RS", "Cảnh Báo CVD", "Vị Thế MA", "Diễn Giải Hành Vi"
+                ]
+                existing_cols = [c for c in cols_order if c in df_excel_view.columns]
+                display_table = df_excel_view[existing_cols].copy()
+
+                st.dataframe(
+                    display_table.style.format({
+                        "Đóng Cửa": "{:,.2f}",
+                        "% Thay Đổi": "{:+.2f}%",
+                        "Biên Độ (Spread)": "{:,.2f}",
+                        "Khối Lượng (CP)": "{:,.0f}",
+                        "NN Mua Ròng (Tỷ)": "{:+.2f}",
+                        "Cầu Chủ Động (CVD Delta)": "{:+,.0f}",
+                        "Mansfield RS": "{:+.2f}",
+                    }),
+                    use_container_width=True,
+                    height=450,
+                    hide_index=True,
+                )
+
+                # Nút xuất dữ liệu ra file CSV và Excel
+                csv_bytes = display_table.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+                st.download_button(
+                    label=f"📥 Tải Bảng Dữ Liệu Excel / CSV ({selected_symbol})",
+                    data=csv_bytes,
+                    file_name=f"Fact_Sheet_{selected_symbol}_30P.csv",
+                    mime="text/csv",
+                    key="btn_download_factsheet_tab1",
+                )
+
     # ==========================================================================
     # TAB 2: ĐA KHUNG THỜI GIAN (W1 vs D1)
     # ==========================================================================
