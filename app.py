@@ -57,9 +57,11 @@ from src.screener import (
     run_weekly_foreign_and_demand_screener,
 )
 from src.sector_rotation import (
+    SECTOR_MAPPING,
     calculate_sector_breadth_and_rs,
     get_all_sectors,
     get_sector_top_stocks,
+    get_top_leaders_across_leading_sectors,
 )
 from src.signal_generator import generate_stock_recommendation
 from src.vsa_engine import analyze_vsa, detect_sos_lps_sequence, detect_vcp_multi_stage
@@ -1514,7 +1516,7 @@ def main() -> None:
                 "🛡️ BƯỚC 4: Đi Tiền & Rủi Ro",
                 "💼 BƯỚC 5: Sổ Lệnh Thực Chiến",
             ],
-            index=0,
+            key="workflow_sop_mode",
         )
 
         st.markdown("---")
@@ -3519,7 +3521,50 @@ def main() -> None:
             chosen_sector = sec_df.iloc[sec_sel_rows[0]]["Nhóm Ngành"] if sec_sel_rows else sec_df.iloc[0]["Nhóm Ngành"]
 
             st.markdown("---")
-            st.markdown(f"### 🎯 Top Cổ Phiếu Dẫn Đầu Ngành: <span style='color:#00E5FF;'>{chosen_sector}</span>", unsafe_allow_html=True)
+            # ==================================================================
+            # 1. BẢNG DANH MỤC TOP CỔ PHIẾU DẪN ĐẦU CÁC NGÀNH MẠNH
+            # ==================================================================
+            st.markdown("### 🏆 Bảng Xếp Hạng Siêu Cổ Phiếu Dẫn Đầu Các Nhóm Ngành Mạnh (Leaders Across Sectors)")
+            st.caption(r"Quét toàn bộ cổ phiếu từ các nhóm ngành đang ở pha **🟢 Dẫn Dắt (Leading)** & **🔵 Cải Thiện (Improving)**, lọc thanh khoản $\ge 150.000$ CP/phiên và xếp hạng từ mạnh nhất đến yếu nhất theo **Mansfield RS**.")
+
+            with st.spinner("⏳ Đang tầm soát các siêu cổ phiếu dẫn đầu ngành..."):
+                leaders_across_df = get_top_leaders_across_leading_sectors(
+                    data_dir=Path(data_dir_input),
+                    as_of_date=tab9_as_of_str,
+                    top_n_sectors=3,
+                    top_n_stocks_per_sector=4,
+                    min_avg_vol=150_000,
+                )
+
+            if not leaders_across_df.empty:
+                st.dataframe(
+                    leaders_across_df.style.format({
+                        "Giá Hiện Tại": "{:,.2f}",
+                        "% Biến Động": "{:+.2f}%",
+                        "Khối Lượng": "{:,.0f}",
+                        "Tỷ Lệ Vol (Vol/MA20)": "{:.2f}x",
+                        "Mansfield RS": "{:+.2f}",
+                        "Close Pos": "{:.2f}",
+                    }),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+                st.markdown("#### ⚡ Chọn Nhanh Siêu Cổ Phiếu Dẫn Sóng Toàn Thị Trường:")
+                chips_cols = st.columns(min(6, len(leaders_across_df)))
+                for idx, row in leaders_across_df.head(6).iterrows():
+                    sym_lead = row["Mã CK"]
+                    with chips_cols[idx]:
+                        if st.button(
+                            f"🔍 Soi {sym_lead} ({row['Mansfield RS']:+.1f})",
+                            key=f"btn_chip_lead_{sym_lead}",
+                            use_container_width=True,
+                        ):
+                            st.session_state["selected_symbol"] = sym_lead
+                            st.rerun()
+
+            st.markdown("---")
+            st.markdown(f"### 🎯 Top Cổ Phiếu Theo Nhóm Ngành Cụ Thể: <span style='color:#00E5FF;'>{chosen_sector}</span>", unsafe_allow_html=True)
             st.caption(f"Danh sách các cổ phiếu thuộc nhóm ngành **{chosen_sector}**, sắp xếp theo Sức mạnh Mansfield RS giảm dần và tín hiệu VSA.")
 
             sec_stocks_df = get_sector_top_stocks(chosen_sector, data_dir=Path(data_dir_input), as_of_date=tab9_as_of_str)
@@ -3547,6 +3592,184 @@ def main() -> None:
                         if st.button(f"🔍 Soi {sym_c} ({row['Mansfield RS']:+.1f})", key=f"btn_pick_sec_stock_{sym_c}", use_container_width=True):
                             st.session_state["selected_symbol"] = sym_c
                             st.rerun()
+
+            # ==================================================================
+            # 2. KHU VỰC TẦM SOÁT & TRÍCH XUẤT FACT SHEET NHANH
+            # ==================================================================
+            st.markdown("---")
+            cur_inspect_sym = st.session_state.get("selected_symbol", "FPT")
+            # Tìm nhóm ngành của mã hiện tại
+            cur_inspect_sector = "Chung Thị Trường"
+            for sec_k, sec_v in SECTOR_MAPPING.items():
+                if cur_inspect_sym in sec_v:
+                    cur_inspect_sector = sec_k
+                    break
+
+            with st.container():
+                st.markdown(
+                    f"""
+                    <div style="background-color: #111827; border: 1px solid #1E293B; border-left: 5px solid #00E5FF; border-radius: 8px; padding: 14px 18px; margin-bottom: 15px;">
+                        <span style="color: #00E5FF; font-weight: 700; font-size: 1.15rem;">🛡️ TẦM SOÁT NHANH CỔ PHIẾU: {cur_inspect_sym}</span>
+                        <span style="color: #94A3B8; font-size: 0.95rem; margin-left: 12px;">(Nhóm Ngành: <b>{cur_inspect_sector}</b>)</span>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                # Nạp nhanh dữ liệu phân tích Fact Sheet cho cur_inspect_sym
+                raw_fact_df = load_stock_data(cur_inspect_sym, data_dir=Path(data_dir_input), max_bars=100, include_orderflow=True)
+                if raw_fact_df is not None and not raw_fact_df.empty and len(raw_fact_df) >= 20:
+                    cutoff_fact_ts = pd.to_datetime(tab9_as_of_str) if tab9_as_of_str else None
+                    if cutoff_fact_ts is not None:
+                        raw_fact_df = raw_fact_df[pd.to_datetime(raw_fact_df["date"]) <= cutoff_fact_ts]
+
+                    bm_fact_df = load_benchmark_data(Path(data_dir_input), "VNINDEX")
+                    if bm_fact_df is not None and cutoff_fact_ts is not None:
+                        bm_fact_df = bm_fact_df[pd.to_datetime(bm_fact_df["date"]) <= cutoff_fact_ts]
+
+                    df_fact_rs = calculate_mansfield_rs(raw_fact_df, bm_fact_df, sma_period=50)
+                    df_fact_vsa = analyze_vsa(df_fact_rs)
+                    df_fact_of = analyze_orderflow(df_fact_vsa)
+                    of_summary = get_latest_orderflow_summary(df_fact_of)
+
+                    last_bar = df_fact_of.iloc[-1]
+                    fact_c_now = float(last_bar["close"])
+                    fact_rs = float(last_bar.get("mansfield_rs", 0.0))
+                    fact_vol_ratio = float(last_bar.get("vol_ratio", 1.0))
+                    fact_close_pos = float(last_bar.get("close_pos", 0.5))
+
+                    # Tín hiệu VSA 3 phiên gần nhất
+                    recent_sigs = df_fact_of.tail(3)
+                    sig_found = recent_sigs[recent_sigs["vsa_signal"] != ""]
+                    fact_vsa_label = str(sig_found.iloc[-1]["vsa_signal"]) if not sig_found.empty else "Tích lũy bình thường"
+
+                    # Vị thế đáy (Higher Low)
+                    f_lows = df_fact_of["low"].values
+                    f_low_rec = np.min(f_lows[-10:]) if len(f_lows) >= 10 else f_lows[-1]
+                    f_low_prev = np.min(f_lows[-25:-10]) if len(f_lows) >= 25 else f_low_rec
+                    if f_low_rec > f_low_prev * 1.01:
+                        fact_hl_status = "Đáy Sau Cao Hơn (Higher Low)"
+                    elif f_low_rec >= f_low_prev * 0.98:
+                        fact_hl_status = "Giữ Nền Đáy Bằng (Double Bottom)"
+                    else:
+                        fact_hl_status = "Thủng Đáy Gần (Lower Low)"
+
+                    # Xếp hạng RS trong ngành
+                    sec_syms = SECTOR_MAPPING.get(cur_inspect_sector, [])
+                    sec_rank_str = f"Mã thuộc ngành {cur_inspect_sector}"
+                    if not sec_stocks_df.empty and "Mã CK" in sec_stocks_df.columns:
+                        match_sym = sec_stocks_df[sec_stocks_df["Mã CK"] == cur_inspect_sym]
+                        if not match_sym.empty:
+                            rank_val = match_sym.index[0] + 1
+                            sec_rank_str = f"Top {rank_val}/{len(sec_stocks_df)} trong ngành"
+
+                    # 4 Thẻ Metric Tốc Hành
+                    m1, m2, m3, m4 = st.columns(4)
+                    with m1:
+                        st.markdown(
+                            f"""
+                            <div class="metric-card" style="border-left: 4px solid #00E5FF;">
+                                <div class="metric-title">1. SỨC MẠNH MANSFIELD RS</div>
+                                <div class="metric-value" style="color: {'#10B981' if fact_rs > 0 else '#EF4444'};">{fact_rs:+.2f}</div>
+                                <div class="metric-sub" style="color:#00E5FF;">{sec_rank_str}</div>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    with m2:
+                        st.markdown(
+                            f"""
+                            <div class="metric-card" style="border-left: 4px solid #F59E0B;">
+                                <div class="metric-title">2. HÀNH ĐỘNG VSA (3P)</div>
+                                <div class="metric-value" style="font-size: 1.15rem; color:#FBBF24;">{fact_vsa_label}</div>
+                                <div class="metric-sub">Vol Ratio: <b>{fact_vol_ratio:.2f}x</b> | Close Pos: <b>{fact_close_pos:.0%}</b></div>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    with m3:
+                        st.markdown(
+                            f"""
+                            <div class="metric-card" style="border-left: 4px solid #10B981;">
+                                <div class="metric-title">3. TRẠNG THÁI KHÁNG THỊ TRƯỜNG</div>
+                                <div class="metric-value" style="font-size: 1.05rem; color:#34D399;">{fact_hl_status}</div>
+                                <div class="metric-sub">Giá hiện tại: <b>{fact_c_now:,.2f}</b></div>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    with m4:
+                        delta_v = of_summary.get("volume_delta", 0.0)
+                        f_net = of_summary.get("foreign_net", 0.0)
+                        st.markdown(
+                            f"""
+                            <div class="metric-card" style="border-left: 4px solid #8B5CF6;">
+                                <div class="metric-title">4. DÒNG TIỀN ĐẶT LỆNH & KHỐI NGOẠI</div>
+                                <div class="metric-value" style="font-size: 1.1rem; color: {'#10B981' if delta_v > 0 else '#EF4444'};">ΔV: {delta_v:+,.0f}</div>
+                                <div class="metric-sub">NN Ròng: <b>{f_net:+,.0f} CP</b> | {of_summary.get('cvd_divergence', 'Đồng thuận')}</div>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+
+                    # Định Hướng Hành Động Tác Chiến Tức Thì
+                    if fact_rs > 0 and "Higher Low" in fact_hl_status and fact_vol_ratio >= 1.0:
+                        action_rec_text = "🚀 **ĐẠT CHUẨN DẪN SÓNG (LEADER):** Cổ phiếu có sức mạnh RS vượt trội so với thị trường chung, cấu trúc đáy sau cao hơn và dòng tiền chủ động hấp thụ tốt. Ưu tiên giải ngân khi có nhịp Test Cung / LPS quanh hỗ trợ."
+                        callout_border = "#10B981"
+                        callout_bg = "rgba(16, 185, 129, 0.08)"
+                    elif "Upthrust" in fact_vsa_label or fact_close_pos < 0.35:
+                        action_rec_text = "⚠️ **XUẤT HIỆN ÁP LỰC CHẶN BÁN (UPTHRUST / LOWER CLOSE):** Cổ phiếu bị bán dội ngược cuối phiên hoặc thân nến râu trên dài. Tạm dừng mua đuổi, kiên nhẫn quan sát nhịp rũ bỏ kiểm định nền giá."
+                        callout_border = "#EF4444"
+                        callout_bg = "rgba(239, 68, 68, 0.08)"
+                    else:
+                        action_rec_text = "⏳ **ĐANG THỬ LỬA & TÍCH LŨY KIỂM ĐỊNH NỀN:** Cổ phiếu vận động trong biên độ tích lũy an toàn, thanh khoản kiểm soát tốt. Theo dõi chặt chẽ phiên bùng nổ SOS hoặc thêm vào Radar để nhận diện bứt phá sớm."
+                        callout_border = "#F59E0B"
+                        callout_bg = "rgba(245, 158, 11, 0.08)"
+
+                    st.markdown(
+                        f"""
+                        <div style="background-color: {callout_bg}; border-left: 4px solid {callout_border}; border-radius: 6px; padding: 12px 16px; margin: 12px 0;">
+                            <span style="color: #F8FAFC; font-size: 0.95rem;">{action_rec_text}</span>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+                    # Bộ đôi Nút Tác Chiến 1-Click
+                    act_c1, act_c2 = st.columns(2)
+                    with act_c1:
+                        if st.button(
+                            f"🚀 Chuyển Thẳng Sang BƯỚC 3 (Soi Biểu Đồ Đa Tầng & AI: {cur_inspect_sym})",
+                            type="primary",
+                            use_container_width=True,
+                            key="btn_goto_step3_from_sec",
+                        ):
+                            st.session_state["workflow_sop_mode"] = "🔬 BƯỚC 3: Phân Tích Đa Tầng & AI"
+                            st.session_state["selected_symbol"] = cur_inspect_sym
+                            st.rerun()
+
+                    with act_c2:
+                        if st.button(
+                            f"⭐ Thêm {cur_inspect_sym} Vào Radar Thử Lửa (BƯỚC 2)",
+                            use_container_width=True,
+                            key="btn_add_radar_from_sec",
+                        ):
+                            anchor_d = tab9_as_of_str if tab9_as_of_str else latest_system_date_str
+                            is_rep = bool(tab9_as_of_str and tab9_as_of_str < latest_system_date_str)
+                            rad_mode = "REPLAY" if is_rep else "LIVE"
+                            rad_res = add_to_resilient_watchlist(
+                                symbol=cur_inspect_sym,
+                                anchor_date=anchor_d,
+                                entry_ref_price=fact_c_now,
+                                mode=rad_mode,
+                                notes=f"Từ Sub-tab Xoay Vòng Ngành ({cur_inspect_sector}) | RS {fact_rs:+.1f}",
+                                data_dir=Path(data_dir_input),
+                                latest_market_date=latest_system_date_str,
+                            )
+                            if rad_res.get("success"):
+                                st.toast(f"Đã lưu {cur_inspect_sym} vào Radar Thử Lửa thành công!", icon="⭐")
+                            else:
+                                st.warning(f"{rad_res.get('message', 'Không thể lưu vào Radar.')}")
 
     with tab10:
         st.markdown(f"## 🔍 Đọc Nến Hằng Ngày & Soi Hành Động Giá (Bar-by-Bar Reader) - <span style='color:#00E5FF;'>{selected_symbol}</span>", unsafe_allow_html=True)
