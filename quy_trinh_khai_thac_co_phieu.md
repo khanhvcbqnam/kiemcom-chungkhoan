@@ -113,7 +113,7 @@ flowchart TD
   - 🟡 **ĐÈN VÀNG (3 – 4 ngày phân phối):** Thị trường bắt đầu có áp lực chốt lời, phân hóa mạnh. Tỷ lệ phân bổ: **50% Cổ phiếu / 50% Tiền mặt**.
   - 🔴 **ĐÈN ĐỎ ($\ge 5$ ngày phân phối):** Phân phối diện rộng, rủi ro điều chỉnh sâu cận kề. Tỷ lệ phân bổ: **0% - 20% Cổ phiếu / 80% - 100% Tiền mặt**. Tuyệt đối không mở vị thế mới!
 
-#### B. Định Vị Dòng Tiền Ngành & Ma Trận RRG:
+#### B. Định Vị Dòng Tiền Ngành, Ma Trận RRG & Top Siêu Cổ Phiếu Dẫn Đầu:
 * **Nguyên lý RRG (Relative Rotation Graph):**
   - **Trục hoành ($X$):** $RS\text{-Ratio} = \text{Tỷ số sức mạnh của nhóm ngành so với VN-Index}$ (Chu kỳ 50 phiên).
   - **Trục tung ($Y$):** $RS\text{-Momentum} = \text{Đà tăng tốc của sức mạnh tương đối trong 5 phiên gần nhất}$.
@@ -122,7 +122,12 @@ flowchart TD
   2. 🔵 **Nhóm Cải Thiện (Improving):** $RS\text{-Ratio} \le 0$ nhưng $RS\text{-Momentum} > 0$. Dòng tiền thông minh bắt đầu đổ vào sau nhịp tạo đáy dài hạn. **$\rightarrow$ Canh gom sớm tại nền tích lũy.**
   3. 🟡 **Nhóm Suy Yếu (Weakening):** Đã qua giai đoạn tăng nóng, đà tăng chậm lại. **$\rightarrow$ Canh chốt lời từng phần, không mua mới.**
   4. 🔴 **Nhóm Tụt Hậu (Lagging):** Dòng tiền tháo chạy, yếu hơn thị trường chung. **$\rightarrow$ Tuyệt đối tránh xa, không bắt đáy.**
-* **Thao tác khai thác:** Nhấp chọn vào nhóm ngành đang ở pha Leading (Ví dụ: `Chứng Khoán`, `Thép`, hay `Bất Động Sản KCN`), bảng phía dưới sẽ liệt kê các cổ phiếu mạnh nhất trong ngành đó xếp theo Mansfield RS giảm dần. Bấm nút **`🔍 Soi {Mã}`** để chuyển thẳng sang Bước 3.
+* **Bảng Siêu Cổ Phiếu Dẫn Đầu Các Ngành Mạnh (Leaders Across Sectors):**
+  - Tự động quét và tổng hợp Top các cổ phiếu có **Mansfield RS cao nhất** từ các ngành Leading & Improving (lọc thanh khoản $\ge 150.000$ CP/phiên), xếp hạng từ mạnh nhất đến yếu nhất.
+  - Cung cấp hàng **Button Chips** chọn nhanh (`[🔍 Soi DPG]`, `[🔍 Soi CTD]`, `[🔍 Soi VCG]`...).
+* **Khu vực Tầm Soát & Trích Xuất Fact Sheet Nhanh:**
+  - Hiển thị ngay 4 thẻ metric tốc hành: Sức mạnh RS & xếp hạng trong ngành, Hành động VSA (3P), Trạng thái kháng thị trường (Higher Low), và Dòng tiền Orderflow $\Delta V$ + Khối ngoại.
+  - Nút **`🚀 Chuyển Thẳng Sang BƯỚC 3`** (Soi Biểu Đồ Đa Tầng & AI) và nút **`⭐ Thêm Vào Radar Thử Lửa (BƯỚC 2)`**.
 
 ---
 
@@ -187,13 +192,19 @@ Hệ thống tự động tổng hợp 36 cột dữ liệu định lượng và
 4. **Lớp 4 (CVD & Cung Cầu):** Đường CVD tích lũy dốc lên đồng thuận với nhịp tăng giá.
 5. **Đa khung W1 vs D1:** Xu hướng Tuần (W1) làm kim chỉ nam bảo vệ lưng, điểm vào chi tiết thực thi tại Ngày (D1).
 
-#### C. Soi Nến Bar-by-Bar & Hội Đồng AI Wyckoff Multi-Agent:
+#### C. Soi Nến Bar-by-Bar & Hội Đồng AI Wyckoff Multi-Agent + Playbook Tự Động:
 - **Bộ 4 Thẻ Vi Mô:** Vị trí đóng cửa (`Close Position`), Biên độ nến (`Spread Ratio`), Khối lượng nến (`Vol Ratio`), Tỷ lệ râu nến (Wick Analysis).
-- **Hội đồng AI Multi-Agent độc lập:**
-  * 🟢 Agent 1: Wyckoff & VSA Specialist.
-  * 🟡 Agent 2: Minervini VCP & Momentum Specialist.
-  * 🔵 Agent 3: Orderflow & Smart Money Specialist.
-  * ⚖️ Agent 4: Chief Quantitative Risk Manager tổng hợp ma trận khuyến nghị và Playbook kịch bản hành động chi tiết.
+- **Bảng Nhật Ký Chi Tiết 30 Phiên (Fact Sheet chuẩn Excel):** Bóc tách đầy đủ 18 trường định lượng vi mô nến, dòng tiền khối ngoại ròng, CVD Volume Delta và diễn giải hành vi Smart Money từng phiên.
+- **Hội đồng AI Multi-Agent & Vòng lặp Tri thức Kế thừa (Auto-Auditing Loop):**
+  * 🟢 **Agent 1 (Quant Diagnostician):** Trích xuất Fact Sheet thuần số học 100% khách quan.
+  * 🟡 **Agent 2 & 3 (Wyckoff Strategist & Devil's Advocate):** Phân tích 2 góc nhìn đối lập:
+    - *Thuận cung cầu:* Xác nhận điểm nổ Vol và nhịp rũ cạn cung.
+    - *Phản biện rủi ro (Devil's Advocate):* Bóc tách Volume Delta 2 phiên gần nhất so với phiên tăng trước (cảnh báo bán chốt lời ngắn hạn khi CVD âm $\ge 50\%$); đối chiếu trực tiếp với các ca mẫu thành công và bẫy giá thất bại trong Playbook (`CASE_POST_SOS_DISTRIBUTION_TRAP`).
+  * ⚖️ **Agent 4 (Executive Reporter):** 
+    - Phân tách rạch ròi: `MUA BỨT PHÁ (SOS)` (nếu nổ tại phiên mới nhất) vs `CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)` (nếu SOS xuất hiện 1-3 phiên trước và đang điều chỉnh thoái lui).
+    - Tự động tối ưu hóa Buy Zone lùi về sát trục MA20 / 50% thân nến SOS để đảm bảo tỷ lệ R:R theo TP1 luôn $\ge 1.5 : 1$.
+    - Tự động kích hoạt ghi nhớ ngầm vào `data/pending_evaluations.json` để kiểm chứng sau T+10..T+20 phiên.
+  * 🧠 **Bộ Não Playbook Kế Thừa (Auto Playbook Auditor):** Tự động kiểm chứng và cập nhật vào `src/knowledge_base/playbook_cases.json`, duy trì tối đa 5 ca thành công và 3 ca bẫy giá điển hình nhất.
 
 ---
 
