@@ -1397,7 +1397,7 @@
     "sl_price": 49.55,
     "tp1_price": 54.22,
     "tp2_price": 54.22,
-    "status": "PENDING",
+    "status": "COMPLETED_FAILED",
     "fact_sheet": {
       "symbol": "FPT",
       "lookback_bars": 20,
@@ -1655,6 +1655,1748 @@
       ]
     },
     "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `FPT` | **Chu kỳ:** `20 phiên` (từ 2026-10-15 đến 2026-11-11)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `50.90` | **Hiệu suất chu kỳ:** `-11.48%` | **Mansfield RS:** `-14.06 (Laggard)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ...",
-    "created_at": "2026-11-11 21:37:24"
+    "created_at": "2026-11-11 21:37:24",
+    "outcome_note": "Dính Stop Loss (-2.7%) tại T+1 (2026-11-12)"
+  },
+  {
+    "id": "VRE_2026-11-11",
+    "symbol": "VRE",
+    "eval_date": "2026-11-11",
+    "entry_price": 24.1,
+    "sl_price": 22.84,
+    "tp1_price": 26.03,
+    "tp2_price": 27.96,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "VRE",
+      "lookback_bars": 20,
+      "as_of_date": "2026-11-11",
+      "last_bar": {
+        "date": "2026-11-11",
+        "open": 24.1,
+        "high": 24.25,
+        "low": 24.0,
+        "close": 24.1,
+        "pct_change": -0.0,
+        "volume": 1736500,
+        "vol_ratio": 0.53,
+        "spread_ratio": 0.37,
+        "close_pos": 0.4,
+        "upper_wick_pct": 60.0,
+        "lower_wick_pct": 40.0,
+        "vsa_short": "ND",
+        "vsa_signal": "No Demand (Tăng thiếu cầu)"
+      },
+      "structure_metrics": {
+        "symbol": "VRE",
+        "lookback_bars": 20,
+        "start_date": "2026-10-15",
+        "end_date": "2026-11-11",
+        "start_price": 22.2,
+        "end_price": 24.1,
+        "net_pct_change": 8.56,
+        "high_max": 25.5,
+        "low_min": 22.15,
+        "amplitude_pct": 15.12,
+        "up_bars_count": 14,
+        "down_bars_count": 6,
+        "avg_vol_ratio": 1.0
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-10-21",
+          "close": 24.95,
+          "pct_change": 6.85,
+          "volume": 7477000,
+          "vol_ratio": 2.23,
+          "spread_ratio": 2.83,
+          "close_pos": 1.0,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 14.3,
+          "vsa_short": "SOS"
+        },
+        {
+          "date": "2026-10-22",
+          "close": 25.3,
+          "pct_change": 1.4,
+          "volume": 5554100,
+          "vol_ratio": 1.66,
+          "spread_ratio": 1.14,
+          "close_pos": 0.71,
+          "upper_wick_pct": 28.6,
+          "lower_wick_pct": 28.6,
+          "vsa_short": ""
+        }
+      ],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-10-19",
+          "close": 23.05,
+          "pct_change": 0.88,
+          "volume": 2264400,
+          "vol_ratio": 0.73,
+          "spread_ratio": 0.7,
+          "close_pos": 0.75,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-10-29",
+          "close": 24.15,
+          "pct_change": 0.21,
+          "volume": 1899200,
+          "vol_ratio": 0.57,
+          "spread_ratio": 0.78,
+          "close_pos": 0.9,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-11-03",
+          "close": 23.15,
+          "pct_change": 0.87,
+          "volume": 2023900,
+          "vol_ratio": 0.62,
+          "spread_ratio": 0.76,
+          "close_pos": 0.4,
+          "vsa_short": "ND"
+        },
+        {
+          "date": "2026-11-09",
+          "close": 23.8,
+          "pct_change": 0.21,
+          "volume": 2278000,
+          "vol_ratio": 0.69,
+          "spread_ratio": 0.58,
+          "close_pos": 0.75,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-11-11",
+          "close": 24.1,
+          "pct_change": 0.0,
+          "volume": 1736500,
+          "vol_ratio": 0.53,
+          "spread_ratio": 0.37,
+          "close_pos": 0.4,
+          "vsa_short": "ND"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-10-19",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 23.05,
+          "vol_ratio": 0.73,
+          "spread_ratio": 0.7
+        },
+        {
+          "date": "2026-10-21",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 24.95,
+          "vol_ratio": 2.23,
+          "spread_ratio": 2.83
+        },
+        {
+          "date": "2026-10-29",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 24.15,
+          "vol_ratio": 0.57,
+          "spread_ratio": 0.78
+        },
+        {
+          "date": "2026-11-03",
+          "code": "ND",
+          "signal_name": "No Demand (Tăng thiếu cầu)",
+          "close": 23.15,
+          "vol_ratio": 0.62,
+          "spread_ratio": 0.76
+        },
+        {
+          "date": "2026-11-09",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 23.8,
+          "vol_ratio": 0.69,
+          "spread_ratio": 0.58
+        },
+        {
+          "date": "2026-11-11",
+          "code": "ND",
+          "signal_name": "No Demand (Tăng thiếu cầu)",
+          "close": 24.1,
+          "vol_ratio": 0.53,
+          "spread_ratio": 0.37
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 24.1,
+        "ma20": 23.92,
+        "ma50": 24.4,
+        "ma200": 26.69,
+        "above_ma20": true,
+        "above_ma50": false,
+        "above_ma200": false,
+        "mansfield_rs": -0.25,
+        "rs_status": "Laggard",
+        "rs_category": "Laggard",
+        "rs_slope": -0.99,
+        "rolling_high_60": 27.95,
+        "distance_to_high_60_pct": -13.77,
+        "foreign_net_val_cum_period": 13591540736.0,
+        "foreign_net_val_billion": 13.59,
+        "foreign_net_vol_shares": 593720.0,
+        "foreign_net_val_str": "Khối ngoại mua ròng tích cực: +13.59 tỷ VNĐ (+593,720 CP)",
+        "foreign_net_vol_str": "+593,720 CP",
+        "cvd_divergence": "Đồng thuận"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-05",
+          "close": 24.2,
+          "vol_ratio": 1.21,
+          "foreign_net_val_ty": -19.35,
+          "volume_delta": -3430723,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 0.33
+        },
+        {
+          "date": "2026-11-06",
+          "close": 23.75,
+          "vol_ratio": 1.05,
+          "foreign_net_val_ty": -13.09,
+          "volume_delta": -1565759,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -0.61
+        },
+        {
+          "date": "2026-11-09",
+          "close": 23.8,
+          "vol_ratio": 0.69,
+          "foreign_net_val_ty": -8.76,
+          "volume_delta": -550966,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 0.26
+        },
+        {
+          "date": "2026-11-10",
+          "close": 24.1,
+          "vol_ratio": 0.91,
+          "foreign_net_val_ty": -14.27,
+          "volume_delta": -2013358,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -0.09
+        },
+        {
+          "date": "2026-11-11",
+          "close": 24.1,
+          "vol_ratio": 0.53,
+          "foreign_net_val_ty": -6.26,
+          "volume_delta": -790820,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -0.25
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `VRE` | **Chu kỳ:** `20 phiên` (từ 2026-10-15 đến 2026-11-11)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `24.10` | **Hiệu suất chu kỳ:** `+8.56%` | **Mansfield RS:** `-0.25 (Laggard)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:*...",
+    "created_at": "2026-11-12 12:46:06"
+  },
+  {
+    "id": "SZC_2026-11-12",
+    "symbol": "SZC",
+    "eval_date": "2026-11-12",
+    "entry_price": 20.5,
+    "sl_price": 19.07,
+    "tp1_price": 22.14,
+    "tp2_price": 23.78,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "SZC",
+      "lookback_bars": 20,
+      "as_of_date": "2026-11-12",
+      "last_bar": {
+        "date": "2026-11-12",
+        "open": 20.6,
+        "high": 20.6,
+        "low": 20.2,
+        "close": 20.5,
+        "pct_change": -0.49,
+        "volume": 621700,
+        "vol_ratio": 0.64,
+        "spread_ratio": 0.54,
+        "close_pos": 0.75,
+        "upper_wick_pct": 0.0,
+        "lower_wick_pct": 75.0,
+        "vsa_short": "TEST",
+        "vsa_signal": "Test Cung"
+      },
+      "structure_metrics": {
+        "symbol": "SZC",
+        "lookback_bars": 20,
+        "start_date": "2026-10-16",
+        "end_date": "2026-11-12",
+        "start_price": 17.6,
+        "end_price": 20.5,
+        "net_pct_change": 16.48,
+        "high_max": 21.5,
+        "low_min": 17.35,
+        "amplitude_pct": 23.92,
+        "up_bars_count": 12,
+        "down_bars_count": 8,
+        "avg_vol_ratio": 1.79
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-10-20",
+          "close": 18.6,
+          "pct_change": 6.9,
+          "volume": 896700,
+          "vol_ratio": 3.06,
+          "spread_ratio": 2.49,
+          "close_pos": 1.0,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 4.0,
+          "vsa_short": "SOS"
+        },
+        {
+          "date": "2026-10-21",
+          "close": 19.4,
+          "pct_change": 4.3,
+          "volume": 1475700,
+          "vol_ratio": 4.22,
+          "spread_ratio": 1.46,
+          "close_pos": 0.93,
+          "upper_wick_pct": 6.7,
+          "lower_wick_pct": 33.3,
+          "vsa_short": "SOS"
+        },
+        {
+          "date": "2026-10-22",
+          "close": 19.6,
+          "pct_change": 1.03,
+          "volume": 1003700,
+          "vol_ratio": 2.66,
+          "spread_ratio": 0.8,
+          "close_pos": 1.0,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 100.0,
+          "vsa_short": "EVR-D"
+        },
+        {
+          "date": "2026-10-23",
+          "close": 20.2,
+          "pct_change": 3.06,
+          "volume": 1286300,
+          "vol_ratio": 2.97,
+          "spread_ratio": 1.27,
+          "close_pos": 0.92,
+          "upper_wick_pct": 7.7,
+          "lower_wick_pct": 0.0,
+          "vsa_short": ""
+        },
+        {
+          "date": "2026-10-26",
+          "close": 19.8,
+          "pct_change": -1.98,
+          "volume": 908400,
+          "vol_ratio": 1.98,
+          "spread_ratio": 1.46,
+          "close_pos": 0.07,
+          "upper_wick_pct": 40.0,
+          "lower_wick_pct": 6.7,
+          "vsa_short": "UT"
+        },
+        {
+          "date": "2026-10-27",
+          "close": 19.8,
+          "pct_change": 0.0,
+          "volume": 768300,
+          "vol_ratio": 1.58,
+          "spread_ratio": 1.12,
+          "close_pos": 0.42,
+          "upper_wick_pct": 58.3,
+          "lower_wick_pct": 41.7,
+          "vsa_short": ""
+        },
+        {
+          "date": "2026-10-28",
+          "close": 20.1,
+          "pct_change": 1.52,
+          "volume": 865900,
+          "vol_ratio": 1.67,
+          "spread_ratio": 0.93,
+          "close_pos": 0.9,
+          "upper_wick_pct": 10.0,
+          "lower_wick_pct": 30.0,
+          "vsa_short": ""
+        },
+        {
+          "date": "2026-10-29",
+          "close": 19.4,
+          "pct_change": -3.48,
+          "volume": 992000,
+          "vol_ratio": 1.77,
+          "spread_ratio": 1.91,
+          "close_pos": 0.09,
+          "upper_wick_pct": 18.2,
+          "lower_wick_pct": 9.1,
+          "vsa_short": ""
+        },
+        {
+          "date": "2026-10-30",
+          "close": 19.3,
+          "pct_change": -0.52,
+          "volume": 912600,
+          "vol_ratio": 1.53,
+          "spread_ratio": 1.29,
+          "close_pos": 0.27,
+          "upper_wick_pct": 73.3,
+          "lower_wick_pct": 26.7,
+          "vsa_short": ""
+        },
+        {
+          "date": "2026-11-04",
+          "close": 20.55,
+          "pct_change": 6.75,
+          "volume": 1646900,
+          "vol_ratio": 2.29,
+          "spread_ratio": 2.18,
+          "close_pos": 1.0,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 0.0,
+          "vsa_short": "SOS"
+        },
+        {
+          "date": "2026-11-05",
+          "close": 20.75,
+          "pct_change": 0.97,
+          "volume": 1353400,
+          "vol_ratio": 1.75,
+          "spread_ratio": 1.18,
+          "close_pos": 0.06,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 6.2,
+          "vsa_short": "UT"
+        },
+        {
+          "date": "2026-11-06",
+          "close": 20.35,
+          "pct_change": -1.93,
+          "volume": 1263700,
+          "vol_ratio": 1.53,
+          "spread_ratio": 1.28,
+          "close_pos": 0.28,
+          "upper_wick_pct": 72.2,
+          "lower_wick_pct": 16.7,
+          "vsa_short": ""
+        }
+      ],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-11-12",
+          "close": 20.5,
+          "pct_change": -0.49,
+          "volume": 621700,
+          "vol_ratio": 0.64,
+          "spread_ratio": 0.54,
+          "close_pos": 0.75,
+          "vsa_short": "TEST"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-10-20",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 18.6,
+          "vol_ratio": 3.06,
+          "spread_ratio": 2.49
+        },
+        {
+          "date": "2026-10-21",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 19.4,
+          "vol_ratio": 4.22,
+          "spread_ratio": 1.46
+        },
+        {
+          "date": "2026-10-22",
+          "code": "EVR-D",
+          "signal_name": "EVR - Phân phối ngầm (Dumping)",
+          "close": 19.6,
+          "vol_ratio": 2.66,
+          "spread_ratio": 0.8
+        },
+        {
+          "date": "2026-10-26",
+          "code": "UT",
+          "signal_name": "Upthrust / Climax",
+          "close": 19.8,
+          "vol_ratio": 1.98,
+          "spread_ratio": 1.46
+        },
+        {
+          "date": "2026-11-04",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 20.55,
+          "vol_ratio": 2.29,
+          "spread_ratio": 2.18
+        },
+        {
+          "date": "2026-11-05",
+          "code": "UT",
+          "signal_name": "Upthrust / Climax",
+          "close": 20.75,
+          "vol_ratio": 1.75,
+          "spread_ratio": 1.18
+        },
+        {
+          "date": "2026-11-12",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 20.5,
+          "vol_ratio": 0.64,
+          "spread_ratio": 0.54
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 20.5,
+        "ma20": 19.63,
+        "ma50": 18.44,
+        "ma200": 22.85,
+        "above_ma20": true,
+        "above_ma50": true,
+        "above_ma200": false,
+        "mansfield_rs": 12.82,
+        "rs_status": "Leader (Hạ nhiệt)",
+        "rs_category": "Leader",
+        "rs_slope": -2.61,
+        "rolling_high_60": 21.5,
+        "distance_to_high_60_pct": -4.65,
+        "foreign_net_val_cum_period": 4231077376.0,
+        "foreign_net_val_billion": 4.23,
+        "foreign_net_vol_shares": 230560.0,
+        "foreign_net_val_str": "Khối ngoại mua ròng nhẹ: +4.23 tỷ VNĐ (+230,560 CP)",
+        "foreign_net_vol_str": "+230,560 CP",
+        "cvd_divergence": "Đồng thuận"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-06",
+          "close": 20.35,
+          "vol_ratio": 1.53,
+          "foreign_net_val_ty": -0.09,
+          "volume_delta": -210302,
+          "cvd_divergence": "Phân kỳ Dương (Hấp thụ Cầu)",
+          "mansfield_rs": 13.91
+        },
+        {
+          "date": "2026-11-09",
+          "close": 20.25,
+          "vol_ratio": 1.1,
+          "foreign_net_val_ty": -1.26,
+          "volume_delta": -207032,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 13.75
+        },
+        {
+          "date": "2026-11-10",
+          "close": 20.35,
+          "vol_ratio": 1.16,
+          "foreign_net_val_ty": -0.0,
+          "volume_delta": -272870,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 12.12
+        },
+        {
+          "date": "2026-11-11",
+          "close": 20.6,
+          "vol_ratio": 1.37,
+          "foreign_net_val_ty": -0.2,
+          "volume_delta": -805123,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 12.9
+        },
+        {
+          "date": "2026-11-12",
+          "close": 20.5,
+          "vol_ratio": 0.64,
+          "foreign_net_val_ty": 0.0,
+          "volume_delta": -548067,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 12.82
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `SZC` | **Chu kỳ:** `20 phiên` (từ 2026-10-16 đến 2026-11-12)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `20.50` | **Hiệu suất chu kỳ:** `+16.48%` | **Mansfield RS:** `+12.82 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:...",
+    "created_at": "2026-11-13 06:48:30"
+  },
+  {
+    "id": "CTS_2026-11-12",
+    "symbol": "CTS",
+    "eval_date": "2026-11-12",
+    "entry_price": 23.3,
+    "sl_price": 21.93,
+    "tp1_price": 25.16,
+    "tp2_price": 27.03,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "CTS",
+      "lookback_bars": 5,
+      "as_of_date": "2026-11-12",
+      "last_bar": {
+        "date": "2026-11-12",
+        "open": 23.45,
+        "high": 23.45,
+        "low": 23.05,
+        "close": 23.3,
+        "pct_change": 0.43,
+        "volume": 1974100,
+        "vol_ratio": 0.88,
+        "spread_ratio": 0.47,
+        "close_pos": 0.62,
+        "upper_wick_pct": 0.0,
+        "lower_wick_pct": 62.5,
+        "vsa_short": "",
+        "vsa_signal": ""
+      },
+      "structure_metrics": {
+        "symbol": "CTS",
+        "lookback_bars": 5,
+        "start_date": "2026-11-06",
+        "end_date": "2026-11-12",
+        "start_price": 22.2,
+        "end_price": 23.3,
+        "net_pct_change": 4.95,
+        "high_max": 23.75,
+        "low_min": 22.15,
+        "amplitude_pct": 7.22,
+        "up_bars_count": 2,
+        "down_bars_count": 3,
+        "avg_vol_ratio": 1.13
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-11-06",
+          "close": 23.35,
+          "pct_change": 2.41,
+          "volume": 4060700,
+          "vol_ratio": 2.0,
+          "spread_ratio": 1.57,
+          "close_pos": 0.86,
+          "upper_wick_pct": 14.3,
+          "lower_wick_pct": 3.6,
+          "vsa_short": "SOS"
+        }
+      ],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-11-11",
+          "close": 23.2,
+          "pct_change": 0.65,
+          "volume": 1521600,
+          "vol_ratio": 0.68,
+          "spread_ratio": 0.6,
+          "close_pos": 0.73,
+          "vsa_short": "TEST"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-11-06",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 23.35,
+          "vol_ratio": 2.0,
+          "spread_ratio": 1.57
+        },
+        {
+          "date": "2026-11-11",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 23.2,
+          "vol_ratio": 0.68,
+          "spread_ratio": 0.6
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 23.3,
+        "ma20": 22.11,
+        "ma50": 21.41,
+        "ma200": 22.55,
+        "above_ma20": true,
+        "above_ma50": true,
+        "above_ma200": true,
+        "mansfield_rs": 10.46,
+        "rs_status": "Leader",
+        "rs_category": "Leader",
+        "rs_slope": 2.16,
+        "rolling_high_60": 24.0,
+        "distance_to_high_60_pct": -2.92,
+        "foreign_net_val_cum_period": 4119442944.0,
+        "foreign_net_val_billion": 4.12,
+        "foreign_net_vol_shares": 184090.0,
+        "foreign_net_val_str": "Khối ngoại mua ròng nhẹ: +4.12 tỷ VNĐ (+184,090 CP)",
+        "foreign_net_vol_str": "+184,090 CP",
+        "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-06",
+          "close": 23.35,
+          "vol_ratio": 2.0,
+          "foreign_net_val_ty": 9.6,
+          "volume_delta": 347657,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 11.77
+        },
+        {
+          "date": "2026-11-09",
+          "close": 23.05,
+          "vol_ratio": 0.77,
+          "foreign_net_val_ty": -1.0,
+          "volume_delta": -31439,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 10.92
+        },
+        {
+          "date": "2026-11-10",
+          "close": 23.05,
+          "vol_ratio": 1.31,
+          "foreign_net_val_ty": -1.43,
+          "volume_delta": -504591,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 8.97
+        },
+        {
+          "date": "2026-11-11",
+          "close": 23.2,
+          "vol_ratio": 0.68,
+          "foreign_net_val_ty": 0.33,
+          "volume_delta": 848997,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 9.34
+        },
+        {
+          "date": "2026-11-12",
+          "close": 23.3,
+          "vol_ratio": 0.88,
+          "foreign_net_val_ty": -3.37,
+          "volume_delta": -544598,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": 10.46
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `CTS` | **Chu kỳ:** `5 phiên` (từ 2026-11-06 đến 2026-11-12)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `23.30` | **Hiệu suất chu kỳ:** `+4.95%` | **Mansfield RS:** `+10.46 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:**...",
+    "created_at": "2026-11-13 06:50:42"
+  },
+  {
+    "id": "VRE_2026-11-12",
+    "symbol": "VRE",
+    "eval_date": "2026-11-12",
+    "entry_price": 24.3,
+    "sl_price": 22.92,
+    "tp1_price": 26.24,
+    "tp2_price": 28.19,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "VRE",
+      "lookback_bars": 20,
+      "as_of_date": "2026-11-12",
+      "last_bar": {
+        "date": "2026-11-12",
+        "open": 24.2,
+        "high": 24.65,
+        "low": 24.1,
+        "close": 24.3,
+        "pct_change": 0.83,
+        "volume": 5094700,
+        "vol_ratio": 1.49,
+        "spread_ratio": 0.82,
+        "close_pos": 0.36,
+        "upper_wick_pct": 63.6,
+        "lower_wick_pct": 18.2,
+        "vsa_short": "",
+        "vsa_signal": ""
+      },
+      "structure_metrics": {
+        "symbol": "VRE",
+        "lookback_bars": 20,
+        "start_date": "2026-10-16",
+        "end_date": "2026-11-12",
+        "start_price": 22.75,
+        "end_price": 24.3,
+        "net_pct_change": 6.81,
+        "high_max": 25.5,
+        "low_min": 22.65,
+        "amplitude_pct": 12.58,
+        "up_bars_count": 14,
+        "down_bars_count": 6,
+        "avg_vol_ratio": 1.03
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-10-21",
+          "close": 24.95,
+          "pct_change": 6.85,
+          "volume": 7477000,
+          "vol_ratio": 2.23,
+          "spread_ratio": 2.83,
+          "close_pos": 1.0,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 14.3,
+          "vsa_short": "SOS"
+        },
+        {
+          "date": "2026-10-22",
+          "close": 25.3,
+          "pct_change": 1.4,
+          "volume": 5554100,
+          "vol_ratio": 1.66,
+          "spread_ratio": 1.14,
+          "close_pos": 0.71,
+          "upper_wick_pct": 28.6,
+          "lower_wick_pct": 28.6,
+          "vsa_short": ""
+        }
+      ],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-10-19",
+          "close": 23.05,
+          "pct_change": 0.88,
+          "volume": 2264400,
+          "vol_ratio": 0.73,
+          "spread_ratio": 0.7,
+          "close_pos": 0.75,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-10-29",
+          "close": 24.15,
+          "pct_change": 0.21,
+          "volume": 1899200,
+          "vol_ratio": 0.57,
+          "spread_ratio": 0.78,
+          "close_pos": 0.9,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-11-03",
+          "close": 23.15,
+          "pct_change": 0.87,
+          "volume": 2023900,
+          "vol_ratio": 0.62,
+          "spread_ratio": 0.76,
+          "close_pos": 0.4,
+          "vsa_short": "ND"
+        },
+        {
+          "date": "2026-11-09",
+          "close": 23.8,
+          "pct_change": 0.21,
+          "volume": 2278000,
+          "vol_ratio": 0.69,
+          "spread_ratio": 0.58,
+          "close_pos": 0.75,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-11-11",
+          "close": 24.1,
+          "pct_change": 0.0,
+          "volume": 1736500,
+          "vol_ratio": 0.53,
+          "spread_ratio": 0.37,
+          "close_pos": 0.4,
+          "vsa_short": "ND"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-10-19",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 23.05,
+          "vol_ratio": 0.73,
+          "spread_ratio": 0.7
+        },
+        {
+          "date": "2026-10-21",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 24.95,
+          "vol_ratio": 2.23,
+          "spread_ratio": 2.83
+        },
+        {
+          "date": "2026-10-29",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 24.15,
+          "vol_ratio": 0.57,
+          "spread_ratio": 0.78
+        },
+        {
+          "date": "2026-11-03",
+          "code": "ND",
+          "signal_name": "No Demand (Tăng thiếu cầu)",
+          "close": 23.15,
+          "vol_ratio": 0.62,
+          "spread_ratio": 0.76
+        },
+        {
+          "date": "2026-11-09",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 23.8,
+          "vol_ratio": 0.69,
+          "spread_ratio": 0.58
+        },
+        {
+          "date": "2026-11-11",
+          "code": "ND",
+          "signal_name": "No Demand (Tăng thiếu cầu)",
+          "close": 24.1,
+          "vol_ratio": 0.53,
+          "spread_ratio": 0.37
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 24.3,
+        "ma20": 24.0,
+        "ma50": 24.36,
+        "ma200": 26.66,
+        "above_ma20": true,
+        "above_ma50": false,
+        "above_ma200": false,
+        "mansfield_rs": 1.34,
+        "rs_status": "Leader",
+        "rs_category": "Leader",
+        "rs_slope": 1.01,
+        "rolling_high_60": 27.95,
+        "distance_to_high_60_pct": -13.06,
+        "foreign_net_val_cum_period": -27364649216.0,
+        "foreign_net_val_billion": -27.36,
+        "foreign_net_vol_shares": -1154716.0,
+        "foreign_net_val_str": "Khối ngoại bán ròng gây sức ép: 27.36 tỷ VNĐ (1,154,716 CP)",
+        "foreign_net_vol_str": "-1,154,716 CP",
+        "cvd_divergence": "Đồng thuận"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-06",
+          "close": 23.75,
+          "vol_ratio": 1.05,
+          "foreign_net_val_ty": -13.09,
+          "volume_delta": -1565759,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -0.61
+        },
+        {
+          "date": "2026-11-09",
+          "close": 23.8,
+          "vol_ratio": 0.69,
+          "foreign_net_val_ty": -8.76,
+          "volume_delta": -550966,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 0.26
+        },
+        {
+          "date": "2026-11-10",
+          "close": 24.1,
+          "vol_ratio": 0.91,
+          "foreign_net_val_ty": -14.27,
+          "volume_delta": -2013358,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -0.09
+        },
+        {
+          "date": "2026-11-11",
+          "close": 24.1,
+          "vol_ratio": 0.53,
+          "foreign_net_val_ty": -6.26,
+          "volume_delta": -790820,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -0.25
+        },
+        {
+          "date": "2026-11-12",
+          "close": 24.3,
+          "vol_ratio": 1.49,
+          "foreign_net_val_ty": -19.82,
+          "volume_delta": -1771332,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 1.34
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `VRE` | **Chu kỳ:** `20 phiên` (từ 2026-10-16 đến 2026-11-12)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `24.30` | **Hiệu suất chu kỳ:** `+6.81%` | **Mansfield RS:** `+1.34 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:**...",
+    "created_at": "2026-11-13 07:41:04"
+  },
+  {
+    "id": "TV2_2026-11-12",
+    "symbol": "TV2",
+    "eval_date": "2026-11-12",
+    "entry_price": 28.3,
+    "sl_price": 26.23,
+    "tp1_price": 30.56,
+    "tp2_price": 32.83,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "TV2",
+      "lookback_bars": 5,
+      "as_of_date": "2026-11-12",
+      "last_bar": {
+        "date": "2026-11-12",
+        "open": 27.4,
+        "high": 28.9,
+        "low": 27.4,
+        "close": 28.3,
+        "pct_change": 3.66,
+        "volume": 598000,
+        "vol_ratio": 1.99,
+        "spread_ratio": 1.68,
+        "close_pos": 0.6,
+        "upper_wick_pct": 40.0,
+        "lower_wick_pct": 0.0,
+        "vsa_short": "",
+        "vsa_signal": ""
+      },
+      "structure_metrics": {
+        "symbol": "TV2",
+        "lookback_bars": 5,
+        "start_date": "2026-11-06",
+        "end_date": "2026-11-12",
+        "start_price": 26.5,
+        "end_price": 28.3,
+        "net_pct_change": 6.79,
+        "high_max": 28.9,
+        "low_min": 26.5,
+        "amplitude_pct": 9.06,
+        "up_bars_count": 4,
+        "down_bars_count": 1,
+        "avg_vol_ratio": 0.97
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-11-12",
+          "close": 28.3,
+          "pct_change": 3.66,
+          "volume": 598000,
+          "vol_ratio": 1.99,
+          "spread_ratio": 1.68,
+          "close_pos": 0.6,
+          "upper_wick_pct": 40.0,
+          "lower_wick_pct": 0.0,
+          "vsa_short": ""
+        }
+      ],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-11-09",
+          "close": 27.35,
+          "pct_change": -0.18,
+          "volume": 185000,
+          "vol_ratio": 0.69,
+          "spread_ratio": 0.6,
+          "close_pos": 0.5,
+          "vsa_short": "NS"
+        },
+        {
+          "date": "2026-11-11",
+          "close": 27.3,
+          "pct_change": 0.18,
+          "volume": 83900,
+          "vol_ratio": 0.3,
+          "spread_ratio": 0.59,
+          "close_pos": 0.6,
+          "vsa_short": "LPS"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-11-09",
+          "code": "NS",
+          "signal_name": "No Supply",
+          "close": 27.35,
+          "vol_ratio": 0.69,
+          "spread_ratio": 0.6
+        },
+        {
+          "date": "2026-11-11",
+          "code": "LPS",
+          "signal_name": "LPS (Sau SOS)",
+          "close": 27.3,
+          "vol_ratio": 0.3,
+          "spread_ratio": 0.59
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 28.3,
+        "ma20": 26.64,
+        "ma50": 26.06,
+        "ma200": 30.55,
+        "above_ma20": true,
+        "above_ma50": true,
+        "above_ma200": false,
+        "mansfield_rs": 10.23,
+        "rs_status": "Leader",
+        "rs_category": "Leader",
+        "rs_slope": 2.7,
+        "rolling_high_60": 28.9,
+        "distance_to_high_60_pct": -2.08,
+        "foreign_net_val_cum_period": 0.0,
+        "foreign_net_val_billion": 0.0,
+        "foreign_net_vol_shares": 0.0,
+        "foreign_net_val_str": "Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể (+0.00 tỷ VNĐ), tác động không lớn đến xu hướng giá.",
+        "foreign_net_vol_str": "+0 CP",
+        "cvd_divergence": "Đồng thuận"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-06",
+          "close": 27.4,
+          "vol_ratio": 1.03,
+          "foreign_net_val_ty": 0.0,
+          "volume_delta": 61137,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 8.1
+        },
+        {
+          "date": "2026-11-09",
+          "close": 27.35,
+          "vol_ratio": 0.69,
+          "foreign_net_val_ty": 0.0,
+          "volume_delta": -38544,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 8.35
+        },
+        {
+          "date": "2026-11-10",
+          "close": 27.25,
+          "vol_ratio": 0.83,
+          "foreign_net_val_ty": 0.0,
+          "volume_delta": -223117,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 6.03
+        },
+        {
+          "date": "2026-11-11",
+          "close": 27.3,
+          "vol_ratio": 0.3,
+          "foreign_net_val_ty": 0.0,
+          "volume_delta": -82323,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 5.85
+        },
+        {
+          "date": "2026-11-12",
+          "close": 28.3,
+          "vol_ratio": 1.99,
+          "foreign_net_val_ty": 0.0,
+          "volume_delta": 79940,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 10.23
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `TV2` | **Chu kỳ:** `5 phiên` (từ 2026-11-06 đến 2026-11-12)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `28.30` | **Hiệu suất chu kỳ:** `+6.79%` | **Mansfield RS:** `+10.23 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:**...",
+    "created_at": "2026-11-13 09:42:48"
+  },
+  {
+    "id": "GEX_2026-11-12",
+    "symbol": "GEX",
+    "eval_date": "2026-11-12",
+    "entry_price": 21.95,
+    "sl_price": 20.96,
+    "tp1_price": 23.71,
+    "tp2_price": 25.46,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "GEX",
+      "lookback_bars": 5,
+      "as_of_date": "2026-11-12",
+      "last_bar": {
+        "date": "2026-11-12",
+        "open": 22.4,
+        "high": 22.4,
+        "low": 21.85,
+        "close": 21.95,
+        "pct_change": -1.79,
+        "volume": 8474300,
+        "vol_ratio": 0.92,
+        "spread_ratio": 0.69,
+        "close_pos": 0.18,
+        "upper_wick_pct": 0.0,
+        "lower_wick_pct": 18.2,
+        "vsa_short": "",
+        "vsa_signal": ""
+      },
+      "structure_metrics": {
+        "symbol": "GEX",
+        "lookback_bars": 5,
+        "start_date": "2026-11-06",
+        "end_date": "2026-11-12",
+        "start_price": 22.0,
+        "end_price": 21.95,
+        "net_pct_change": -0.23,
+        "high_max": 22.8,
+        "low_min": 21.7,
+        "amplitude_pct": 5.07,
+        "up_bars_count": 2,
+        "down_bars_count": 3,
+        "avg_vol_ratio": 1.04
+      },
+      "shock_vol_bars": [],
+      "dryup_vol_bars": [],
+      "key_vsa_signals": [],
+      "trend_metrics": {
+        "current_price": 21.95,
+        "ma20": 22.68,
+        "ma50": 23.18,
+        "ma200": 26.22,
+        "above_ma20": false,
+        "above_ma50": false,
+        "above_ma200": false,
+        "mansfield_rs": -3.82,
+        "rs_status": "Laggard",
+        "rs_category": "Laggard",
+        "rs_slope": -1.78,
+        "rolling_high_60": 27.2,
+        "distance_to_high_60_pct": -19.3,
+        "foreign_net_val_cum_period": 7052761472.0,
+        "foreign_net_val_billion": 7.05,
+        "foreign_net_vol_shares": 305001.0,
+        "foreign_net_val_str": "Khối ngoại mua ròng tích cực: +7.05 tỷ VNĐ (+305,001 CP)",
+        "foreign_net_vol_str": "+305,001 CP",
+        "cvd_divergence": "Đồng thuận"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-06",
+          "close": 22.45,
+          "vol_ratio": 1.21,
+          "foreign_net_val_ty": 27.56,
+          "volume_delta": 282278,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": -2.05
+        },
+        {
+          "date": "2026-11-09",
+          "close": 21.95,
+          "vol_ratio": 0.93,
+          "foreign_net_val_ty": -18.26,
+          "volume_delta": -2214400,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -3.38
+        },
+        {
+          "date": "2026-11-10",
+          "close": 22.25,
+          "vol_ratio": 1.09,
+          "foreign_net_val_ty": 21.0,
+          "volume_delta": 348308,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -3.46
+        },
+        {
+          "date": "2026-11-11",
+          "close": 22.35,
+          "vol_ratio": 1.02,
+          "foreign_net_val_ty": -14.9,
+          "volume_delta": -5746714,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -2.99
+        },
+        {
+          "date": "2026-11-12",
+          "close": 21.95,
+          "vol_ratio": 0.92,
+          "foreign_net_val_ty": -8.34,
+          "volume_delta": -5312552,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -3.82
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `GEX` | **Chu kỳ:** `5 phiên` (từ 2026-11-06 đến 2026-11-12)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `21.95` | **Hiệu suất chu kỳ:** `-0.23%` | **Mansfield RS:** `-3.82 (Laggard)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:**...",
+    "created_at": "2026-11-13 10:30:59"
+  },
+  {
+    "id": "HVN_2026-11-12",
+    "symbol": "HVN",
+    "eval_date": "2026-11-12",
+    "entry_price": 22.05,
+    "sl_price": 20.39,
+    "tp1_price": 23.81,
+    "tp2_price": 25.58,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "HVN",
+      "lookback_bars": 20,
+      "as_of_date": "2026-11-12",
+      "last_bar": {
+        "date": "2026-11-12",
+        "open": 22.8,
+        "high": 22.8,
+        "low": 22.0,
+        "close": 22.05,
+        "pct_change": -2.22,
+        "volume": 812200,
+        "vol_ratio": 0.95,
+        "spread_ratio": 1.28,
+        "close_pos": 0.06,
+        "upper_wick_pct": 0.0,
+        "lower_wick_pct": 6.3,
+        "vsa_short": "",
+        "vsa_signal": ""
+      },
+      "structure_metrics": {
+        "symbol": "HVN",
+        "lookback_bars": 20,
+        "start_date": "2026-10-16",
+        "end_date": "2026-11-12",
+        "start_price": 20.45,
+        "end_price": 22.05,
+        "net_pct_change": 7.82,
+        "high_max": 23.1,
+        "low_min": 20.15,
+        "amplitude_pct": 14.64,
+        "up_bars_count": 9,
+        "down_bars_count": 11,
+        "avg_vol_ratio": 1.33
+      },
+      "shock_vol_bars": [
+        {
+          "date": "2026-10-16",
+          "close": 21.0,
+          "pct_change": 2.94,
+          "volume": 1361100,
+          "vol_ratio": 2.45,
+          "spread_ratio": 1.89,
+          "close_pos": 0.75,
+          "upper_wick_pct": 25.0,
+          "lower_wick_pct": 6.3,
+          "vsa_short": ""
+        },
+        {
+          "date": "2026-10-19",
+          "close": 21.15,
+          "pct_change": 0.71,
+          "volume": 894300,
+          "vol_ratio": 1.56,
+          "spread_ratio": 1.49,
+          "close_pos": 1.0,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 92.3,
+          "vsa_short": "SOS"
+        },
+        {
+          "date": "2026-11-04",
+          "close": 22.05,
+          "pct_change": 5.0,
+          "volume": 1795400,
+          "vol_ratio": 2.87,
+          "spread_ratio": 2.53,
+          "close_pos": 0.96,
+          "upper_wick_pct": 4.0,
+          "lower_wick_pct": 12.0,
+          "vsa_short": "SOS"
+        },
+        {
+          "date": "2026-11-05",
+          "close": 22.35,
+          "pct_change": 1.36,
+          "volume": 2282900,
+          "vol_ratio": 3.19,
+          "spread_ratio": 1.92,
+          "close_pos": 0.25,
+          "upper_wick_pct": 10.0,
+          "lower_wick_pct": 25.0,
+          "vsa_short": "UT"
+        },
+        {
+          "date": "2026-11-10",
+          "close": 22.85,
+          "pct_change": 6.78,
+          "volume": 2336700,
+          "vol_ratio": 2.85,
+          "spread_ratio": 2.01,
+          "close_pos": 1.0,
+          "upper_wick_pct": 0.0,
+          "lower_wick_pct": 0.0,
+          "vsa_short": "SOS"
+        }
+      ],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-10-23",
+          "close": 21.05,
+          "pct_change": 0.0,
+          "volume": 372100,
+          "vol_ratio": 0.63,
+          "spread_ratio": 0.77,
+          "close_pos": 0.71,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-10-26",
+          "close": 20.7,
+          "pct_change": -1.66,
+          "volume": 306500,
+          "vol_ratio": 0.55,
+          "spread_ratio": 0.67,
+          "close_pos": 0.0,
+          "vsa_short": "NS"
+        },
+        {
+          "date": "2026-10-28",
+          "close": 20.85,
+          "pct_change": -0.95,
+          "volume": 302800,
+          "vol_ratio": 0.56,
+          "spread_ratio": 0.6,
+          "close_pos": 0.2,
+          "vsa_short": "LPS"
+        },
+        {
+          "date": "2026-10-30",
+          "close": 20.75,
+          "pct_change": -1.66,
+          "volume": 360800,
+          "vol_ratio": 0.67,
+          "spread_ratio": 0.75,
+          "close_pos": 0.0,
+          "vsa_short": "NS"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-10-19",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 21.15,
+          "vol_ratio": 1.56,
+          "spread_ratio": 1.49
+        },
+        {
+          "date": "2026-10-23",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 21.05,
+          "vol_ratio": 0.63,
+          "spread_ratio": 0.77
+        },
+        {
+          "date": "2026-10-26",
+          "code": "NS",
+          "signal_name": "No Supply",
+          "close": 20.7,
+          "vol_ratio": 0.55,
+          "spread_ratio": 0.67
+        },
+        {
+          "date": "2026-10-28",
+          "code": "LPS",
+          "signal_name": "LPS (Sau SOS)",
+          "close": 20.85,
+          "vol_ratio": 0.56,
+          "spread_ratio": 0.6
+        },
+        {
+          "date": "2026-10-30",
+          "code": "NS",
+          "signal_name": "No Supply",
+          "close": 20.75,
+          "vol_ratio": 0.67,
+          "spread_ratio": 0.75
+        },
+        {
+          "date": "2026-11-04",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 22.05,
+          "vol_ratio": 2.87,
+          "spread_ratio": 2.53
+        },
+        {
+          "date": "2026-11-05",
+          "code": "UT",
+          "signal_name": "Upthrust / Climax",
+          "close": 22.35,
+          "vol_ratio": 3.19,
+          "spread_ratio": 1.92
+        },
+        {
+          "date": "2026-11-10",
+          "code": "SOS",
+          "signal_name": "SOS / Breakout",
+          "close": 22.85,
+          "vol_ratio": 2.85,
+          "spread_ratio": 2.01
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 22.05,
+        "ma20": 21.35,
+        "ma50": 21.02,
+        "ma200": 22.71,
+        "above_ma20": true,
+        "above_ma50": true,
+        "above_ma200": false,
+        "mansfield_rs": 6.47,
+        "rs_status": "Leader (Hạ nhiệt)",
+        "rs_category": "Leader",
+        "rs_slope": -1.27,
+        "rolling_high_60": 23.85,
+        "distance_to_high_60_pct": -7.55,
+        "foreign_net_val_cum_period": 108339656266.0,
+        "foreign_net_val_billion": 108.34,
+        "foreign_net_vol_shares": 4971512.0,
+        "foreign_net_val_str": "Khối ngoại mua ròng tích cực: +108.34 tỷ VNĐ (+4,971,512 CP)",
+        "foreign_net_vol_str": "+4,971,512 CP",
+        "cvd_divergence": "Phân kỳ Dương (Hấp thụ Cầu)"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-06",
+          "close": 21.85,
+          "vol_ratio": 1.01,
+          "foreign_net_val_ty": -0.12,
+          "volume_delta": 283737,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 6.26
+        },
+        {
+          "date": "2026-11-09",
+          "close": 21.4,
+          "vol_ratio": 0.85,
+          "foreign_net_val_ty": -1.29,
+          "volume_delta": 37688,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 4.78
+        },
+        {
+          "date": "2026-11-10",
+          "close": 22.85,
+          "vol_ratio": 2.85,
+          "foreign_net_val_ty": 15.43,
+          "volume_delta": 1455995,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 9.93
+        },
+        {
+          "date": "2026-11-11",
+          "close": 22.55,
+          "vol_ratio": 0.9,
+          "foreign_net_val_ty": 0.02,
+          "volume_delta": -1021118,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": 8.18
+        },
+        {
+          "date": "2026-11-12",
+          "close": 22.05,
+          "vol_ratio": 0.95,
+          "foreign_net_val_ty": -0.82,
+          "volume_delta": -385836,
+          "cvd_divergence": "Phân kỳ Dương (Hấp thụ Cầu)",
+          "mansfield_rs": 6.47
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `HVN` | **Chu kỳ:** `5 phiên` (từ 2026-11-06 đến 2026-11-12)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `22.05` | **Hiệu suất chu kỳ:** `+1.15%` | **Mansfield RS:** `+6.47 (Leader)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:** ...",
+    "created_at": "2026-11-13 10:43:45",
+    "updated_at": "2026-11-13 12:20:47"
+  },
+  {
+    "id": "BVB_2026-11-12",
+    "symbol": "BVB",
+    "eval_date": "2026-11-12",
+    "entry_price": 10.4,
+    "sl_price": 9.93,
+    "tp1_price": 11.23,
+    "tp2_price": 12.06,
+    "status": "PENDING",
+    "fact_sheet": {
+      "symbol": "BVB",
+      "lookback_bars": 5,
+      "as_of_date": "2026-11-12",
+      "last_bar": {
+        "date": "2026-11-12",
+        "open": 10.4,
+        "high": 10.5,
+        "low": 10.3,
+        "close": 10.4,
+        "pct_change": 0.0,
+        "volume": 434500,
+        "vol_ratio": 0.39,
+        "spread_ratio": 0.89,
+        "close_pos": 0.5,
+        "upper_wick_pct": 50.0,
+        "lower_wick_pct": 50.0,
+        "vsa_short": "TEST",
+        "vsa_signal": "Test Cung"
+      },
+      "structure_metrics": {
+        "symbol": "BVB",
+        "lookback_bars": 5,
+        "start_date": "2026-11-06",
+        "end_date": "2026-11-12",
+        "start_price": 10.25,
+        "end_price": 10.4,
+        "net_pct_change": 1.46,
+        "high_max": 10.5,
+        "low_min": 10.25,
+        "amplitude_pct": 2.44,
+        "up_bars_count": 4,
+        "down_bars_count": 1,
+        "avg_vol_ratio": 0.39
+      },
+      "shock_vol_bars": [],
+      "dryup_vol_bars": [
+        {
+          "date": "2026-11-06",
+          "close": 10.35,
+          "pct_change": 0.98,
+          "volume": 573700,
+          "vol_ratio": 0.46,
+          "spread_ratio": 0.62,
+          "close_pos": 0.67,
+          "vsa_short": "TEST"
+        },
+        {
+          "date": "2026-11-09",
+          "close": 10.35,
+          "pct_change": 0.0,
+          "volume": 404200,
+          "vol_ratio": 0.33,
+          "spread_ratio": 0.83,
+          "close_pos": 0.25,
+          "vsa_short": ""
+        },
+        {
+          "date": "2026-11-10",
+          "close": 10.4,
+          "pct_change": 0.48,
+          "volume": 491500,
+          "vol_ratio": 0.4,
+          "spread_ratio": 0.64,
+          "close_pos": 0.33,
+          "vsa_short": ""
+        },
+        {
+          "date": "2026-11-11",
+          "close": 10.4,
+          "pct_change": 0.0,
+          "volume": 447200,
+          "vol_ratio": 0.37,
+          "spread_ratio": 0.66,
+          "close_pos": 0.67,
+          "vsa_short": "TEST"
+        }
+      ],
+      "key_vsa_signals": [
+        {
+          "date": "2026-11-06",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 10.35,
+          "vol_ratio": 0.46,
+          "spread_ratio": 0.62
+        },
+        {
+          "date": "2026-11-11",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 10.4,
+          "vol_ratio": 0.37,
+          "spread_ratio": 0.66
+        },
+        {
+          "date": "2026-11-12",
+          "code": "TEST",
+          "signal_name": "Test Cung",
+          "close": 10.4,
+          "vol_ratio": 0.39,
+          "spread_ratio": 0.89
+        }
+      ],
+      "trend_metrics": {
+        "current_price": 10.4,
+        "ma20": 10.4,
+        "ma50": 10.62,
+        "ma200": 12.0,
+        "above_ma20": true,
+        "above_ma50": false,
+        "above_ma200": false,
+        "mansfield_rs": -0.58,
+        "rs_status": "Improver",
+        "rs_category": "Improver",
+        "rs_slope": 0.55,
+        "rolling_high_60": 11.93,
+        "distance_to_high_60_pct": -12.82,
+        "foreign_net_val_cum_period": 769428288.0,
+        "foreign_net_val_billion": 0.77,
+        "foreign_net_vol_shares": 74400.0,
+        "foreign_net_val_str": "Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể (+0.77 tỷ VNĐ), tác động không lớn đến xu hướng giá.",
+        "foreign_net_vol_str": "+74,400 CP",
+        "cvd_divergence": "Đồng thuận"
+      },
+      "daily_flow_timeline": [
+        {
+          "date": "2026-11-06",
+          "close": 10.35,
+          "vol_ratio": 0.46,
+          "foreign_net_val_ty": 0.4,
+          "volume_delta": -13088,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": -1.04
+        },
+        {
+          "date": "2026-11-09",
+          "close": 10.35,
+          "vol_ratio": 0.33,
+          "foreign_net_val_ty": 0.0,
+          "volume_delta": -428923,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": -0.28
+        },
+        {
+          "date": "2026-11-10",
+          "close": 10.4,
+          "vol_ratio": 0.4,
+          "foreign_net_val_ty": 0.0,
+          "volume_delta": -822415,
+          "cvd_divergence": "Phân kỳ Âm (Áp lực Cung)",
+          "mansfield_rs": -1.32
+        },
+        {
+          "date": "2026-11-11",
+          "close": 10.4,
+          "vol_ratio": 0.37,
+          "foreign_net_val_ty": 0.13,
+          "volume_delta": -200351,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -1.39
+        },
+        {
+          "date": "2026-11-12",
+          "close": 10.4,
+          "vol_ratio": 0.39,
+          "foreign_net_val_ty": 0.24,
+          "volume_delta": -432564,
+          "cvd_divergence": "Đồng thuận",
+          "mansfield_rs": -0.58
+        }
+      ]
+    },
+    "report_summary": "# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)\n**Mã cổ phiếu:** `BVB` | **Chu kỳ:** `5 phiên` (từ 2026-11-06 đến 2026-11-12)  \n**Động cơ phân tích:** `Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)`  \n**Giá hiện tại:** `10.40` | **Hiệu suất chu kỳ:** `+1.46%` | **Mansfield RS:** `-0.58 (Improver)`\n\n---\n\n## 🎯 KẾT LUẬN & 4 THAM SỐ GIAO DỊCH KHÓA CHẶT\n> **KHUYẾN NGHỊ:*...",
+    "created_at": "2026-11-13 10:51:24"
   }
 ]

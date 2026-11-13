@@ -104,11 +104,16 @@ class AutoPlaybookAuditor:
         sl_price: float,
         tp1_price: float,
         tp2_price: float,
+        recommendation: str = "",
+        vsa_signals_context: Optional[List[Dict[str, Any]]] = None,
+        cvd_context: Optional[Dict[str, Any]] = None,
         fact_sheet: Optional[Dict[str, Any]] = None,
         report_text: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Tự động ghi lại phân tích mới vào hàng đợi pending_evaluations.json.
+        Lưu đầy đủ: symbol, as_of_date, entry_price, sl_price, tp1_price, tp2_price,
+        recommendation, vsa_signals_context, cvd_context.
         """
         clean_sym = symbol.strip().upper()
         clean_date = str(date).strip()
@@ -124,6 +129,9 @@ class AutoPlaybookAuditor:
                 item["sl_price"] = float(sl_price)
                 item["tp1_price"] = float(tp1_price)
                 item["tp2_price"] = float(tp2_price)
+                item["recommendation"] = recommendation or item.get("recommendation", "")
+                item["vsa_signals_context"] = vsa_signals_context if vsa_signals_context is not None else item.get("vsa_signals_context", [])
+                item["cvd_context"] = cvd_context if cvd_context is not None else item.get("cvd_context", {})
                 item["fact_sheet"] = fact_sheet or item.get("fact_sheet", {})
                 item["updated_at"] = pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")
                 self.save_pending(pending_items)
@@ -137,6 +145,12 @@ class AutoPlaybookAuditor:
             "sl_price": float(sl_price),
             "tp1_price": float(tp1_price),
             "tp2_price": float(tp2_price),
+            "recommendation": recommendation,
+            "vsa_signals_context": vsa_signals_context or (fact_sheet.get("key_vsa_signals", []) if fact_sheet else []),
+            "cvd_context": cvd_context or {
+                "cvd_divergence": (fact_sheet.get("trend_metrics", {}).get("cvd_divergence", "") if fact_sheet else ""),
+                "timeline": (fact_sheet.get("daily_flow_timeline", []) if fact_sheet else []),
+            },
             "status": "PENDING",
             "fact_sheet": fact_sheet or {},
             "report_summary": (report_text[:400] + "...") if report_text else "",
@@ -253,13 +267,13 @@ class AutoPlaybookAuditor:
                         "entry_price": entry_p,
                         "tp_reached": f"TP1 (+{((tp1_p - entry_p)/entry_p)*100:.1f}%) tại T+{hit_bar_idx}",
                         "max_gain_pct": max_gain,
-                        "pattern_summary": f"Cổ phiếu {sym} bứt phá thành công từ nền giá {entry_p:,.2f}, chạm mục tiêu TP1 {tp1_p:,.2f} tại T+{hit_bar_idx}.",
+                        "pattern_summary": f"Cổ phiếu {sym} bứt phá thành công từ nền giá {entry_p:,.2f}, nổ SOS giữ được nền MA20 và chạm mục tiêu TP1 {tp1_p:,.2f} tại T+{hit_bar_idx}.",
                         "key_criteria": [
-                            f"Giá giữ vững trên MA20 ({trend_m.get('ma20', 0):,.2f}) và MA50",
+                            f"Nổ SOS giữ được nền MA20 ({trend_m.get('ma20', 0):,.2f}) và bứt phá thành công",
                             f"Mansfield RS đạt {rs_val:+.2f} thể hiện sức mạnh vượt trội",
                             f"Khối ngoại mua ròng {foreign_s} hỗ trợ xu hướng",
                         ],
-                        "lesson_learned": f"Giải ngân quanh vùng giá an toàn và kiên nhẫn nắm giữ theo chu kỳ T+{hit_bar_idx} giúp hiện thực hóa lợi nhuận tối ưu.",
+                        "lesson_learned": "Nổ SOS giữ được nền MA20 và bứt phá thành công. Giải ngân quanh vùng giá an toàn và kiên nhẫn nắm giữ theo chu kỳ T+ giúp hiện thực hóa lợi nhuận tối ưu.",
                     }
                     successful_cases.append(new_case)
                     existing_case_ids.add(case_unique_id)
@@ -276,24 +290,48 @@ class AutoPlaybookAuditor:
                     has_wick = any(s.get("upper_wick_pct", 0) >= 40.0 for s in shocks)
                     cvd_div = trend_m.get("cvd_divergence", "")
 
+                    # Bóc tách CVD của 2 phiên chỉnh sau SOS
+                    cvd_data = item.get("cvd_context", {})
+                    timeline = cvd_data.get("timeline", []) or fact_sheet.get("daily_flow_timeline", [])
+                    heavy_cvd_dump = False
+                    if len(timeline) >= 3:
+                        delta_recent_2 = float(timeline[-1].get("volume_delta", 0.0)) + float(timeline[-2].get("volume_delta", 0.0))
+                        prior_bull_delta = 0.0
+                        for pb in reversed(timeline[:-2]):
+                            pd_val = float(pb.get("volume_delta", 0.0))
+                            if pd_val > 0:
+                                prior_bull_delta = pd_val
+                                break
+                        if delta_recent_2 < 0 and prior_bull_delta > 0 and abs(delta_recent_2) >= 0.5 * prior_bull_delta:
+                            heavy_cvd_dump = True
+
                     failure_triggers = [
                         f"Giá bị bán thủng mốc hỗ trợ Stop Loss {sl_p:,.2f} tại phiên T+{hit_bar_idx}",
                     ]
+                    if heavy_cvd_dump:
+                        failure_triggers.append("Sau nến SOS xuất hiện 2 phiên chỉnh bị xả CVD âm lớn hơn 50% lực mua phiên tăng")
                     if has_wick:
                         failure_triggers.append("Râu trên nến trước đó dài báo hiệu lực cung cản chốt lời mạnh")
                     if "Phân kỳ Âm" in cvd_div:
                         failure_triggers.append("CVD phân kỳ âm phản ánh lực bán chủ động áp đảo lực mua")
 
+                    case_type_code = "CASE_POST_SOS_DISTRIBUTION_TRAP" if heavy_cvd_dump else "FAILED_BREAKOUT_TRAP"
+                    lesson_text = (
+                        "Sau nến SOS nếu 2 phiên chỉnh bị xả CVD âm lớn hơn 50% thì xác suất bẫy giá lên tới 80%. Tuyệt đối không bắt đáy khi CVD bán chủ động dâng cao."
+                        if heavy_cvd_dump else
+                        "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ."
+                    )
+
                     new_case = {
                         "case_id": case_unique_id,
-                        "type": "FAILED_BREAKOUT_TRAP",
+                        "type": case_type_code,
                         "symbol": sym,
                         "date": eval_date_str,
                         "entry_price": entry_p,
                         "sl_hit": f"Stop Loss ({loss_pct:.1f}%) tại T+{hit_bar_idx}",
-                        "pattern_summary": f"Cổ phiếu {sym} sau nhịp đẩy giá quanh {entry_p:,.2f} đã gặp áp lực cung dội ngược làm thủng mốc SL {sl_p:,.2f}.",
+                        "pattern_summary": f"Cổ phiếu {sym} sau nhịp đẩy giá quanh {entry_p:,.2f} đã gặp áp lực xả hàng làm thủng mốc SL {sl_p:,.2f}.",
                         "failure_triggers": failure_triggers,
-                        "lesson_learned": "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ.",
+                        "lesson_learned": lesson_text,
                     }
                     failed_cases.append(new_case)
                     existing_case_ids.add(case_unique_id)

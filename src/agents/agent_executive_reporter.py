@@ -14,6 +14,7 @@ from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from src.agents.base_agent import BaseAgent
+from src.knowledge_base.auto_playbook_auditor import AutoPlaybookAuditor
 
 
 class ExecutiveReporter(BaseAgent):
@@ -544,6 +545,7 @@ class ExecutiveReporter(BaseAgent):
     def run(self, input_data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Nhận fact_sheet và strategist_output để tổng hợp kế hoạch tác chiến.
+        Tự động gọi AutoPlaybookAuditor.log_pending_analysis để lưu vào hàng đợi kiểm chứng ngầm.
         """
         fact_sheet = input_data.get("fact_sheet", {})
         strategist_output = input_data.get("strategist_output", {})
@@ -551,6 +553,34 @@ class ExecutiveReporter(BaseAgent):
         plan = self.determine_action_plan(fact_sheet, strategist_output)
         md_report = self.compile_full_report_markdown(fact_sheet, strategist_output, plan)
         docx_bytes = self.export_to_docx(fact_sheet, strategist_output, plan)
+
+        # KÍCH HOẠT VÒNG LẶP TỰ ĐỘNG GHI NHỚ (AUTO-LOGGING PIPELINE)
+        try:
+            symbol = fact_sheet.get("symbol", "CP")
+            struct_m = fact_sheet.get("structure_metrics", {})
+            as_of_date = struct_m.get("end_date") or fact_sheet.get("as_of_date", "")
+            trend_m = fact_sheet.get("trend_metrics", {})
+            c_price = float(trend_m.get("current_price", 0.0) or struct_m.get("end_price", 0.0))
+
+            auditor = AutoPlaybookAuditor()
+            auditor.log_pending_analysis(
+                symbol=symbol,
+                date=as_of_date,
+                entry_price=c_price,
+                sl_price=plan.get("stop_loss_price", c_price * 0.95),
+                tp1_price=plan.get("tp1_price", c_price * 1.08),
+                tp2_price=plan.get("tp2_price", c_price * 1.16),
+                recommendation=plan.get("recommendation", ""),
+                vsa_signals_context=fact_sheet.get("key_vsa_signals", []),
+                cvd_context={
+                    "cvd_divergence": trend_m.get("cvd_divergence", ""),
+                    "timeline": fact_sheet.get("daily_flow_timeline", []),
+                },
+                fact_sheet=fact_sheet,
+                report_text=md_report,
+            )
+        except Exception:
+            pass  # Hoạt động ngầm an toàn, không làm gián đoạn luồng chính
 
         return {
             "status": "success",

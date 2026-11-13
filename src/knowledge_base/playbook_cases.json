@@ -21,21 +21,6 @@
   ],
   "failed_cases": [
     {
-      "case_id": "CASE_FALSE_TEST_BREAKDOWN",
-      "type": "FAILED_BREAKOUT_TRAP",
-      "symbol": "PVD",
-      "date": "2026-08-22",
-      "entry_price": 28.2,
-      "sl_hit": "Stop Loss (-6.5%)",
-      "pattern_summary": "Nến tưởng chừng cạn cung Test Cung nhưng thực chất là No Demand (Tăng thiếu cầu, thanh khoản tụt dốc nhưng giá đóng cửa nửa dưới). Sau đó thị trường chung xuất hiện ngày phân phối lớn khiến cổ phiếu gãy nền.",
-      "failure_triggers": [
-        "Nến cạn vol nhưng vị trí đóng cửa ở nửa dưới thân nến (Close Pos < 45%), chứng tỏ không có lực cầu chủ động đẩy giá",
-        "Thị trường chung (VN-Index) xuất hiện phiên phân phối lớn với biên độ giảm rộng",
-        "Thiếu vắng dòng tiền bảo kê của tổ chức dẫn đến hiện tượng trôi dạt tự do gãy nền"
-      ],
-      "lesson_learned": "Test Cung bắt buộc phải có rút chân đóng cửa nửa trên nến (Close Pos >= 60%) và spread hẹp; nếu nến đóng nửa dưới kèm thiếu cầu (No Demand) tuyệt đối không được mở vị thế mới."
-    },
-    {
       "case_id": "AUTO_DIG_2026-10-21",
       "type": "FAILED_BREAKOUT_TRAP",
       "symbol": "DIG",
@@ -58,6 +43,20 @@
       "pattern_summary": "Cổ phiếu PNJ sau nhịp đẩy giá quanh 14.20 đã gặp áp lực cung dội ngược làm thủng mốc SL 14.20.",
       "failure_triggers": [
         "Giá bị bán thủng mốc hỗ trợ Stop Loss 14.20 tại phiên T+1"
+      ],
+      "lesson_learned": "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ."
+    },
+    {
+      "case_id": "AUTO_FPT_2026-11-11",
+      "type": "FAILED_BREAKOUT_TRAP",
+      "symbol": "FPT",
+      "date": "2026-11-11",
+      "entry_price": 50.9,
+      "sl_hit": "Stop Loss (-2.7%) tại T+1",
+      "pattern_summary": "Cổ phiếu FPT sau nhịp đẩy giá quanh 50.90 đã gặp áp lực cung dội ngược làm thủng mốc SL 49.55.",
+      "failure_triggers": [
+        "Giá bị bán thủng mốc hỗ trợ Stop Loss 49.55 tại phiên T+1",
+        "Râu trên nến trước đó dài báo hiệu lực cung cản chốt lời mạnh"
       ],
       "lesson_learned": "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ."
     }
