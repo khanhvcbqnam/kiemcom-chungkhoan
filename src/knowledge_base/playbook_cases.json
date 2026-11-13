@@ -3,6 +3,24 @@
   "max_failed_cases": 3,
   "successful_cases": [
     {
+      "case_id": "CASE_PASSIVE_BID_ABSORPTION",
+      "type": "SUCCESSFUL_EXPANSION",
+      "symbol": "TCB",
+      "title": "Hấp Thụ Cung Thụ Động Qua Bước Giá (Bluechips Banking)",
+      "date": "2026-10-15",
+      "entry_price": 24.5,
+      "tp_reached": "TP1 (+7.8%)",
+      "max_gain_pct": 11.2,
+      "pattern_summary": "Hấp Thụ Cung Thụ Động Qua Bước Giá (Bluechips Banking): CVD âm liên tục nhưng Khối ngoại mua ròng lớn, giá điều chỉnh nén hẹp với Vol cạn dần (< 0.7x MA20) giữ vững trên MA20.",
+      "features": "CVD âm liên tục nhưng Khối ngoại mua ròng lớn, giá điều chỉnh nén hẹp với Vol cạn dần (< 0.7x MA20) giữ vững trên MA20.",
+      "key_criteria": [
+        "Khối ngoại mua ròng liên tục (> 50 tỷ VNĐ) kê lệnh gom thụ động tại các bước giá dưới",
+        "Giá điều chỉnh nén biên độ hẹp và giữ vững trên đường trung bình MA20",
+        "Khối lượng các phiên điều chỉnh cạn kiệt sâu (< 0.7x MA20)"
+      ],
+      "lesson_learned": "Không bán tháo theo CVD âm khi có lực đỡ thụ động của tổ chức; kiên nhẫn canh nhịp rũ cạn cung LPS để gom hàng cùng Smart Money."
+    },
+    {
       "case_id": "CASE_SOS_LPS_EXPANSION_01",
       "type": "SUCCESSFUL_EXPANSION",
       "symbol": "CTD",

@@ -126,7 +126,11 @@ class ExecutiveReporter(BaseAgent):
             # SOS XUẤT HIỆN CÁCH ĐÂY 1-3 PHIÊN VÀ ĐANG CÓ NHỊP THOÁI LUI RŨ BỎ
             recommendation = "CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)"
             rec_badge_color = "#F59E0B"  # Vàng cam
-            rec_sub = "Cổ phiếu sau phiên bùng nổ SOS đang có nhịp thoái lui kiểm tra cung cầu. Tạm dừng mua đuổi, canh giải ngân tại vùng hỗ trợ khi xuất hiện nến Test Cung cạn kiệt thanh khoản."
+            rec_sub = (
+                "Cổ phiếu sau phiên bùng nổ SOS đang có nhịp thoái lui kiểm tra cung cầu. Tạm dừng mua đuổi. "
+                "Kích hoạt mở vị thế: Mua thăm dò 30% khi phiên tới xuất hiện nến Test Cung rút chân giữ trên MA20 "
+                "với thanh khoản duy trì ở mức cạn kiệt (< 0.75x MA20)."
+            )
         elif c_price >= ma20 and rs_val > 0 and (sos_bar_idx == 0 or (has_sos and sos_bar_idx == -1 and net_pct >= 5.0)):
             recommendation = "MUA BỨT PHÁ (SOS)"
             rec_badge_color = "#10B981"  # Xanh ngọc

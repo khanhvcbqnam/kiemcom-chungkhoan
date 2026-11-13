@@ -261,10 +261,23 @@ class WyckoffStrategist(BaseAgent):
                     f"Điều này chứng tỏ một bộ phận dòng tiền lớn đang chốt lời T+. Cần chờ lực bán suy kiệt trước khi mở vị thế."
                 )
 
-        if "Phân kỳ Âm" in cvd_div:
+        # Phân tách bối cảnh Phân kỳ Âm CVD vs Khối Ngoại Mua Ròng (Hấp Thụ Cung Thụ Động - Passive Absorption)
+        foreign_cum_val = float(trend.get("foreign_net_val_cum", 0.0) or 0.0)
+        # Chuẩn hóa giá trị lũy kế nếu theo đơn vị VNĐ hay Tỷ VNĐ
+        foreign_cum_ty = foreign_cum_val / 1e9 if abs(foreign_cum_val) > 1e6 else foreign_cum_val
+        is_neg_cvd = ("Phân kỳ Âm" in cvd_div or "Áp lực Cung" in cvd_div)
+
+        if is_neg_cvd and foreign_cum_ty > 50.0:
+            risk_points.append(
+                f"⚡ **Cân Bằng Cung Cầu Thụ Động (Passive Absorption):** Áp lực bán chủ động dâng cao (CVD âm), "
+                f"tuy nhiên dòng tiền Khối Ngoại đang tích cực kê lệnh mua đối ứng hấp thụ toàn bộ (+{foreign_cum_ty:.2f} tỷ). "
+                f"Giá không bị gãy sâu mà giữ vững nền MA20 ({ma20:,.2f}), cho thấy Smart Money đang âm thầm gom hàng thụ động."
+            )
+        elif "Phân kỳ Âm" in cvd_div:
             risk_points.append(
                 f"**Cảnh báo phân kỳ âm CVD:** Chỉ báo Orderflow ghi nhận `{cvd_div}`, phản ánh áp lực bán chủ động của phe Bán đang đối ứng mạnh khi giá tiến vào vùng cản."
             )
+
         if not trend.get("above_ma200") and ma200 > 0:
             risk_points.append(
                 f"**Rào cản xu hướng dài hạn:** Giá hiện tại ({c_price:,.2f}) vẫn nằm dưới đường trung bình MA200 ({ma200:,.2f}), đòi hỏi thêm thời gian tích lũy để đảo chiều xu hướng trung dài hạn."
@@ -342,6 +355,7 @@ class WyckoffStrategist(BaseAgent):
             "- ĐỐI CHIẾU PLAYBOOK: Hãy so sánh trường hợp cổ phiếu hiện tại với các ca mẫu thành công (SUCCESSFUL_EXPANSION) và bẫy giá thất bại (FAILED_BREAKOUT_TRAP / CASE_POST_SOS_DISTRIBUTION_TRAP) trong Playbook để đưa ra nhận định phản biện sắc bén nhất.\n"
             "- BÁN THÁO QUYẾT LIỆT: Nếu có phiên nổ Vol mà pct_change < 0 (đặc biệt khi giảm sâu <= -3% hoặc close_pos <= 0.30), TUYỆT ĐỐI KHÔNG gọi là đẩy giá, mà phải đưa vào đây và diễn giải dứt khoát là: 'Áp lực Bán tháo quyết liệt (Panic Selling / Heavy Dumping), phe Bán hoàn toàn áp đảo đẩy giá rơi tự do'.\n"
             "- BÓC TÁCH ORDERFLOW CVD: Đối chiếu `volume_delta` của 2 phiên gần nhất so với phiên tăng trước đó trong `daily_flow_timeline`. Nếu tổng bán chủ động (CVD âm) của các phiên chỉnh >= 50% lực mua phiên tăng, BẮT BUỘC đưa ra cảnh báo: '⚠️ Áp lực bán chủ động ngắn hạn dâng cao (CVD âm lớn sau phiên nổ Vol), chứng tỏ một bộ phận dòng tiền lớn đang chốt lời T+. Cần chờ lực bán suy kiệt trước khi mở vị thế.'\n"
+            "- HẤP THỤ CUNG THỤ ĐỘNG (PASSIVE ABSORPTION): Nếu có Phân kỳ Âm CVD (hoặc CVD âm) nhưng Khối ngoại gom ròng lớn (> 50 tỷ VNĐ) và giá giữ vững trên MA20, hãy diễn giải theo hướng: '⚡ Cân Bằng Cung Cầu Thụ Động (Passive Absorption): Áp lực bán chủ động dâng cao (CVD âm) nhưng Khối Ngoại kê lệnh mua đối ứng hấp thụ toàn bộ, giá giữ vững MA20 chứng tỏ Smart Money đang âm thầm gom hàng thụ động.'\n"
             "- Chỉ ra các yếu tố bất lợi: râu nến trên dài ở phiên nổ vol (áp lực bán chốt lời cản trên), lượng cung kẹp hàng tại đỉnh 60 phiên, phân kỳ CVD.\n"
             "- Nêu dứt khoát câu hỏi: 'Nếu kịch bản tăng thất bại, điểm vi phạm là ở đâu?' và ghi rõ theo chuẩn: "
             "'Ngưỡng kích hoạt Stop Loss: {stop_loss} ({sl_pct:.1f}%). Điểm gãy hoàn toàn cấu trúc tích lũy (Structural Invalidation): {lowest_swing_low}.'\n\n"
