@@ -77,6 +77,40 @@ class ExecutiveReporter(BaseAgent):
             or (lb_u_wick_ratio >= 0.50 and lb_vol_ratio >= 1.5)
         )
 
+        # Kiểm tra chi tiết phiên xuất hiện SOS gần nhất (vị trí bar index và diễn biến các phiên sau đó)
+        flow_timeline = fact_sheet.get("daily_flow_timeline", [])
+        sos_bar_idx = -1  # 0: phiên mới nhất, 1: 1 phiên trước, ...
+        is_sos_recent_pullback = False
+
+        if flow_timeline:
+            n_flow = len(flow_timeline)
+            for i, item in enumerate(reversed(flow_timeline)):
+                dt_str = item.get("date")
+                for s in vsa_sigs:
+                    if s.get("code") == "SOS" and s.get("date") == dt_str:
+                        sos_bar_idx = i
+                        break
+                if sos_bar_idx != -1:
+                    break
+
+            # Nếu không tìm thấy trong timeline 5 phiên, duyệt qua key_vsa_signals
+            if sos_bar_idx == -1:
+                last_dt_str = struct.get("end_date")
+                for s in vsa_sigs:
+                    if s.get("code") == "SOS":
+                        if s.get("date") == last_dt_str:
+                            sos_bar_idx = 0
+                        else:
+                            sos_bar_idx = 2  # Mặc định trong quá khứ gần
+
+            # Nếu SOS xuất hiện cách đây 1-3 phiên và các phiên gần nhất đang giảm đỏ điều chỉnh
+            if 1 <= sos_bar_idx <= 3:
+                # Kiểm tra các phiên từ sau SOS đến nay có xu hướng điều chỉnh giảm
+                recent_sub = flow_timeline[-(sos_bar_idx):] if sos_bar_idx < len(flow_timeline) else flow_timeline[1:]
+                down_bars_after_sos = sum(1 for b in recent_sub if float(b.get("close", 0.0)) <= float(flow_timeline[-(sos_bar_idx+1)].get("close", 0.0)) or float(b.get("vol_ratio", 1.0)) < 1.3)
+                if down_bars_after_sos >= 1 or float(last_bar.get("pct_change", 0.0)) <= 0.5:
+                    is_sos_recent_pullback = True
+
         # 1. Chốt Khuyến Nghị
         if (c_price < ma20 and c_price < ma50 and rs_val < -5.0) or c_price < low_min:
             recommendation = "ĐỨNG NGOÀI PHÒNG THỦ"
@@ -87,7 +121,12 @@ class ExecutiveReporter(BaseAgent):
             recommendation = "THEO DÕI NỀN GIÁ / CHỜ NHỊP PULLBACK (LPS)"
             rec_badge_color = "#F59E0B"  # Vàng cam
             rec_sub = "Cổ phiếu vừa xuất hiện nến râu trên dài / Upthrust áp lực bán dội ngược. Cấm mua đuổi (FOMO), kiên nhẫn chờ nhịp chỉnh test cạn cung quanh vùng hỗ trợ thân nến SOS."
-        elif c_price >= ma20 and rs_val > 0 and (has_sos or net_pct >= 5.0):
+        elif is_sos_recent_pullback and c_price >= ma20:
+            # SOS XUẤT HIỆN CÁCH ĐÂY 1-3 PHIÊN VÀ ĐANG CÓ NHỊP THOÁI LUI RŨ BỎ
+            recommendation = "CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)"
+            rec_badge_color = "#F59E0B"  # Vàng cam
+            rec_sub = "Cổ phiếu sau phiên bùng nổ SOS đang có nhịp thoái lui kiểm tra cung cầu. Tạm dừng mua đuổi, canh giải ngân tại vùng hỗ trợ khi xuất hiện nến Test Cung cạn kiệt thanh khoản."
+        elif c_price >= ma20 and rs_val > 0 and (sos_bar_idx == 0 or (has_sos and sos_bar_idx == -1 and net_pct >= 5.0)):
             recommendation = "MUA BỨT PHÁ (SOS)"
             rec_badge_color = "#10B981"  # Xanh ngọc
             rec_sub = "Cổ phiếu bùng nổ sức mạnh, dòng tiền lớn gia nhập mạnh mẽ vượt qua nền giá."
@@ -105,7 +144,9 @@ class ExecutiveReporter(BaseAgent):
             or "BÁN" in recommendation.upper()
             or "PHÒNG THỦ" in recommendation.upper()
         )
-        is_pullback_lps = (recommendation == "THEO DÕI NỀN GIÁ / CHỜ NHỊP PULLBACK (LPS)")
+        is_pullback_lps = bool(
+            recommendation in ("THEO DÕI NỀN GIÁ / CHỜ NHỊP PULLBACK (LPS)", "CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)")
+        )
         structural_invalidation = round(low_min, 2)
 
         # 2. Khóa 4 Thông Số Giao Dịch
@@ -200,7 +241,6 @@ class ExecutiveReporter(BaseAgent):
             # Vùng Mua
             buy_low = round(min(c_price * 0.985, c_price), 2)
             buy_high = round(max(c_price * 1.015, c_price), 2)
-            buy_zone_str = f"{buy_low:,.2f} – {buy_high:,.2f}"
 
             # Mục tiêu
             tp1_price = round(c_price * 1.08, 2)
@@ -211,9 +251,48 @@ class ExecutiveReporter(BaseAgent):
             tp2_pct = 16.0
             tp2_str = f"{tp2_price:,.2f} (+{tp2_pct:.1f}%)"
 
+            # Tự động tối ưu hóa Buy Zone theo R:R (rr_tp1 = (tp1 - entry) / (entry - sl))
+            # Nếu rr_tp1 < 1.3: Tự động hạ biên dưới và biên trên của Buy Zone lùi về sát trục hỗ trợ MA20
+            # hoặc 50% thân nến SOS để đảm bảo khi mua trong vùng này, R:R theo TP1 luôn đạt tối thiểu >= 1.5 : 1
+            avg_entry = (buy_low + buy_high) / 2.0
+            entry_risk = max(avg_entry - sl_price, 0.01)
+            raw_rr_tp1 = (tp1_price - avg_entry) / entry_risk
+
+            if raw_rr_tp1 < 1.3:
+                # Tìm điểm tựa MA20 hoặc 50% thân nến SOS
+                ma20_level = ma20 if 0 < ma20 < c_price else c_price * 0.95
+                sos_mid = 0.0
+                shocks = fact_sheet.get("shock_vol_bars", [])
+                for s in reversed(shocks):
+                    if s.get("vsa_short") == "SOS" or float(s.get("pct_change", 0)) >= 3.0:
+                        s_c = float(s["close"])
+                        s_pct = float(s.get("pct_change", 4.0))
+                        s_o = s_c / (1.0 + s_pct / 100.0)
+                        sos_mid = (s_o + s_c) / 2.0
+                        break
+
+                target_anchor = (sos_mid + ma20_level) / 2.0 if (0 < sos_mid < c_price and 0 < ma20_level < c_price) else (sos_mid if 0 < sos_mid < c_price else ma20_level)
+                
+                # Tính entry cần thiết để (tp1 - entry) / (entry - sl) >= 1.5
+                # tp1 - entry >= 1.5 * entry - 1.5 * sl => 2.5 * entry <= tp1 + 1.5 * sl => entry <= (tp1 + 1.5 * sl) / 2.5
+                ideal_entry_max = (tp1_price + 1.5 * sl_price) / 2.5
+                optimized_high = round(min(ideal_entry_max, c_price * 0.99, max(target_anchor * 1.01, sl_price * 1.02)), 2)
+                optimized_low = round(min(optimized_high * 0.98, target_anchor * 0.99), 2)
+                if optimized_low <= sl_price:
+                    optimized_low = round(sl_price * 1.015, 2)
+                if optimized_low >= optimized_high:
+                    optimized_low = round(optimized_high * 0.98, 2)
+
+                buy_low = optimized_low
+                buy_high = optimized_high
+
+            buy_zone_str = f"{buy_low:,.2f} – {buy_high:,.2f}"
+
             # Tỷ lệ R:R chuẩn hóa chi tiết theo TP1, TP2 và Bình quân
-            rr_tp1 = round(tp1_pct / max(risk_pct, 1.0), 1)
-            rr_tp2 = round(tp2_pct / max(risk_pct, 1.0), 1)
+            avg_entry_final = (buy_low + buy_high) / 2.0
+            final_risk = max(avg_entry_final - sl_price, 0.01)
+            rr_tp1 = round((tp1_price - avg_entry_final) / final_risk, 1)
+            rr_tp2 = round((tp2_price - avg_entry_final) / final_risk, 1)
             rr_avg = round((rr_tp1 + rr_tp2) / 2.0, 1)
             rr_str = f"{rr_tp1:.1f} : 1 (theo TP1) | {rr_tp2:.1f} : 1 (theo TP2) — Bình quân: {rr_avg:.1f} : 1"
 

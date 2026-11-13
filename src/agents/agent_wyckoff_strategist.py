@@ -233,7 +233,34 @@ class WyckoffStrategist(BaseAgent):
                 f"quá trình đi lên sẽ gặp nhiều cản kỹ thuật rung lắc mạnh."
             )
 
-        # 4. Phân kỳ CVD hoặc MA200
+        # 4. Phân kỳ CVD hoặc MA200 & Bóc tách Orderflow CVD ngắn hạn
+        # Đối chiếu cvd_delta của 2 phiên gần nhất so với phiên tăng trước đó:
+        # Nếu tổng bán chủ động (CVD âm) của các phiên chỉnh >= 50% lực mua phiên tăng:
+        daily_timeline = facts.get("daily_flow_timeline", [])
+        if len(daily_timeline) >= 3:
+            # 2 phiên gần nhất
+            bar_last = daily_timeline[-1]
+            bar_prev = daily_timeline[-2]
+            delta_2p = float(bar_last.get("volume_delta", 0.0)) + float(bar_prev.get("volume_delta", 0.0))
+            
+            # Tìm phiên tăng nổ Vol gần nhất trước 2 phiên này
+            prior_bars = daily_timeline[:-2]
+            bull_delta = 0.0
+            for pb in reversed(prior_bars):
+                p_delta = float(pb.get("volume_delta", 0.0))
+                p_pct = float(pb.get("close", 0.0)) - float(pb.get("open", pb.get("close", 0.0)))
+                if p_delta > 0:
+                    bull_delta = p_delta
+                    break
+
+            if delta_2p < 0 and bull_delta > 0 and abs(delta_2p) >= 0.5 * bull_delta:
+                risk_points.append(
+                    f"⚠️ **Áp lực bán chủ động ngắn hạn dâng cao (CVD âm lớn sau phiên nổ Vol):** "
+                    f"Tổng Volume Delta 2 phiên gần nhất ghi nhận mức bán ròng ({delta_2p:+,.0f} CP) "
+                    f"chiếm tới {abs(delta_2p)/bull_delta * 100:.0f}% lực mua chủ động của phiên tăng trước đó (+{bull_delta:,.0f} CP). "
+                    f"Điều này chứng tỏ một bộ phận dòng tiền lớn đang chốt lời T+. Cần chờ lực bán suy kiệt trước khi mở vị thế."
+                )
+
         if "Phân kỳ Âm" in cvd_div:
             risk_points.append(
                 f"**Cảnh báo phân kỳ âm CVD:** Chỉ báo Orderflow ghi nhận `{cvd_div}`, phản ánh áp lực bán chủ động của phe Bán đang đối ứng mạnh khi giá tiến vào vùng cản."
@@ -313,6 +340,7 @@ class WyckoffStrategist(BaseAgent):
             "  * Tuyệt đối không dùng cụm từ 'mua ròng -X tỷ VNĐ'.\n\n"
             "### GÓC NHÌN 2: PHẢN BIỆN RỦI RO (RISK CRITIC / DEVIL'S ADVOCATE)\n"
             "- BÁN THÁO QUYẾT LIỆT: Nếu có phiên nổ Vol mà pct_change < 0 (đặc biệt khi giảm sâu <= -3% hoặc close_pos <= 0.30), TUYỆT ĐỐI KHÔNG gọi là đẩy giá, mà phải đưa vào đây và diễn giải dứt khoát là: 'Áp lực Bán tháo quyết liệt (Panic Selling / Heavy Dumping), phe Bán hoàn toàn áp đảo đẩy giá rơi tự do'.\n"
+            "- BÓC TÁCH ORDERFLOW CVD: Đối chiếu `volume_delta` của 2 phiên gần nhất so với phiên tăng trước đó trong `daily_flow_timeline`. Nếu tổng bán chủ động (CVD âm) của các phiên chỉnh >= 50% lực mua phiên tăng, BẮT BUỘC đưa ra cảnh báo: '⚠️ Áp lực bán chủ động ngắn hạn dâng cao (CVD âm lớn sau phiên nổ Vol), chứng tỏ một bộ phận dòng tiền lớn đang chốt lời T+. Cần chờ lực bán suy kiệt trước khi mở vị thế.'\n"
             "- Chỉ ra các yếu tố bất lợi: râu nến trên dài ở phiên nổ vol (áp lực bán chốt lời cản trên), lượng cung kẹp hàng tại đỉnh 60 phiên, phân kỳ CVD.\n"
             "- Đối chiếu với các ca bẫy giá thất bại trong Playbook (nếu có đặc điểm tương đồng) để đưa ra bài học cảnh báo thực chiến.\n"
             "- Nêu dứt khoát câu hỏi: 'Nếu kịch bản tăng thất bại, điểm vi phạm là ở đâu?' và ghi rõ theo chuẩn: "
