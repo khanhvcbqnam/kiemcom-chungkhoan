@@ -118,17 +118,36 @@ def generate_stock_recommendation(
     c2_score = 0
     c2_details = []
     has_buy_vsa = any(
-        s in ["LPS (Sau SOS)", "SOS / Breakout", "Test Cung", "No Supply", "EVR - Hấp thụ cung (Absorption)"]
+        s in [
+            "LPS (Sau SOS)",
+            "Test Spring (Kiểm định)",
+            "Spring (Rũ bỏ đáy)",
+            "SOS / Breakout",
+            "Test Cung",
+            "No Supply",
+            "EVR - Hấp thụ cung (Absorption)",
+        ]
         for s in recent_vsa_signals
     )
     has_warning_vsa = any(
-        s in ["Upthrust / Climax", "EVR - Phân phối ngầm (Dumping)", "No Demand (Tăng thiếu cầu)"]
+        s in [
+            "Buying Climax (Mua cao trào)",
+            "Upthrust / Climax",
+            "EVR - Phân phối ngầm (Dumping)",
+            "No Demand (Tăng thiếu cầu)",
+        ]
         for s in recent_vsa_signals
     )
 
     if "LPS (Sau SOS)" in recent_vsa_signals:
         c2_score += 20
         c2_details.append("Xuất hiện LPS (Sau SOS) chuẩn điểm tựa")
+    elif "Test Spring (Kiểm định)" in recent_vsa_signals:
+        c2_score += 18
+        c2_details.append("Xuất hiện Test Spring (Kiểm định rũ bỏ cạn cung)")
+    elif "Spring (Rũ bỏ đáy)" in recent_vsa_signals:
+        c2_score += 16
+        c2_details.append("Nến Spring (Rũ bỏ đáy bẫy phe bán)")
     elif "Test Cung" in recent_vsa_signals or "No Supply" in recent_vsa_signals:
         c2_score += 15
         c2_details.append("Nến Test Cung / No Supply cạn kiệt")
@@ -145,7 +164,16 @@ def generate_stock_recommendation(
 
     if has_warning_vsa:
         c2_score = max(0, c2_score - 15)
-        warn_tags = [s for s in recent_vsa_signals if s in ["Upthrust / Climax", "EVR - Phân phối ngầm (Dumping)", "No Demand (Tăng thiếu cầu)"]]
+        warn_tags = [
+            s
+            for s in recent_vsa_signals
+            if s in [
+                "Buying Climax (Mua cao trào)",
+                "Upthrust / Climax",
+                "EVR - Phân phối ngầm (Dumping)",
+                "No Demand (Tăng thiếu cầu)",
+            ]
+        ]
         c2_details.append(f"Cảnh báo: Có {', '.join(warn_tags)}")
 
     c2_pass = c2_score >= 15

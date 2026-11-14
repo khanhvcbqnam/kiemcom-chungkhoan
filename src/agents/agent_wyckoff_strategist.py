@@ -184,6 +184,42 @@ class WyckoffStrategist(BaseAgent):
                 "xác nhận bước vào pha dẫn sóng mạnh nhất theo quy chuẩn O'Neil & Minervini."
             )
 
+        # Định vị mắt xích trong Chu trình Sức Mạnh Wyckoff (Bullish Lifecycle)
+        # Chuỗi: Hấp thụ (EVR-A) -> Rũ cung (Spring/Shakeout) -> Test cung -> Cạn cung (NS) -> Cầu thắng (SOS) -> Bứt phá (JAC) -> Giữ hỗ trợ (LPS)
+        recent_codes_3 = [v.get("code", "") for v in vsa_sigs[-3:]] if vsa_sigs else []
+        recent_sigs_3 = [v.get("signal", "") for v in vsa_sigs[-3:]] if vsa_sigs else []
+
+        if "LPS" in recent_codes_3 or any("LPS" in s for s in recent_sigs_3):
+            bullish_points.append(
+                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích then chốt **Giữ hỗ trợ (LPS sau SOS)** "
+                "- nhịp rũ bỏ cạn cung cuối cùng kiểm định thân nến SOS thành công, chuẩn bị kích hoạt sóng đẩy giá Markup mạnh nhất."
+            )
+        elif "SOS" in recent_codes_3 or any("SOS" in s for s in recent_sigs_3):
+            bullish_points.append(
+                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Cầu thắng / Bứt phá (SOS / JAC)** "
+                "- nến tăng bùng nổ biên độ rộng đi kèm khối lượng vượt trội, xác nhận Smart Money chính thức làm chủ trận địa."
+            )
+        elif "TEST-SP" in recent_codes_3 or any("Test Spring" in s for s in recent_sigs_3):
+            bullish_points.append(
+                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Kiểm định sau Spring (Test Spring)** "
+                "- nến nén biên độ hẹp với thanh khoản cạn kiệt kiểm tra lại vùng rũ đáy, xác nhận áp lực cung trôi nổi đã được triệt tiêu hoàn toàn."
+            )
+        elif "SPRING" in recent_codes_3 or any("Spring" in s for s in recent_sigs_3):
+            bullish_points.append(
+                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Rũ cung đáy (Spring / Shakeout)** "
+                "- hành động nhúng thủng hỗ trợ bẫy phe bán rồi rút chân quyết liệt, báo hiệu giai đoạn gom hàng cuối cùng của Smart Money."
+            )
+        elif any(c in ("TEST", "NS") for c in recent_codes_3):
+            bullish_points.append(
+                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Cạn cung (No Supply / Test Cung)** "
+                "- lực bán suy kiệt hoàn toàn sau các nhịp rung lắc, chỉ cần một lực cầu kích hoạt nhẹ là giá sẵn sàng bứt phá."
+            )
+        elif "EVR-A" in recent_codes_3 or any("Hấp thụ" in s for s in recent_sigs_3):
+            bullish_points.append(
+                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Hấp thụ cung nền giá (EVR-A)** "
+                "- dòng tiền lớn âm thầm gom hàng hấp thụ toàn bộ áp lực bán tại vùng cản/nền tích lũy."
+            )
+
         bullish_text = "\n".join(f"- {p}" for p in bullish_points)
 
         # ---------------------------------------------------------------------
@@ -303,6 +339,35 @@ class WyckoffStrategist(BaseAgent):
                 "⚠️ **Cảnh giác bẫy cạn cung ảo (CASE_FALSE_TEST_BREAKDOWN):** Xuất hiện phiên nén thanh khoản nhưng giá đóng cửa ở nửa dưới thân nến. Đây là dạng 'No Demand' (Tăng thiếu cầu) thay vì Test Cung chuẩn (vốn bắt buộc phải rút chân đóng cửa nửa trên)."
             )
 
+        # Đối soát Chu trình Phân Phối Wyckoff (Bearish Lifecycle):
+        # Chuỗi: Hưng phấn (BC) -> Không tiến (EVR-D) -> Phân phối ngầm -> Vượt đỉnh thất bại (UT) -> Cạn cầu (ND) -> Gãy hỗ trợ -> Đảo chiều đỉnh
+        has_bc = any(v.get("code") == "BC" or "Buying Climax" in v.get("signal", "") for v in vsa_sigs[-5:])
+        has_ut = any(v.get("code") == "UT" or "Upthrust" in v.get("signal", "") for v in vsa_sigs[-5:])
+        has_evrd = any(v.get("code") == "EVR-D" or "Phân phối ngầm" in v.get("signal", "") for v in vsa_sigs[-5:])
+        has_nd = any(v.get("code") == "ND" or "No Demand" in v.get("signal", "") for v in vsa_sigs[-3:])
+
+        if has_bc:
+            risk_points.append(
+                "🚨 **Đối soát Chu trình Phân Phối (Cảnh báo Cao trào Mua - BC):** Xuất hiện mắt xích **Buying Climax (Mua cao trào)** "
+                "sau nhịp tăng dốc với khối lượng khớp lệnh cực đại nhưng xuất hiện râu nến trên dài hoặc đóng cửa tụt đỉnh. "
+                "Cảnh báo Smart Money đang lợi dụng sự hưng phấn của đám đông để phân phối lượng hàng lớn ra thị trường."
+            )
+        elif has_ut:
+            risk_points.append(
+                "🚨 **Đối soát Chu trình Phân Phối (Bẫy tăng giá - UT):** Xuất hiện mắt xích **Vượt đỉnh thất bại (Upthrust / Climax)**, "
+                "giá vượt đỉnh ngắn hạn nhưng bị lực bán dội ngược ép đóng cửa sát đáy nến với Vol lớn."
+            )
+        elif has_evrd:
+            risk_points.append(
+                "🚨 **Đối soát Chu trình Phân Phối (Phân phối ngầm - EVR-D):** Xuất hiện mắt xích **Nỗ lực không kết quả (EVR-D)** "
+                "tại vùng giá cao, khối lượng khớp rất lớn nhưng giá không thể bứt phá, cho thấy cung xả ngầm chặn đứng đà tăng."
+            )
+        elif has_nd:
+            risk_points.append(
+                "⚠️ **Đối soát Chu trình Phân Phối (Tăng thiếu cầu - ND):** Xuất hiện mắt xích **No Demand (Tăng thiếu cầu)**, "
+                "giá tăng thân hẹp với thanh khoản cạn kiệt cho thấy dòng tiền lớn từ chối mua đẩy giá ở vùng cao, tiềm ẩn bẫy hồi phục kỹ thuật."
+            )
+
         # 4. Điểm vi phạm kịch bản (Invalidation Trigger)
         lowest_swing_low = round(float(struct.get("low_min", c_price * 0.95)), 2)
         raw_sl = max(ma20 * 0.955 if ma20 > 0 else c_price * 0.94, lowest_swing_low * 0.99)
@@ -354,6 +419,7 @@ class WyckoffStrategist(BaseAgent):
             "  * QUY TẮC CHIỀU NỔ VOL: Chỉ khi pct_change > 0 và close_pos >= 0.55 mới được diễn giải là 'Dòng tiền lớn chủ động hấp thụ và kéo giá'.\n"
             "- Trích dẫn đích danh phiên rũ cạn cung (Test Cung, No Supply) và bối cảnh tích lũy/tái hấp thụ của Smart Money.\n"
             "- Đánh giá cấu trúc giá so với MA20, MA50, MA200 và Mansfield RS.\n"
+            "- ĐỊNH VỊ CHU TRÌNH SỨC MẠNH (BULLISH LIFECYCLE): Chuỗi mắt xích chuẩn: Hấp thụ (EVR-A) -> Rũ cung (Spring/Shakeout) -> Test cung (Test Cung / Test-SP) -> Cạn cung (NS) -> Cầu thắng (SOS) -> Bứt phá (JAC) -> Giữ hỗ trợ (LPS). BẮT BUỘC xác định rõ: Cổ phiếu hiện tại đang nằm ở mắt xích nào trong chu trình sức mạnh này?\n"
             "- VÙNG BẦU TRỜI XANH (BLUE SKY EXPANSION): Nếu cổ phiếu vượt đỉnh 52 tuần (`is_breakout_52w` là True) hoặc tiệm cận đỉnh 52 tuần (`dist_high_52w_pct >= -3.0%`), BẮT BUỘC tôn vinh: '🌟 Cổ Phiếu Vượt Đỉnh 52 Tuần / Vùng Bầu Trời Xanh (Blue Sky Expansion): Giá chính thức vượt đỉnh cao nhất 1 năm qua. Cổ phiếu không còn nguồn cung kẹp hàng lơ lửng, xác nhận bước vào pha dẫn sóng mạnh nhất theo quy chuẩn O\\'Neil & Minervini.'\n"
             "- Phân tích tương quan dòng tiền 5 phiên gần nhất từ `daily_flow_timeline` (NN mua ròng, cầu chủ động Volume Delta, phân kỳ CVD).\n"
             "- Về dòng tiền khối ngoại: Kiểm tra độ lớn giá trị Nước ngoài mua/bán ròng (`foreign_net_val_billion`):\n"
@@ -362,6 +428,7 @@ class WyckoffStrategist(BaseAgent):
             "  * Khi val >= 5.0 tỷ VNĐ mới dùng từ 'Khối ngoại mua ròng tích cực (+{val:.2f} tỷ VNĐ)'.\n"
             "  * Tuyệt đối không dùng cụm từ 'mua ròng -X tỷ VNĐ'.\n\n"
             "### GÓC NHÌN 2: PHẢN BIỆN RỦI RO (RISK CRITIC / DEVIL'S ADVOCATE)\n"
+            "- ĐỐI SOÁT CHU TRÌNH PHÂN PHỐI (BEARISH LIFECYCLE): Chuỗi mắt xích cảnh báo: Hưng phấn (BC) -> Không tiến (EVR-D) -> Phân phối ngầm -> Vượt đỉnh thất bại (UT) -> Cạn cầu (ND) -> Gãy hỗ trợ -> Đảo chiều đỉnh. BẮT BUỘC đối soát: Cổ phiếu có đang xuất hiện bất kỳ mắt xích cảnh báo phân phối nào ở trên không (đặc biệt khi có Buying Climax - BC, Upthrust - UT, EVR-D hoặc No Demand - ND)?\n"
             "- ĐỐI CHIẾU PLAYBOOK: Hãy so sánh trường hợp cổ phiếu hiện tại với các ca mẫu thành công (SUCCESSFUL_EXPANSION) và bẫy giá thất bại (FAILED_BREAKOUT_TRAP / CASE_POST_SOS_DISTRIBUTION_TRAP) trong Playbook để đưa ra nhận định phản biện sắc bén nhất.\n"
             "- BÁN THÁO QUYẾT LIỆT: Nếu có phiên nổ Vol mà pct_change < 0 (đặc biệt khi giảm sâu <= -3% hoặc close_pos <= 0.30), TUYỆT ĐỐI KHÔNG gọi là đẩy giá, mà phải đưa vào đây và diễn giải dứt khoát là: 'Áp lực Bán tháo quyết liệt (Panic Selling / Heavy Dumping), phe Bán hoàn toàn áp đảo đẩy giá rơi tự do'.\n"
             "- BÓC TÁCH ORDERFLOW CVD: Đối chiếu `volume_delta` của 2 phiên gần nhất so với phiên tăng trước đó trong `daily_flow_timeline`. Nếu tổng bán chủ động (CVD âm) của các phiên chỉnh >= 50% lực mua phiên tăng, BẮT BUỘC đưa ra cảnh báo: '⚠️ Áp lực bán chủ động ngắn hạn dâng cao (CVD âm lớn sau phiên nổ Vol), chứng tỏ một bộ phận dòng tiền lớn đang chốt lời T+. Cần chờ lực bán suy kiệt trước khi mở vị thế.'\n"

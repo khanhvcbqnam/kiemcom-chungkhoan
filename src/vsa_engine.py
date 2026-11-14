@@ -103,6 +103,7 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     prev_vol = out["volume"].shift(1)
     prev_vol_2 = out["volume"].shift(2)
     recent_high_10 = out["high"].shift(1).rolling(window=10, min_periods=3).max()
+    recent_low_10 = out["low"].shift(1).rolling(window=10, min_periods=3).min()
     rolling_high_60 = out["high"].rolling(window=60, min_periods=10).max()
     out["rolling_high_60"] = rolling_high_60
 
@@ -218,6 +219,25 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     cond_evr_dumping = cond_evr_base & is_top_evr_context
     cond_evr_absorption = cond_evr_base & (~is_top_evr_context)
 
+    # h) Spring (Rũ bỏ đáy): Thủng đáy 10 phiên trước nhưng rút chân đóng cửa trở lại trên đáy cũ, Close Pos >= 0.50
+    cond_spring = (
+        (out["low"] < recent_low_10)
+        & (out["close"] >= recent_low_10)
+        & (out["close_pos"] >= 0.50)
+    )
+
+    # i) Buying Climax (BC - Mua cao trào): Tăng dốc (>= 12%/5P), Vol cực đại (>= 2.2x), xuất hiện râu trên (>= 25%) hoặc tụt khỏi đỉnh (Close Pos <= 0.80)
+    c_shift_5 = out["close"].shift(5)
+    pct_gain_5 = (out["close"] - c_shift_5) / np.maximum(c_shift_5, 1e-4)
+    candle_rng = np.maximum(out["high"] - out["low"], 1e-4)
+    upper_wick = (out["high"] - np.maximum(out["close"], out["open"])) / candle_rng
+    cond_bc = (
+        (pct_gain_5 >= 0.12)
+        & (out["vol_ratio"] >= 2.2)
+        & (out["spread_ratio"] >= 1.0)
+        & ((upper_wick >= 0.25) | (out["close_pos"] <= 0.80))
+    )
+
     # Ưu tiên gán nhãn theo mức độ quan trọng của hành động giá
     signals = np.full(len(out), "", dtype=object)
     signals = np.where(cond_no_demand, "No Demand (Tăng thiếu cầu)", signals)
@@ -227,6 +247,8 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     signals = np.where(cond_evr_dumping, "EVR - Phân phối ngầm (Dumping)", signals)
     signals = np.where(cond_stopping_vol, "Stopping Volume", signals)
     signals = np.where(cond_upthrust, "Upthrust / Climax", signals)
+    signals = np.where(cond_bc, "Buying Climax (Mua cao trào)", signals)
+    signals = np.where(cond_spring, "Spring (Rũ bỏ đáy)", signals)
     signals = np.where(cond_sos, "SOS / Breakout", signals)
 
     out["vsa_signal"] = signals
@@ -242,6 +264,20 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
         vol_ratios_arr = out["vol_ratio"].to_numpy(dtype=float)
         spread_ratios_arr = out["spread_ratio"].to_numpy(dtype=float)
         close_pos_arr = out["close_pos"].to_numpy(dtype=float)
+
+        # Quét nhận diện "Test Spring (Kiểm định)" trong 1-3 phiên sau cây nến Spring
+        for t in range(1, n_bars):
+            if signals[t] in ("Spring (Rũ bỏ đáy)", "SOS / Breakout", "Buying Climax (Mua cao trào)"):
+                continue
+            spring_idx = None
+            for k in range(t - 1, max(-1, t - 4), -1):
+                if signals[k] == "Spring (Rũ bỏ đáy)":
+                    spring_idx = k
+                    break
+            if spring_idx is not None:
+                is_near_spring = (lows_arr[t] <= closes_arr[spring_idx] * 1.03) and (lows_arr[t] >= lows_arr[spring_idx] * 0.985)
+                if is_near_spring and (spread_ratios_arr[t] <= 0.85) and (vol_ratios_arr[t] <= 0.70):
+                    signals[t] = "Test Spring (Kiểm định)"
 
         pct_gain_arr = np.zeros(n_bars, dtype=float)
         pct_gain_arr[1:] = (closes_arr[1:] - closes_arr[:-1]) / np.maximum(closes_arr[:-1], 1e-6)

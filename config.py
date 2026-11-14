@@ -54,6 +54,39 @@ CVD_DIVERGENCE_WINDOW = 20  # Cửa sổ phát hiện phân kỳ Cung - Cầu (G
 # BẢNG MÀU GIAO DIỆN & NHÃN VSA (DARK THEME DASHBOARD)
 # ==============================================================================
 VSA_SIGNAL_CONFIG = {
+    "Spring (Rũ bỏ đáy)": {
+        "short": "SPRING",
+        "color": "#a855f7",       # Tím hoa cà (Rũ bỏ đáy Wyckoff)
+        "position": "below",
+        "type": "bullish",
+        "desc": (
+            "SPRING - Wyckoff Spring (Rũ bỏ đáy): Giá nhúng thủng hỗ trợ đáy 10 phiên trước để bẫy phe bán "
+            "nhưng rút chân mạnh mẽ đóng cửa trở lại trên đáy cũ (Close Pos >= 50%). "
+            "Hành động rũ cung kinh điển của Smart Money trước khi bước vào sóng tăng mới."
+        ),
+    },
+    "Test Spring (Kiểm định)": {
+        "short": "TEST-SP",
+        "color": "#14b8a6",       # Xanh ngọc
+        "position": "below",
+        "type": "bullish",
+        "desc": (
+            "TEST-SP - Test of Spring (Kiểm định sau Spring): Xuất hiện 1-3 phiên sau cây nến Spring, "
+            "giá quay lại kiểm tra vùng đáy Spring với biên độ hẹp (Spread <= 0.85x) và thanh khoản cạn kiệt (Vol <= 0.70x MA20). "
+            "Xác nhận nguồn cung trôi nổi đã được triệt tiêu hoàn toàn, điểm mở vị thế có tỷ lệ R:R tối ưu."
+        ),
+    },
+    "Buying Climax (Mua cao trào)": {
+        "short": "BC",
+        "color": "#ea580c",       # Cam đậm
+        "position": "above",
+        "type": "bearish_warning",
+        "desc": (
+            "BC - Buying Climax (Mua cao trào): Sau nhịp tăng dốc (>= 12%/5P), khối lượng bùng nổ cực đại (>= 2.2x MA20) "
+            "nhưng nến xuất hiện râu trên (>= 25%) hoặc giá đóng cửa tụt khỏi đỉnh (Close Pos <= 80%). "
+            "Cho thấy Smart Money đang tận dụng sự hưng phấn của đám đông để phân phối lượng hàng lớn ra thị trường."
+        ),
+    },
     "LPS (Sau SOS)": {
         "short": "LPS",
         "color": "#AEEA00",       # Xanh nõn chuối sáng (Điểm mua Wyckoff LPS sau SOS)

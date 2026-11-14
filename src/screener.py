@@ -16,24 +16,29 @@ from src.relative_strength import (
 from src.vsa_engine import analyze_vsa, detect_vcp_multi_stage
 
 TARGET_VSA_SIGNALS = {
-    "No Supply",
-    "Test Cung",
-    "SOS / Breakout",
     "LPS (Sau SOS)",
+    "SOS / Breakout",
+    "Test Spring (Kiểm định)",
+    "Spring (Rũ bỏ đáy)",
+    "Test Cung",
+    "No Supply",
     "EVR - Hấp thụ cung (Absorption)",
 }
 
 SIGNAL_PRIORITY_MAP = {
     "LPS (Sau SOS)": 1,
     "SOS / Breakout": 2,
-    "Test Cung": 3,
-    "No Supply": 4,
-    "EVR - Hấp thụ cung (Absorption)": 5,
-    "Stopping Volume": 6,
-    "No Demand (Tăng thiếu cầu)": 7,
-    "EVR - Phân phối ngầm (Dumping)": 8,
-    "Upthrust / Climax": 9,
-    "Absorption / Effort vs Result": 10,
+    "Test Spring (Kiểm định)": 3,
+    "Spring (Rũ bỏ đáy)": 4,
+    "Test Cung": 5,
+    "No Supply": 6,
+    "EVR - Hấp thụ cung (Absorption)": 7,
+    "Stopping Volume": 8,
+    "Buying Climax (Mua cao trào)": 9,
+    "Upthrust / Climax": 10,
+    "EVR - Phân phối ngầm (Dumping)": 11,
+    "No Demand (Tăng thiếu cầu)": 12,
+    "Absorption / Effort vs Result": 13,
 }
 
 
