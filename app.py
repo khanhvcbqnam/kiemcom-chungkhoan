@@ -50,7 +50,7 @@ from src.portfolio_tracker import (
     update_portfolio_pnl,
 )
 from src.relative_strength import calculate_mansfield_rs, load_benchmark_data
-from src.risk_manager import calculate_position_size, suggest_sl_from_vsa
+from src.risk_manager import calculate_position_size, suggest_sl_from_vsa, generate_defensive_plan
 from src.screener import (
     run_ma100_ma200_screener,
     run_market_screener,
@@ -1269,10 +1269,16 @@ def render_recommendation_card(
     return rec
 
 
-def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str, key_prefix: str = "tab1") -> None:
+def render_risk_management_tool(
+    df_d1: pd.DataFrame,
+    symbol: str,
+    key_prefix: str = "tab1",
+    rec_info: Optional[Dict[str, Any]] = None,
+) -> None:
     """
     Hiển thị Công cụ Tính toán Quy mô Lệnh & Quản trị Rủi ro (Position Sizing & R:R Planner)
     ngay bên dưới biểu đồ Đa tầng trong Tab 1 hoặc tại Bước 4 (Position Sizing).
+    Khóa logic phòng thủ nếu khuyến nghị là CẢNH BÁO HẠ TỶ TRỌNG hoặc BÁN / ĐỨNG NGOÀI.
     """
     if df_d1 is None or df_d1.empty:
         return
@@ -1281,15 +1287,37 @@ def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str, key_prefix: st
     sl_suggestion = suggest_sl_from_vsa(df_d1, entry_price=default_entry, max_sl_pct=8.0)
     default_sl = sl_suggestion["suggested_sl"]
 
-    with st.expander(
-        f"🛡️ Công Cụ Tính Toán Quy Mô Lệnh & Quản Trị Rủi Ro — {symbol} (Position Sizing & R:R Planner)",
-        expanded=True,
-    ):
-        st.caption(
-            f"💡 **Gợi ý Cắt lỗ tự động từ VSA:** `{default_sl:,.2f}` (**-{sl_suggestion['sl_pct']:.2f}%**) — "
-            f"Tham chiếu: *{sl_suggestion['reference_type']}* (Đáy tham chiếu: `{sl_suggestion['reference_low']:,.2f}`, "
-            f"khống chế tối đa không quá `-8.0%`)."
-        )
+    # Xác định khuyến nghị hiện tại từ signal_generator
+    if rec_info is None:
+        rec_info = generate_stock_recommendation(df_d1, symbol=symbol)
+
+    action_rec = str(rec_info.get("action", "")).upper()
+    is_defensive_mode = bool(
+        "CẢNH BÁO HẠ TỶ TRỌNG" in action_rec
+        or "BÁN" in action_rec
+        or "PHÒNG THỦ" in action_rec
+        or "ĐỨNG NGOÀI" in action_rec
+    )
+
+    expander_title = (
+        f"🛡️ Kế Hoạch Quản Trị Phòng Thủ & Hạ Tỷ Trọng Vị Thế — {symbol} (Defensive Risk Management)"
+        if is_defensive_mode
+        else f"🛡️ Công Cụ Tính Toán Quy Mô Lệnh & Quản Trị Rủi Ro — {symbol} (Position Sizing & R:R Planner)"
+    )
+
+    with st.expander(expander_title, expanded=True):
+        if is_defensive_mode:
+            st.warning(
+                f"⚠️ **CẢNH BÁO PHÒNG THỦ & BẢO TOÀN VỐN:** Cổ phiếu {symbol} đang ở trạng thái "
+                f"**{rec_info.get('action_badge', action_rec)}** (Confluence Score: {rec_info.get('score', 0)}/100). "
+                f"Hệ thống đã tự động khóa mở vị thế mua mới và chuyển sang Kịch Bản Phòng Thủ 4 Bước."
+            )
+        else:
+            st.caption(
+                f"💡 **Gợi ý Cắt lỗ tự động từ VSA:** `{default_sl:,.2f}` (**-{sl_suggestion['sl_pct']:.2f}%**) — "
+                f"Tham chiếu: *{sl_suggestion['reference_type']}* (Đáy tham chiếu: `{sl_suggestion['reference_low']:,.2f}`, "
+                f"khống chế tối đa không quá `-8.0%`)."
+            )
 
         rm_c1, rm_c2, rm_c3, rm_c4, rm_c5 = st.columns([1.25, 1.0, 1.0, 1.0, 1.0])
         with rm_c1:
@@ -1433,32 +1461,48 @@ def render_risk_management_tool(df_d1: pd.DataFrame, symbol: str, key_prefix: st
             )
 
         st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-        st.markdown("##### 📋 Bảng Kế Hoạch Giải Ngân & Chốt Lời 4 Bước Chuẩn Kỷ Luật")
-        st.dataframe(pd.DataFrame(pos_res["execution_plan"]), use_container_width=True, hide_index=True)
+        if is_defensive_mode:
+            st.markdown("##### 🛡️ Kế Hoạch Quản Trị Phòng Thủ & Hạ Tỷ Trọng 4 Bước Chuẩn Kỷ Luật")
+            defensive_plan = generate_defensive_plan(
+                entry_price=float(entry_input),
+                stop_loss_price=float(sl_input),
+                tp1_price=float(pos_res["tp1_price"]),
+                reference_type=dynamic_sl_info.get("reference_type", "Đáy kỹ thuật"),
+            )
+            st.dataframe(pd.DataFrame(defensive_plan), use_container_width=True, hide_index=True)
+        else:
+            st.markdown("##### 📋 Bảng Kế Hoạch Giải Ngân & Chốt Lời 4 Bước Chuẩn Kỷ Luật")
+            st.dataframe(pd.DataFrame(pos_res["execution_plan"]), use_container_width=True, hide_index=True)
 
         st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-        save_btn_c1, save_btn_c2 = st.columns([1.5, 2.5])
-        with save_btn_c1:
-            save_trade = st.button(
-                "📝 Lưu vị thế này vào Sổ Giao Dịch",
-                type="primary",
-                key=f"{key_prefix}_btn_save_trade_{symbol}",
-                help="Lưu mã, giá vào lệnh, khối lượng lô 100, Stop Loss và Take Profit vào data/portfolio_positions.csv",
-            )
-            if save_trade:
-                trade_res = add_position(
-                    symbol=symbol,
-                    entry_price=entry_input,
-                    shares=pos_res["recommended_shares"],
-                    stop_loss=sl_input,
-                    tp1=pos_res["tp1_price"],
-                    tp2=pos_res["tp2_price"],
-                    notes=f"Lệnh tự động từ Tab 1 | R:R 1:{pos_res['rr_tp1']}",
+        if not is_defensive_mode:
+            save_btn_c1, save_btn_c2 = st.columns([1.5, 2.5])
+            with save_btn_c1:
+                save_trade = st.button(
+                    "📝 Lưu vị thế này vào Sổ Giao Dịch",
+                    type="primary",
+                    key=f"{key_prefix}_btn_save_trade_{symbol}",
+                    help="Lưu mã, giá vào lệnh, khối lượng lô 100, Stop Loss và Take Profit vào data/portfolio_positions.csv",
                 )
-                if trade_res.get("success"):
-                    st.success(f"✅ {trade_res['message']} Xem chi tiết tại Tab 8: Sổ Lệnh & Vị Thế Thực Tế.")
-                else:
-                    st.error(f"❌ {trade_res.get('message')}")
+                if save_trade:
+                    trade_res = add_position(
+                        symbol=symbol,
+                        entry_price=entry_input,
+                        shares=pos_res["recommended_shares"],
+                        stop_loss=sl_input,
+                        tp1=pos_res["tp1_price"],
+                        tp2=pos_res["tp2_price"],
+                        notes=f"Lệnh tự động từ Tab 1 | R:R 1:{pos_res['rr_tp1']}",
+                    )
+                    if trade_res.get("success"):
+                        st.success(f"✅ {trade_res['message']} Xem chi tiết tại Tab 8: Sổ Lệnh & Vị Thế Thực Tế.")
+                    else:
+                        st.error(f"❌ {trade_res.get('message')}")
+        else:
+            st.info(
+                f"🔒 **Khóa Chiều Mua Mới:** Nút 'Lưu vị thế này vào Sổ Giao Dịch' đã tạm ẩn vì {symbol} đang trong diện "
+                f"khuyến nghị phòng thủ/hạ tỷ trọng. Vui lòng theo dõi chờ tín hiệu cân bằng nền giá trước khi mở vị thế."
+            )
 
 
 # ==============================================================================

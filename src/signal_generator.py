@@ -303,11 +303,16 @@ def generate_stock_recommendation(
     # =========================================================================
     # Phân loại: MUA MẠNH, MUA THĂM DÒ, THEO DÕI, CẢNH BÁO HẠ TỶ TRỌNG, BÁN
     regime_status = market_regime.get("status", "GREEN") if market_regime else "GREEN"
+    has_nd = ("No Demand (Tăng thiếu cầu)" in recent_vsa_signals) or (latest_vsa == "No Demand (Tăng thiếu cầu)")
 
     if curr_close < ma200 * 0.92 and current_rs < -4.0:
         action = "BÁN"
         action_badge = "🔴 BÁN / ĐỨNG NGOÀI"
         action_color = "#EF4444"
+    elif total_score <= 40 or (regime_status == "RED" and has_nd):
+        action = "CẢNH BÁO HẠ TỶ TRỌNG"
+        action_badge = "⚠️ CẢNH BÁO HẠ TỶ TRỌNG / PHÒNG THỦ"
+        action_color = "#F59E0B"
     elif has_warning_vsa or (curr_close < ma50 and cvd_bear_div):
         action = "CẢNH BÁO HẠ TỶ TRỌNG"
         action_badge = "⚠️ CẢNH BÁO HẠ TỶ TRỌNG"
@@ -352,39 +357,65 @@ def generate_stock_recommendation(
 
     # =========================================================================
     # TỰ ĐỘNG SINH ĐOẠN VĂN BẢN TÓM TẮT NHẬN ĐỊNH BẰNG TIẾNG VIỆT
+    # Tách bạch rõ rệt nhóm nến tích cực vs nhóm nến cảnh báo suy yếu
     # =========================================================================
+    positive_vsa = [
+        s for s in recent_vsa_signals
+        if s in [
+            "LPS (Sau SOS)",
+            "SOS / Breakout",
+            "Test Spring (Kiểm định)",
+            "Spring (Rũ bỏ đáy)",
+            "Test Cung",
+            "No Supply",
+            "EVR - Hấp thụ cung (Absorption)",
+        ]
+    ]
+    warning_vsa = [
+        s for s in recent_vsa_signals
+        if s in [
+            "Buying Climax (Mua cao trào)",
+            "Upthrust / Climax",
+            "EVR - Phân phối ngầm (Dumping)",
+            "No Demand (Tăng thiếu cầu)",
+        ]
+    ]
+
     summary_parts = []
     if action == "MUA MẠNH":
+        pos_txt = f"({', '.join(positive_vsa)})" if positive_vsa else "cạn cung"
         summary_parts.append(
             f"**{symbol} đạt trạng thái MUA MẠNH (Confluence Score: {total_score}/100)**: Cổ phiếu hội tụ đầy đủ "
             f"cấu trúc Uptrend vững chắc, dòng tiền dẫn dắt (Mansfield RS = +{current_rs:.2f}%) "
-            f"và xuất hiện tín hiệu kích hoạt VSA ({', '.join(recent_vsa_signals)}) cạn cung."
+            f"và xuất hiện tín hiệu kích hoạt VSA {pos_txt}."
         )
         if is_vcp:
             summary_parts.append(f"Mẫu hình VCP co hẹp {num_contractions} nhịp với Vol cạn kiệt mở ra dư địa bứt phá lớn.")
         summary_parts.append(f"👉 **Hành động:** Giải ngân vị thế chuẩn tại vùng giá quanh **{entry_price:.2f}**, chặn cắt lỗ tại **{sl_price:.2f}** (-{sl_pct}%), kỳ vọng chốt lời TP1 tại **{tp1_price:.2f}** (+{tp1_pct}%).")
 
     elif action == "MUA THĂM DÒ":
+        pos_txt = f"({', '.join(positive_vsa)})" if positive_vsa else "Tích lũy cạn cung"
         summary_parts.append(
             f"**{symbol} đạt trạng thái MUA THĂM DÒ (Confluence Score: {total_score}/100)**: Nền giá đang có sự tích lũy tốt "
-            f"với tín hiệu VSA tích cực ({', '.join(recent_vsa_signals) if recent_vsa_signals else 'Tích lũy cạn cung'})."
+            f"với tín hiệu VSA tích cực {pos_txt}."
         )
         if current_rs < 0:
             summary_parts.append("Lưu ý Mansfield RS vẫn ở mức âm nhẹ so với VN-Index, cần chia tỷ trọng đi tiền hợp lý.")
         summary_parts.append(f"👉 **Hành động:** Mở vị thế thăm dò 30% - 50% quanh **{entry_price:.2f}**, dừng lỗ nghiêm ngặt tại **{sl_price:.2f}** (-{sl_pct}%), chốt lời TP1 tại **{tp1_price:.2f}** (+{tp1_pct}%).")
 
-    elif action == "CẢNH BÁO HẠ TỶ TRỌNG":
+    elif "CẢNH BÁO HẠ TỶ TRỌNG" in action:
+        warn_txt = f" ({', '.join(warning_vsa)})" if warning_vsa else " (Cung xả lớn / gãy hỗ trợ)"
         summary_parts.append(
             f"**⚠️ CẢNH BÁO HẠ TỶ TRỌNG đối với {symbol} (Confluence Score: {total_score}/100)**: "
-            f"Xuất hiện tín hiệu rủi ro cao ({', '.join(recent_vsa_signals) if recent_vsa_signals else 'Cung xả lớn'}) "
-            f"hoặc phân kỳ áp lực bán."
+            f"Xuất hiện tín hiệu rủi ro cao{warn_txt} hoặc phân kỳ áp lực bán."
         )
         summary_parts.append(f"👉 **Hành động:** Ưu tiên hiện thực hóa lợi nhuận hoặc hạ tỷ trọng margin về mức an toàn. Ngưỡng hỗ trợ then chốt bảo toàn vốn là **{sl_price:.2f}**.")
 
     elif action == "BÁN":
+        warn_txt = f" ({', '.join(warning_vsa)})" if warning_vsa else ""
         summary_parts.append(
             f"**🔴 KHUYẾN NGHỊ BÁN / ĐỨNG NGOÀI đối với {symbol} (Confluence Score: {total_score}/100)**: "
-            f"Cổ phiếu đang gãy kênh xu hướng dài hạn dưới MA200 và có sức mạnh tương đối yếu hơn rõ rệt so với thị trường chung (RS = {current_rs:.2f}%)."
+            f"Cổ phiếu đang gãy kênh xu hướng dài hạn dưới MA200{warn_txt} và có sức mạnh tương đối yếu hơn rõ rệt so với thị trường chung (RS = {current_rs:.2f}%)."
         )
         summary_parts.append("👉 **Hành động:** Không bắt đáy, kiên quyết bán cắt lỗ hoặc cơ cấu toàn bộ danh mục sang nhóm cổ phiếu dẫn dắt.")
 

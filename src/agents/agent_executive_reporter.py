@@ -112,8 +112,36 @@ class ExecutiveReporter(BaseAgent):
                 if down_bars_after_sos >= 1 or float(last_bar.get("pct_change", 0.0)) <= 0.5:
                     is_sos_recent_pullback = True
 
+        # Đọc trực tiếp mức Stop Loss và TP1 đã được tính toán từ risk_manager (hoặc fact_sheet.risk_metrics)
+        rm = fact_sheet.get("risk_metrics", {})
+        synced_entry = float(rm.get("entry_price", c_price))
+        synced_sl = float(rm.get("suggested_sl", 0.0))
+        synced_sl_pct = float(rm.get("sl_pct", 0.0))
+        synced_tp1 = float(rm.get("tp1_price", 0.0))
+        synced_tp1_pct = float(rm.get("tp1_pct", 0.0))
+        synced_tp2 = float(rm.get("tp2_price", 0.0))
+        synced_tp2_pct = float(rm.get("tp2_pct", 0.0))
+        sl_ref_type = str(rm.get("reference_type", "Đáy kỹ thuật"))
+
+        conf_score = int(fact_sheet.get("confluence_score", 50))
+        ui_action = str(fact_sheet.get("ui_action", "")).upper()
+        market_regime = fact_sheet.get("market_regime", {})
+        regime_status = str(market_regime.get("status", "")).upper()
+        if not regime_status:
+            regime_status = str(trend.get("market_regime_status", "")).upper()
+
+        has_nd_sig = any(
+            v.get("code") == "ND" or "NO DEMAND" in str(v.get("signal_name", "")).upper()
+            for v in vsa_sigs
+        ) or (lb_vsa_short == "ND" or "NO DEMAND" in lb_vsa_sig)
+
         # 1. Chốt Khuyến Nghị
-        if (c_price < ma20 and c_price < ma50 and rs_val < -5.0) or c_price < low_min:
+        # Đồng bộ hóa bắt buộc: Nếu Confluence Score <= 40 hoặc thị trường Đèn Đỏ + có nến No Demand
+        if conf_score <= 40 or (regime_status == "RED" and has_nd_sig) or "CẢNH BÁO HẠ TỶ TRỌNG" in ui_action:
+            recommendation = "CẢNH BÁO HẠ TỶ TRỌNG / PHÒNG THỦ NỀN GIÁ"
+            rec_badge_color = "#F59E0B"  # Vàng cam
+            rec_sub = "Điểm hội tụ định lượng suy yếu (Confluence <= 40) hoặc thị trường Đèn Đỏ xuất hiện nến No Demand. Tạm dừng mở vị thế mua mới, ưu tiên quản trị rủi ro và hạ tỷ trọng bảo toàn vốn."
+        elif (c_price < ma20 and c_price < ma50 and rs_val < -5.0) or c_price < low_min or "BÁN" in ui_action:
             recommendation = "ĐỨNG NGOÀI PHÒNG THỦ"
             rec_badge_color = "#EF4444"  # Đỏ
             rec_sub = "Cổ phiếu suy yếu nằm dưới các đường trung bình trọng yếu, bảo toàn vốn là ưu tiên hàng đầu."
@@ -148,6 +176,7 @@ class ExecutiveReporter(BaseAgent):
             "ĐỨNG NGOÀI" in recommendation.upper()
             or "BÁN" in recommendation.upper()
             or "PHÒNG THỦ" in recommendation.upper()
+            or "HẠ TỶ TRỌNG" in recommendation.upper()
         )
         is_pullback_lps = bool(
             recommendation in ("THEO DÕI NỀN GIÁ / CHỜ NHỊP PULLBACK (LPS)", "CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)")
@@ -157,16 +186,16 @@ class ExecutiveReporter(BaseAgent):
         # 2. Khóa 4 Thông Số Giao Dịch
         if is_defensive:
             buy_zone_str = "TẠM NGỪNG MUA MỚI (CHỜ TÍN HIỆU CÂN BẰNG NỀN GIÁ)"
-            sl_price = structural_invalidation
-            risk_pct = round(abs((c_price - structural_invalidation) / max(c_price, 1e-4)) * 100.0, 1)
-            stop_loss_str = f"Ngưỡng Phòng Thủ / Hạ Tỷ Trọng: {structural_invalidation:,.2f} (Vi phạm đáy gần nhất)"
+            sl_price = synced_sl if synced_sl > 0 else structural_invalidation
+            risk_pct = synced_sl_pct if synced_sl_pct > 0 else round(abs((c_price - structural_invalidation) / max(c_price, 1e-4)) * 100.0, 1)
+            stop_loss_str = f"Ngưỡng Phòng Thủ / Hạ Tỷ Trọng: {sl_price:,.2f} (-{risk_pct:.1f}% | {sl_ref_type})"
 
             ma20_target = ma20 if ma20 > 0 else c_price
             tp_target_str = f"Vùng Cản Kháng Cự Cần Hạ Tỷ Trọng (MA20): {ma20_target:,.2f}"
-            tp1_price = round(ma20_target, 2)
-            tp1_pct = round(((ma20_target - c_price) / max(c_price, 1e-4)) * 100.0, 1) if ma20_target > c_price else 0.0
+            tp1_price = synced_tp1 if synced_tp1 > 0 else round(ma20_target, 2)
+            tp1_pct = synced_tp1_pct if synced_tp1_pct > 0 else (round(((ma20_target - c_price) / max(c_price, 1e-4)) * 100.0, 1) if ma20_target > c_price else 0.0)
             tp1_str = tp_target_str
-            tp2_price = round(ma20_target, 2)
+            tp2_price = synced_tp2 if synced_tp2 > 0 else round(ma20_target, 2)
             tp2_pct = tp1_pct
             tp2_str = tp_target_str
 
@@ -198,26 +227,38 @@ class ExecutiveReporter(BaseAgent):
                 buy_low = round(buy_high * 0.97, 2)
             buy_zone_str = f"{buy_low:,.2f} – {buy_high:,.2f}"
 
-            # Cắt lỗ: đáy gần nhất hoặc dưới trục MA20
-            raw_sl = max(ma20 * 0.955 if ma20 > 0 else c_price * 0.92, low_min * 0.99)
-            risk_pct = round(((c_price - raw_sl) / c_price) * 100.0, 1)
-            if risk_pct < 4.0:
-                sl_price = round(c_price * 0.955, 2)
-                risk_pct = 4.5
-            elif risk_pct > 7.5:
-                sl_price = round(c_price * 0.93, 2)
-                risk_pct = 7.0
+            # Cắt lỗ: đọc trực tiếp từ risk_manager (dò đáy Swing 5P / LPS)
+            if synced_sl > 0:
+                sl_price = synced_sl
+                risk_pct = synced_sl_pct
             else:
-                sl_price = round(raw_sl, 2)
+                raw_sl = max(ma20 * 0.955 if ma20 > 0 else c_price * 0.92, low_min * 0.99)
+                risk_pct = round(((c_price - raw_sl) / c_price) * 100.0, 1)
+                if risk_pct < 4.0:
+                    sl_price = round(c_price * 0.955, 2)
+                    risk_pct = 4.5
+                elif risk_pct > 7.5:
+                    sl_price = round(c_price * 0.93, 2)
+                    risk_pct = 7.0
+                else:
+                    sl_price = round(raw_sl, 2)
 
-            stop_loss_str = f"{sl_price:,.2f} (-{risk_pct:.1f}%)"
+            stop_loss_str = f"{sl_price:,.2f} (-{risk_pct:.1f}% | {sl_ref_type})"
 
-            tp1_price = round(c_price * 1.08, 2)
-            tp1_pct = 8.0
+            if synced_tp1 > 0:
+                tp1_price = synced_tp1
+                tp1_pct = synced_tp1_pct
+            else:
+                tp1_price = round(c_price * 1.08, 2)
+                tp1_pct = 8.0
             tp1_str = f"{tp1_price:,.2f} (+{tp1_pct:.1f}%)"
 
-            tp2_price = round(c_price * 1.16, 2)
-            tp2_pct = 16.0
+            if synced_tp2 > 0:
+                tp2_price = synced_tp2
+                tp2_pct = synced_tp2_pct
+            else:
+                tp2_price = round(c_price * 1.16, 2)
+                tp2_pct = 16.0
             tp2_str = f"{tp2_price:,.2f} (+{tp2_pct:.1f}%)"
 
             avg_entry = (buy_low + buy_high) / 2.0
@@ -227,33 +268,43 @@ class ExecutiveReporter(BaseAgent):
             rr_avg = round((rr_tp1 + rr_tp2) / 2.0, 1)
             rr_str = f"{rr_tp1:.1f} : 1 (theo TP1) | {rr_tp2:.1f} : 1 (theo TP2) — Bình quân: {rr_avg:.1f} : 1"
         else:
-            # Điểm cắt lỗ: ưu tiên mốc hỗ trợ MA20 hoặc đáy gần nhất
-            raw_sl = max(ma20 * 0.955 if ma20 > 0 else c_price * 0.94, low_min * 0.99)
-            risk_pct = round(((c_price - raw_sl) / c_price) * 100.0, 1)
-
-            # Khống chế biên độ cắt lỗ chuẩn Wyckoff từ 4.0% đến 7.5%
-            if risk_pct < 4.0:
-                sl_price = round(c_price * 0.955, 2)
-                risk_pct = 4.5
-            elif risk_pct > 7.5:
-                sl_price = round(c_price * 0.93, 2)
-                risk_pct = 7.0
+            # Điểm cắt lỗ: đọc trực tiếp mức Stop Loss từ risk_manager
+            if synced_sl > 0:
+                sl_price = synced_sl
+                risk_pct = synced_sl_pct
             else:
-                sl_price = round(raw_sl, 2)
+                raw_sl = max(ma20 * 0.955 if ma20 > 0 else c_price * 0.94, low_min * 0.99)
+                risk_pct = round(((c_price - raw_sl) / c_price) * 100.0, 1)
+                if risk_pct < 4.0:
+                    sl_price = round(c_price * 0.955, 2)
+                    risk_pct = 4.5
+                elif risk_pct > 7.5:
+                    sl_price = round(c_price * 0.93, 2)
+                    risk_pct = 7.0
+                else:
+                    sl_price = round(raw_sl, 2)
 
-            stop_loss_str = f"{sl_price:,.2f} (-{risk_pct:.1f}%)"
+            stop_loss_str = f"{sl_price:,.2f} (-{risk_pct:.1f}% | {sl_ref_type})"
 
             # Vùng Mua
             buy_low = round(min(c_price * 0.985, c_price), 2)
             buy_high = round(max(c_price * 1.015, c_price), 2)
 
-            # Mục tiêu
-            tp1_price = round(c_price * 1.08, 2)
-            tp1_pct = 8.0
+            # Mục tiêu: đọc trực tiếp TP1, TP2 từ risk_manager
+            if synced_tp1 > 0:
+                tp1_price = synced_tp1
+                tp1_pct = synced_tp1_pct
+            else:
+                tp1_price = round(c_price * 1.08, 2)
+                tp1_pct = 8.0
             tp1_str = f"{tp1_price:,.2f} (+{tp1_pct:.1f}%)"
 
-            tp2_price = round(c_price * 1.16, 2)
-            tp2_pct = 16.0
+            if synced_tp2 > 0:
+                tp2_price = synced_tp2
+                tp2_pct = synced_tp2_pct
+            else:
+                tp2_price = round(c_price * 1.16, 2)
+                tp2_pct = 16.0
             tp2_str = f"{tp2_price:,.2f} (+{tp2_pct:.1f}%)"
 
             # Tự động tối ưu hóa Buy Zone theo R:R (rr_tp1 = (tp1 - entry) / (entry - sl))
@@ -308,6 +359,7 @@ class ExecutiveReporter(BaseAgent):
             "is_defensive": is_defensive,
             "is_pullback_lps": is_pullback_lps,
             "structural_invalidation": structural_invalidation,
+            "entry_price": synced_entry,
             "buy_zone": buy_zone_str,
             "stop_loss_price": sl_price,
             "stop_loss_pct": risk_pct,
@@ -337,9 +389,12 @@ class ExecutiveReporter(BaseAgent):
         lookback = fact_sheet.get("lookback_bars", 20)
         engine_used = strategist_output.get("engine_used", "Deterministic Engine")
 
+        entry_display = plan.get("entry_price", trend.get("current_price", 0.0))
+
         if plan.get("is_defensive"):
             param_table = f"""| Tham Số Giao Dịch | Mức Giá Định Lượng | Ý Nghĩa Thực Chiến |
 | :--- | :---: | :--- |
+| **Giá Vào Lệnh Tham Chiếu (Entry)** | **`{entry_display:,.2f}`** | Giá thị trường hiện tại |
 | **Vùng Mua An Toàn (Buy Zone)** | **`{plan['buy_zone']}`** | Tạm ngừng mở vị thế mua mới; ưu tiên bảo toàn vốn |
 | **Ngưỡng Phòng Thủ / Hạ Tỷ Trọng** | **`{plan['stop_loss_str']}`** | Kích hoạt hạ tỷ trọng ngay khi vi phạm đáy gần nhất |
 | **Mục Tiêu Kháng Cự (Hạ Tỷ Trọng)** | **`{plan['tp1_str']}`** | Canh hạ vị thế khi giá hồi kỹ thuật chạm cản MA20 |
@@ -347,6 +402,7 @@ class ExecutiveReporter(BaseAgent):
         elif plan.get("is_pullback_lps"):
             param_table = f"""| Tham Số Giao Dịch | Mức Giá Định Lượng | Ý Nghĩa Thực Chiến |
 | :--- | :---: | :--- |
+| **Giá Vào Lệnh Tham Chiếu (Entry)** | **`{entry_display:,.2f}`** | Giá thị trường hiện tại |
 | **Vùng Mua An Toàn (Buy Zone)** | **`{plan['buy_zone']}`** | Vùng đón mua điều chỉnh quanh MA20 / 50% nến SOS khi cạn cung |
 | **Điểm Cắt Lỗ Kỷ Luật (Stop Loss)** | **`{plan['stop_loss_str']}`** | Vi phạm hỗ trợ cứng MA20 / đáy nến SOS |
 | **Mục Tiêu Ngắn Hạn (TP1)** | **`{plan['tp1_str']}`** | Chốt lời chủ động 50% khi bứt phá trở lại |
@@ -355,11 +411,12 @@ class ExecutiveReporter(BaseAgent):
         else:
             param_table = f"""| Tham Số Giao Dịch | Mức Giá Định Lượng | Ý Nghĩa Thực Chiến |
 | :--- | :---: | :--- |
+| **Giá Vào Lệnh Tham Chiếu (Entry)** | **`{entry_display:,.2f}`** | Giá thị trường hiện tại |
 | **Vùng Mua An Toàn (Buy Zone)** | **`{plan['buy_zone']}`** | Vùng gom quanh trục MA20 / nền hỗ trợ cạn cung |
 | **Điểm Cắt Lỗ Kỷ Luật (Stop Loss)** | **`{plan['stop_loss_str']}`** | Vi phạm mốc hỗ trợ cứng / đáy nến kiểm định |
 | **Mục Tiêu Ngắn Hạn (TP1)** | **`{plan['tp1_str']}`** | Chốt lời chủ động 50% vị thế |
 | **Mục Tiêu Trung Hạn (TP2)** | **`{plan['tp2_str']}`** | Nắm giữ theo trend lợi nhuận tối đa |
-| **Tỷ Lệ Lợi Nhuận : Rủi Ro (R:R)** | **`{plan['rr_ratio_str']}`** | Tối ưu cho tỷ lệ chiến thắng cao |"""
+| **Tỷ Lệ Lợi Nhuận : Rủi Ro (R:R)** | **`{plan['rr_ratio_str']}`** | Tỷ lệ tối ưu theo đà tăng trưởng |"""
 
         start_p = float(struct.get("start_price", 0.0) or 0.0)
         end_p = float(struct.get("end_price", 0.0) or 0.0)
@@ -377,11 +434,14 @@ class ExecutiveReporter(BaseAgent):
         dh60_pct = float(trend.get("distance_to_high_60_pct", 0.0) or 0.0)
         fn_str = str(trend.get("foreign_net_val_str", "—") or "—")
         fn_vol_str = str(trend.get("foreign_net_vol_str", "0 CP") or "0 CP")
+        curr_p_val = float(trend.get("current_price", 0.0) or 0.0)
+        mansfield_rs_val = float(trend.get("mansfield_rs", 0.0) or 0.0)
+        rs_cat = str(trend.get("rs_category", "N/A") or "N/A")
 
         md_text = f"""# 🏛️ BÁO CÁO PHÂN TÍCH ĐA TÁC NHÂN (MULTI-AGENT QUANT WYCKOFF REPORT)
 **Mã cổ phiếu:** `{symbol}` | **Chu kỳ:** `{lookback} phiên` (từ {struct.get('start_date', 'N/A')} đến {struct.get('end_date', 'N/A')})  
 **Động cơ phân tích:** `{engine_used}`  
-**Giá hiện tại:** `{trend.get('current_price', 0):,.2f}` | **Hiệu suất chu kỳ:** `{net_pct_val:+.2f}%` | **Mansfield RS:** `{trend.get('mansfield_rs', 0):+.2f} ({trend.get('rs_category', 'N/A')})`
+**Giá hiện tại:** `{curr_p_val:,.2f}` | **Hiệu suất chu kỳ:** `{net_pct_val:+.2f}%` | **Mansfield RS:** `{mansfield_rs_val:+.2f}` ({rs_cat})
 
 ---
 
@@ -434,9 +494,19 @@ class ExecutiveReporter(BaseAgent):
         lookback = fact_sheet.get("lookback_bars", 20)
 
         # Thông tin tóm tắt
+        entry_val = float(plan.get("entry_price", trend.get("current_price", 0.0)))
+        sl_val = float(plan.get("stop_loss_price", 0.0))
+        sl_pct_val = float(plan.get("stop_loss_pct", 0.0))
+        tp1_val = float(plan.get("tp1_price", 0.0))
+        tp1_pct_val = float(plan.get("tp1_pct", 0.0))
+
+        curr_p_val = float(trend.get("current_price", 0.0) or 0.0)
+        mansfield_rs_val = float(trend.get("mansfield_rs", 0.0) or 0.0)
+
         p_sub = doc.add_paragraph()
         p_sub.add_run(f"Mã Cổ Phiếu: {symbol} | Chu kỳ: {lookback} phiên ({struct.get('start_date')} đến {struct.get('end_date')})\n").bold = True
-        p_sub.add_run(f"Giá hiện tại: {trend.get('current_price', 0):,.2f} | Biến động: {struct.get('net_pct_change', 0):+.2f}% | Mansfield RS: {trend.get('mansfield_rs', 0):+.2f} ({trend.get('rs_category')})")
+        p_sub.add_run(f"Giá Vào Lệnh (Entry): {entry_val:,.2f} | Stop Loss: {sl_val:,.2f} (-{sl_pct_val:.1f}%) | TP1: {tp1_val:,.2f} (+{tp1_pct_val:.1f}%)\n")
+        p_sub.add_run(f"Giá hiện tại: {curr_p_val:,.2f} | Biến động: {struct.get('net_pct_change', 0):+.2f}% | Mansfield RS: {mansfield_rs_val:+.2f} ({trend.get('rs_category')})")
         p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
         # Mục 1: Khuyến Nghị & 4 Tham Số Giao Dịch
@@ -447,23 +517,8 @@ class ExecutiveReporter(BaseAgent):
         run_rec.font.size = Pt(13)
         p_rec.add_run(f"Định hướng: {plan['rec_sub']}")
 
-        # Bảng 4 tham số
+        # Bảng 4 tham số (Đồng bộ chuẩn 100% với WebApp Metric)
         if plan.get("is_defensive"):
-            table = doc.add_table(rows=5, cols=3)
-            table.alignment = WD_TABLE_ALIGNMENT.CENTER
-            headers = ["Tham Số Giao Dịch", "Mức Giá Định Lượng", "Ghi Chú Kỹ Thuật"]
-            for j, h in enumerate(headers):
-                cell = table.cell(0, j)
-                cell.text = h
-                cell.paragraphs[0].runs[0].bold = True
-
-            rows_data = [
-                ("Vùng Mua An Toàn (Buy Zone)", plan["buy_zone"], "Tạm dừng mua mới; chờ cân bằng nền giá"),
-                ("Ngưỡng Phòng Thủ / Hạ Tỷ Trọng", plan["stop_loss_str"], "Vi phạm đáy gần nhất, cần hạ tỷ trọng"),
-                ("Mục Tiêu Kháng Cự (Hạ Tỷ Trọng)", plan["tp1_str"], "Canh hạ vị thế khi hồi chạm cản MA20"),
-                ("Tỷ Lệ Lợi Nhuận : Rủi Ro (R:R)", plan["rr_ratio_str"], "Ưu tiên quản trị rủi ro và giữ tiền mặt"),
-            ]
-        elif plan.get("is_pullback_lps"):
             table = doc.add_table(rows=6, cols=3)
             table.alignment = WD_TABLE_ALIGNMENT.CENTER
             headers = ["Tham Số Giao Dịch", "Mức Giá Định Lượng", "Ghi Chú Kỹ Thuật"]
@@ -473,6 +528,23 @@ class ExecutiveReporter(BaseAgent):
                 cell.paragraphs[0].runs[0].bold = True
 
             rows_data = [
+                ("Giá Vào Lệnh Tham Chiếu (Entry)", f"{entry_val:,.2f}", "Giá thị trường hiện tại"),
+                ("Vùng Mua An Toàn (Buy Zone)", plan["buy_zone"], "Tạm dừng mua mới; chờ cân bằng nền giá"),
+                ("Ngưỡng Phòng Thủ / Hạ Tỷ Trọng", plan["stop_loss_str"], "Vi phạm hỗ trợ cứng, cần hạ tỷ trọng"),
+                ("Mục Tiêu Kháng Cự (Hạ Tỷ Trọng)", plan["tp1_str"], "Canh hạ vị thế khi hồi chạm cản MA20"),
+                ("Tỷ Lệ Lợi Nhuận : Rủi Ro (R:R)", plan["rr_ratio_str"], "Ưu tiên quản trị rủi ro và giữ tiền mặt"),
+            ]
+        elif plan.get("is_pullback_lps"):
+            table = doc.add_table(rows=7, cols=3)
+            table.alignment = WD_TABLE_ALIGNMENT.CENTER
+            headers = ["Tham Số Giao Dịch", "Mức Giá Định Lượng", "Ghi Chú Kỹ Thuật"]
+            for j, h in enumerate(headers):
+                cell = table.cell(0, j)
+                cell.text = h
+                cell.paragraphs[0].runs[0].bold = True
+
+            rows_data = [
+                ("Giá Vào Lệnh Tham Chiếu (Entry)", f"{entry_val:,.2f}", "Giá thị trường hiện tại"),
                 ("Vùng Mua An Toàn (Buy Zone)", plan["buy_zone"], "Vùng đón mua quanh MA20 / 50% nến SOS"),
                 ("Điểm Cắt Lỗ Kỷ Luật (Stop Loss)", plan["stop_loss_str"], "Vi phạm hỗ trợ cứng MA20 / đáy nến SOS"),
                 ("Mục Tiêu Ngắn Hạn (TP1)", plan["tp1_str"], "Chốt lời chủ động 50% khi bứt phá trở lại"),
@@ -480,7 +552,7 @@ class ExecutiveReporter(BaseAgent):
                 ("Tỷ Lệ Lợi Nhuận : Rủi Ro (R:R)", plan["rr_ratio_str"], "Tỷ lệ tối ưu theo điểm đón mua Pullback"),
             ]
         else:
-            table = doc.add_table(rows=6, cols=3)
+            table = doc.add_table(rows=7, cols=3)
             table.alignment = WD_TABLE_ALIGNMENT.CENTER
             headers = ["Tham Số Giao Dịch", "Mức Giá Định Lượng", "Ghi Chú Kỹ Thuật"]
             for j, h in enumerate(headers):
@@ -489,6 +561,7 @@ class ExecutiveReporter(BaseAgent):
                 cell.paragraphs[0].runs[0].bold = True
 
             rows_data = [
+                ("Giá Vào Lệnh Tham Chiếu (Entry)", f"{entry_val:,.2f}", "Giá thị trường hiện tại"),
                 ("Vùng Mua An Toàn (Buy Zone)", plan["buy_zone"], "Vùng gom quanh trục MA20 / nền tích lũy"),
                 ("Điểm Cắt Lỗ Kỷ Luật (Stop Loss)", plan["stop_loss_str"], "Vi phạm hỗ trợ cứng / đáy nến kiểm định"),
                 ("Mục Tiêu Ngắn Hạn (TP1)", plan["tp1_str"], "Chốt lời chủ động 50% vị thế"),

@@ -272,3 +272,49 @@ def calculate_position_size(
         "raw_shares_by_cap": int(raw_shares_by_cap),
         "execution_plan": execution_plan,
     }
+
+
+def generate_defensive_plan(
+    entry_price: float,
+    stop_loss_price: float,
+    tp1_price: float,
+    reference_type: str = "Đáy kỹ thuật",
+) -> List[Dict[str, Any]]:
+    """
+    Sinh Bảng Kế Hoạch Quản Trị Phòng Thủ & Hạ Tỷ Trọng 4 Bước Chuẩn Kỷ Luật:
+    - Bước 1: Ngừng mua mới / Giữ tối đa tiền mặt
+    - Bước 2: Bán hạ tỷ trọng margin về 0%
+    - Bước 3: Đặt chặn lãi bảo toàn vốn tại ngưỡng stop_loss_price
+    - Bước 4: Tất toán vị thế nếu giá vi phạm ngưỡng phòng thủ
+    """
+    sl_pct = abs((entry_price - stop_loss_price) / max(entry_price, 1e-4)) * 100.0
+    return [
+        {
+            "Bước Thực Hiện": "Bước 1: Ngừng Mua Mới & Giữ Tối Đa Tiền Mặt",
+            "Mức Giá Thực Hiện": f"{entry_price:,.2f}",
+            "Tỷ Trọng / Khối Lượng": "0% Mua mới (Khóa chiều mua)",
+            "Lãi / Lỗ / Trạng Thái": "Bảo toàn sức mua",
+            "Kỷ Luật & Hành Động": "Khóa chiều mua mới, giữ tối đa tỷ trọng tiền mặt. Tuyệt đối không bắt đáy khi chưa có tín hiệu dòng tiền lớn xác nhận cân bằng.",
+        },
+        {
+            "Bước Thực Hiện": "Bước 2: Hạ Đòn Bẩy Margin Về 0%",
+            "Mức Giá Thực Hiện": f"{entry_price:,.2f} – {tp1_price:,.2f}",
+            "Tỷ Trọng / Khối Lượng": "Hạ toàn bộ phần Margin",
+            "Lãi / Lỗ / Trạng Thái": "Triệt tiêu rủi ro đòn bẩy",
+            "Kỷ Luật & Hành Động": "Chủ động bán hạ phần vay margin trong các nhịp giật hồi kỹ thuật, giải tỏa áp lực tâm lý và tránh nguy cơ Call Margin.",
+        },
+        {
+            "Bước Thực Hiện": "Bước 3: Đặt Chặn Lãi / Bảo Toàn Vốn Kỷ Luật",
+            "Mức Giá Thực Hiện": f"{stop_loss_price:,.2f} (-{sl_pct:.2f}%)",
+            "Tỷ Trọng / Khối Lượng": "Bán 50% vị thế nếu vi phạm",
+            "Lãi / Lỗ / Trạng Thái": "Chặn lỗ / Bảo toàn lãi",
+            "Kỷ Luật & Hành Động": f"Thiết lập lệnh điều kiện dừng lỗ / chặn lãi tại {stop_loss_price:,.2f} (theo {reference_type}).",
+        },
+        {
+            "Bước Thực Hiện": "Bước 4: Tất Toán Vị Thế Khi Vi Phạm Ngưỡng Phòng Thủ",
+            "Mức Giá Thực Hiện": f"< {stop_loss_price:,.2f}",
+            "Tỷ Trọng / Khối Lượng": "Tất toán 100% vị thế",
+            "Lãi / Lỗ / Trạng Thái": "Cắt lỗ dứt khoát",
+            "Kỷ Luật & Hành Động": "Kiên quyết bán hết nếu giá đóng cửa gãy hoàn toàn mốc hỗ trợ then chốt, chuyển 100% về tiền mặt bảo vệ NAV.",
+        },
+    ]

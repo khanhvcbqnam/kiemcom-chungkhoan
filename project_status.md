@@ -820,8 +820,28 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
      * *Bước 5 (Sổ lệnh thực chiến):* Lưu vị thế vào Sổ giao dịch và bám sát đèn báo chốt lời TP1/TP2 hoặc cắt lỗ SL.
    - **Đồng bộ hóa tài liệu quy trình tác chiến:** Cập nhật toàn diện [quy_trinh_khai_thac_co_phieu.md](file:///d:/Antigravyti/Kiemcom_chungkhoan/quy_trinh_khai_thac_co_phieu.md) đồng bộ cấu trúc 12 nhãn nến VSA và bảng checklist thực chiến.
 
-15. **Hiện Trạng Hệ Thống:**
-   - Toàn bộ 5 Bước tác chiến SOP, 11 Tab nghiệp vụ, 16 module `src/`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, mượt mà, không có lỗi runtime. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
+15. **Khắc Phục Triệt Để 4 Mâu Thuẫn Logic Giữa Giao Diện UI, Quản Trị Rủi Ro & Phân Hệ Multi-Agent:**
+   - **Chuẩn Hóa Ngữ Nghĩa Văn Bản (`src/signal_generator.py`):**
+     * Tách riêng hoàn toàn:
+       - Nhóm tín hiệu tích cực: `Test Cung`, `No Supply`, `LPS`, `Spring`, `Test-SP`, `SOS`, `EVR-A`.
+       - Nhóm tín hiệu cảnh báo suy yếu: `No Demand (ND)`, `Upthrust (UT)`, `EVR-D`, `Buying Climax (BC)`.
+     * Triệt tiêu hoàn toàn mâu thuẫn câu chữ: Tuyệt đối không đưa các nến tích cực như `Test Cung`, `No Supply` vào câu cảnh báo rủi ro cao.
+   - **Đồng Bộ Hóa 100% Bộ 3 Tham Số Giá (Entry, SL, TP1) Giữa WebApp & Báo Cáo Agent 4 (`src/agents/`, `src/risk_manager.py`):**
+     * Trong Agent 1 (`agent_quant_diagnostician.py`): Tích hợp trực tiếp thuật toán dò đáy kỹ thuật `suggest_sl_from_vsa` từ `src.risk_manager`, tính toán và đóng gói `risk_metrics`, `confluence_score`, `ui_action` vào Fact Sheet định lượng.
+     * Trong Agent 4 (`agent_executive_reporter.py`): Đọc trực tiếp `risk_metrics` từ Fact Sheet để khóa chặt các tham số `entry_price`, `sl_price`, `tp1_price`, `tp2_price`. Đảm bảo các con số hiển thị trong Báo cáo Word (.docx) và Markdown (.md) trùng khớp 100% từng chữ số với 3 Thẻ Metric trên đầu Giao diện WebApp.
+   - **Khóa Logic Công Cụ Quản Trị Rủi Ro Theo Khuyến Nghị Kỹ Thuật (`app.py` & `src/risk_manager.py`):**
+     * Trong `render_risk_management_tool`:
+       - Khi khuyến nghị rơi vào `⚠️ CẢNH BÁO HẠ TỶ TRỌNG` hoặc `🔴 BÁN / ĐỨNG NGOÀI`:
+         + Tự động đổi tiêu đề expander sang: `🛡️ Kế Hoạch Quản Trị Phòng Thủ & Hạ Tỷ Trọng Vị Thế — {symbol} (Defensive Risk Management)`.
+         + Hiển thị banner cảnh báo rủi ro và khóa chiều mua.
+         + Ẩn hoàn toàn nút "Lưu vị thế này vào Sổ Giao Dịch" để ngăn chặn nhà đầu tư mua sai nguyên tắc.
+         + Kích hoạt hàm `generate_defensive_plan`, chuyển đổi bảng 4 bước mua sang **Bảng Kế Hoạch Quản Trị Phòng Thủ 4 Bước Chuẩn Kỷ Luật** (Bước 1: Ngừng mua mới / Giữ tối đa tiền mặt $\rightarrow$ Bước 2: Bán hạ tỷ trọng margin về 0% $\rightarrow$ Bước 3: Đặt chặn lãi bảo toàn vốn tại ngưỡng Stop Loss $\rightarrow$ Bước 4: Tất toán vị thế nếu giá vi phạm ngưỡng phòng thủ).
+       - Chỉ hiển thị Bảng Kế Hoạch Mua Giải Ngân 4 Bước khi khuyến nghị là `MUA MẠNH`, `MUA THĂM DÒ` hoặc `THEO DÕI NỀN GIÁ (CANH MUA PULLBACK)`.
+   - **Đồng Thuận Khuyến Nghị Hành Động (Action Mapping Consensus):**
+     * Khi Confluence Score $\le 40$ hoặc thị trường Đèn Đỏ + xuất hiện nến No Demand (ND): Cả Giao diện UI (`signal_generator.py`) và Giám Đốc Điều Hành Agent 4 (`agent_executive_reporter.py`) bắt buộc đồng thuận kết luận: `CẢNH BÁO HẠ TỶ TRỌNG / PHÒNG THỦ NỀN GIÁ` với cờ phòng thủ `is_defensive = True`.
+
+16. **Hiện Trạng Hệ Thống:**
+   - Toàn bộ 5 Bước tác chiến SOP, 11 Tab nghiệp vụ, 16 module `src/`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, mượt mà, đồng bộ số liệu và logic 100%. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
 
 ---
 

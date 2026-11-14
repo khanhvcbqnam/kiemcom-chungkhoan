@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 from src.agents.base_agent import BaseAgent
+from src.risk_manager import suggest_sl_from_vsa
 
 
 class QuantDiagnostician(BaseAgent):
@@ -353,6 +354,47 @@ class QuantDiagnostician(BaseAgent):
                 "mansfield_rs": round(float(r.get("mansfield_rs", 0.0) or 0.0), 2),
             })
 
+        # ---------------------------------------------------------------------
+        # 7. RISK METRICS & THAM SỐ GIAO DỊCH ĐỒNG BỘ VỚI RISK MANAGER & UI
+        # ---------------------------------------------------------------------
+        sl_dict = suggest_sl_from_vsa(work_df, entry_price=current_price, max_sl_pct=8.0)
+        suggested_sl = round(float(sl_dict.get("suggested_sl", current_price * 0.95)), 2)
+        sl_pct = round(float(sl_dict.get("sl_pct", 5.0)), 2)
+        risk_unit = max(0.05, current_price - suggested_sl)
+        tp1_price = round(current_price + 2.0 * risk_unit, 2)
+        tp1_pct = round(((tp1_price - current_price) / max(current_price, 1e-4)) * 100.0, 2)
+        tp2_price = round(current_price + 3.0 * risk_unit, 2)
+        tp2_pct = round(((tp2_price - current_price) / max(current_price, 1e-4)) * 100.0, 2)
+        rr_ratio = round(tp1_pct / max(sl_pct, 0.1), 1)
+
+        risk_metrics = {
+            "entry_price": current_price,
+            "suggested_sl": suggested_sl,
+            "sl_pct": sl_pct,
+            "risk_unit": round(risk_unit, 2),
+            "tp1_price": tp1_price,
+            "tp1_pct": tp1_pct,
+            "tp2_price": tp2_price,
+            "tp2_pct": tp2_pct,
+            "rr_ratio": rr_ratio,
+            "reference_type": sl_dict.get("reference_type", "Đáy kỹ thuật"),
+            "reference_date": sl_dict.get("reference_date", "—"),
+            "reference_low": sl_dict.get("reference_low", suggested_sl),
+            "capped_at_max": sl_dict.get("capped_at_max", False),
+        }
+
+        # Confluence Score & Khuyến nghị đồng bộ từ signal_generator
+        confluence_score = 50
+        ui_action = ""
+        market_regime_info = {}
+        try:
+            from src.signal_generator import generate_stock_recommendation
+            rec_sig = generate_stock_recommendation(work_df, symbol)
+            confluence_score = int(rec_sig.get("score", 50))
+            ui_action = str(rec_sig.get("action", ""))
+        except Exception:
+            pass
+
         return {
             "symbol": symbol,
             "lookback_bars": actual_lookback,
@@ -364,6 +406,9 @@ class QuantDiagnostician(BaseAgent):
             "key_vsa_signals": key_vsa_signals,
             "trend_metrics": trend_metrics,
             "daily_flow_timeline": daily_flow_timeline,
+            "risk_metrics": risk_metrics,
+            "confluence_score": confluence_score,
+            "ui_action": ui_action,
         }
 
     def run(self, input_data: Dict[str, Any]) -> Dict[str, Any]:
