@@ -103,7 +103,7 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | `VSA_LOOKBACK`, `SPREAD_WIDE`, `SPREAD_NARROW`, `VOL_HIGH`, `VOL_ULTRA`, `VOL_DRYUP` | Bộ ngưỡng định lượng VSA: Chu kỳ MA20 (`20`), Spread rộng (`> 1.3`), Spread hẹp (`< 0.8`), Vol bùng nổ (`> 1.5`), Vol cực đại (`> 1.8`), Vol cạn kiệt (`< 0.75`). |
 | `VCP_LOOKBACK`, `VCP_SWING_WINDOW`, `VCP_MIN_CONTRACTIONS`, `VCP_FINAL_VOL_RATIO` | Bộ tham số nhận diện mẫu hình VCP (Mark Minervini): Khung 90 phiên, cửa sổ đỉnh/đáy cục bộ 4 phiên, tối thiểu 2 nhịp co hẹp (`T1 > T2 > T3`), Vol nhịp cuối `< 0.70x MA50`. |
 | `MANSFIELD_LOOKBACK_DAYS`, `MANSFIELD_LOOKBACK_WEEKS` | Chu kỳ đường trung bình cơ sở cho Mansfield RS: `252` phiên trên khung Ngày (D1) và `52` tuần trên khung Tuần (W1). |
-| `VSA_SIGNAL_CONFIG` | Từ điển cấu hình hiển thị (ký hiệu viết tắt, màu sắc, loại mũi tên trên biểu đồ và mô tả học thuật Wyckoff chi tiết) cho bộ tín hiệu VSA chuẩn: `LPS (Sau SOS)`, `SOS / Breakout`, `Test Cung`, `No Supply`, `No Demand (Tăng thiếu cầu)` (`ND`), `Stopping Volume`, `Upthrust / Climax`, `EVR - Phân phối ngầm (Dumping)` (`EVR-D`), `EVR - Hấp thụ cung (Absorption)` (`EVR-A`). |
+| `VSA_SIGNAL_CONFIG` | Từ điển cấu hình hiển thị (ký hiệu viết tắt, màu sắc, loại mũi tên trên biểu đồ và mô tả học thuật Wyckoff chi tiết) cho bộ 12 tín hiệu VSA chuẩn: `LPS (Sau SOS)`, `SOS / Breakout`, `Spring (Rũ bỏ đáy)` (`SPRING`, `#a855f7`), `Test Spring (Kiểm định)` (`TEST-SP`, `#14b8a6`), `Buying Climax (Mua cao trào)` (`BC`, `#ea580c`), `Test Cung`, `No Supply`, `No Demand (Tăng thiếu cầu)` (`ND`), `Stopping Volume`, `Upthrust / Climax`, `EVR - Phân phối ngầm (Dumping)` (`EVR-D`), `EVR - Hấp thụ cung (Absorption)` (`EVR-A`). |
 
 ---
 
@@ -124,7 +124,7 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | Tên Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Chi Tiết |
 | :--- | :--- | :--- | :--- |
 | `_calc_volume_linear_slope(vols)` | `vols: np.ndarray` | `float` | Tính hệ số góc hồi quy tuyến tính chuẩn hóa (Normalized Linear Regression Slope) của khối lượng giao dịch để xác nhận xu hướng Vol dốc xuống (`slope < 0`) trong nhịp rũ LPS và các vòng co hẹp VCP. |
-| `analyze_vsa(df, lookback)` | `df: pd.DataFrame`, `lookback: int = 20` | `pd.DataFrame` | Tính toán `spread`, `spread_ma`, `spread_ratio`, `close_pos`, `vol_ma20`, `vol_ma50`, `vol_ratio`, `vol_slope_5`, `rolling_high_60`. Nhận diện đầy đủ các tín hiệu VSA gồm `No Demand (ND)`, phân tách bối cảnh vị trí `EVR-D (Phân phối ngầm tại đỉnh)` vs `EVR-A (Hấp thụ cung tại nền)`, và nâng cấp chuỗi `SOS -> Pullback Vol dốc xuống -> LPS (Sau SOS)`. |
+| `analyze_vsa(df, lookback)` | `df: pd.DataFrame`, `lookback: int = 20` | `pd.DataFrame` | Tính toán `spread`, `spread_ma`, `spread_ratio`, `close_pos`, `vol_ma20`, `vol_ma50`, `vol_ratio`, `vol_slope_5`, `rolling_high_60`. Tính toán các mốc Đỉnh Tháng (`high_20`), Đỉnh Quý (`high_60`), Đỉnh 52 Tuần (`high_250`), Khoảng cách % (`dist_high_20_pct`, `dist_high_60_pct`, `dist_high_52w_pct`) và cờ logic Vượt Đỉnh (`is_breakout_20`, `is_breakout_60`, `is_breakout_52w`). Nhận diện đầy đủ 12 tín hiệu VSA gồm `Spring (Rũ bỏ đáy)`, `Test Spring (Kiểm định)`, `Buying Climax (Mua cao trào)`, `No Demand (ND)`, phân tách bối cảnh vị trí `EVR-D (Phân phối ngầm tại đỉnh)` vs `EVR-A (Hấp thụ cung tại nền)`, và nâng cấp chuỗi `SOS -> Pullback Vol dốc xuống -> LPS (Sau SOS)`. |
 | `detect_sos_lps_sequence(df, lookback, min_pullback_bars, max_pullback_bars, return_details)` | `df: pd.DataFrame`, `lookback: int = 10`, `return_details: bool = False` | `Union[bool, Dict]` | Kiểm tra chuyên sâu chuỗi hành động giá **SOS -> Pullback cạn cung & Vol Slope âm -> LPS**: duyệt ngược tìm phiên SOS gần nhất, tính đáy hiệu dụng (bù cả Gap-up), kiểm tra giữ hỗ trợ thân SOS (`>= 35%`), xác nhận độ dốc khối lượng âm (`vol_slope < 0`) hoặc cạn kiệt sâu và phiên hiện tại cạn cung/rút chân. |
 | `_find_swing_points(highs, lows, window)` | `highs: np.ndarray`, `lows: np.ndarray`, `window: int = 4` | `Tuple[List[int], List[int]]` | Tìm danh sách vị trí các đỉnh cục bộ (Swing Highs) và đáy cục bộ (Swing Lows) để phục vụ thuật toán VCP. |
 | `detect_vcp_multi_stage(df, lookback, swing_window)` | `df: pd.DataFrame`, `lookback: int = 90`, `swing_window: int = 4` | `Dict[str, Any]` | Nhận diện mẫu hình **Volatility Contraction Pattern (VCP)** đa giai đoạn: đo độ sâu từng nhịp rũ $T_1, T_2, T_3...$, kiểm tra quy luật thu hẹp dần (`T1 > T2 > T3`), xác nhận cạn cung ở nhịp cuối (`vol < 0.7x MA50` & `final_vol_slope < 0`), trả về `pivot_price`, `distance_to_pivot_pct` và tọa độ vẽ đường viền lên biểu đồ. |
@@ -156,7 +156,7 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | `run_market_screener(...)` | `data_dir`, `lookback_signal_bars=3`, `min_mansfield_rs=0.0`, `require_vcp=True`, `signal_filter="Tất cả"`, `as_of_date=None` | `pd.DataFrame` | **Screener 1 (Hội tụ VSA + VCP + Mansfield RS):** Lọc cổ phiếu xuất hiện tín hiệu VSA (`LPS (Sau SOS)`, `SOS / Breakout`, `Test Cung`, `No Supply`, `EVR - Hấp thụ cung (Absorption)`, hoặc lọc riêng `No Demand (Tăng thiếu cầu)`, `EVR - Phân phối ngầm (Dumping)`) trong 1–3 phiên tính đến `as_of_date`. |
 | `run_weekly_foreign_and_demand_screener(...)` | `data_dir`, `window_mode="5_sessions"`, `filter_mode="both"`, `sort_by`, `as_of_date=None` | `pd.DataFrame` | **Screener 2 (Khối Ngoại Mua Ròng Tuần & Cầu Chủ Động):** Tổng hợp giá trị/khối lượng Nước ngoài mua ròng và Cầu chủ động ròng (`Đặt Mua - Đặt Bán`) trong tuần tính đến ngày khai thác `as_of_date`. |
 | `run_early_reversal_screener(...)` | `data_dir`, `window=30`, `min_lead_sessions=1`, `require_holds_bottom=True`, `sort_by`, `as_of_date=None` | `pd.DataFrame` | **Screener 3 (Cổ Phiếu Tạo Đáy Trước VN-Index):** Quét toàn bộ thị trường tìm các cổ phiếu tạo đáy trước `VN-Index` (`lead_sessions >= 1`), không thủng lại đáy tính đến ngày khai thác `as_of_date`. |
-| `run_ma100_ma200_screener(...)` | `data_dir`, `ma_condition="both"`, `vsa_filter="Tất cả"`, `min_vol=100000`, `sort_by`, `as_of_date=None` | `pd.DataFrame` | **Screener 4 (Cổ Phiếu Đóng Cửa Trên Đường MA100 & MA200):** Lọc các cổ phiếu có `Close > MA100` và `Close > MA200` (hoặc Uptrend chuẩn `Giá > MA50 > MA100 > MA200` / vừa Breakout vượt MA100 & MA200), hiển thị đầy đủ giá tại **4 đường `MA20`, `MA50`, `MA100`, `MA200`** kèm tín hiệu VSA và Mansfield RS. |
+| `run_ma100_ma200_screener(...)` | `data_dir`, `filter_condition="both"`, `vsa_filter="Tất cả"`, `breakout_filter="Tất cả"`, `min_avg_volume=100000`, `sort_by`, `as_of_date=None` | `pd.DataFrame` | **Screener 4 (Cổ Phiếu Đóng Cửa Trên Đường MA100 & MA200 & Vượt Đỉnh 52W):** Lọc các cổ phiếu có `Close > MA100` và `Close > MA200` (hoặc Uptrend chuẩn `Giá > MA50 > MA100 > MA200` / vừa Breakout vượt MA100 & MA200). Tích hợp bộ lọc vị thế đỉnh `breakout_filter` (`🔥 Vượt Đỉnh 52 Tuần (New 52W High)`, `🚀 Vượt Đỉnh Quý (New 60-Bar High)`, `Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)`). Bổ sung cột `% Cách Đỉnh 52W` và hỗ trợ sắp xếp theo khoảng cách đỉnh 52 tuần. |
 
 ---
 
@@ -176,7 +176,7 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 ### 2.8. `src/signal_generator.py` — Bộ Máy Khuyến Nghị Định Lượng & Chấm Điểm Confluence Score
 | Tên Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Chi Tiết |
 | :--- | :--- | :--- | :--- |
-| `generate_stock_recommendation(df, symbol, vcp_info)` | `df: pd.DataFrame`, `symbol: str`, `vcp_info: Optional[Dict]` | `Dict[str, Any]` | Tổng hợp toàn bộ 36 cột dữ liệu (MA Trend, VSA Signals, Mansfield RS, Khối ngoại, CVD, Vol Slope, VCP Contraction), chấm điểm **Confluence Score (0 - 100 điểm)** theo 5 tiêu chuẩn khắt khe, đưa ra Khuyến nghị dứt khoát (`MUA MẠNH`, `MUA THĂM DÒ`, `THEO DÕI`, `CẢNH BÁO HẠ TỶ TRỌNG`, `BÁN`), tính 3 mức giá hành động (`Entry`, `Stop Loss theo LPS`, `Take Profit TP1 1:2`) và sinh đoạn văn bản tóm tắt nhận định bằng tiếng Việt ngắn gọn, súc tích. |
+| `generate_stock_recommendation(df, symbol, vcp_info)` | `df: pd.DataFrame`, `symbol: str`, `vcp_info: Optional[Dict]` | `Dict[str, Any]` | Tổng hợp toàn bộ dữ liệu đa chiều (MA Trend, VSA Signals, Mansfield RS, Khối ngoại, CVD, Vol Slope, VCP Contraction, Vị thế đỉnh 52 tuần), chấm điểm **Confluence Score (0 - 100 điểm)** theo 6 tiêu chuẩn khắt khe (bao gồm tiêu chí thưởng tối đa 5 điểm cho **6. Vị Thế Đỉnh 52W / Blue Sky Expansion**), đưa ra Khuyến nghị dứt khoát (`MUA MẠNH`, `MUA THĂM DÒ`, `THEO DÕI`, `CẢNH BÁO HẠ TỶ TRỌNG`, `BÁN`), tính 3 mức giá hành động (`Entry`, `Stop Loss theo LPS`, `Take Profit TP1 1:2`) và tự động nhận diện bối cảnh **Vùng Bầu Trời Xanh (Blue Sky Expansion)** trong nhận định tiếng Việt. |
 
 ---
 
@@ -257,8 +257,8 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | Tên Class / Tác Nhân | Vai Trò & Nghiệp Vụ Cốt Lõi | Đầu Vào / Đầu Ra |
 | :--- | :--- | :--- |
 | `BaseAgent` (`base_agent.py`) | Lớp cơ sở trừu tượng (Abstract Base Class) định nghĩa phương thức `run(input_data: dict) -> dict` cho toàn bộ các Agent trong hệ thống. | `input_data: dict` $\rightarrow$ `dict` |
-| `QuantDiagnostician` (`agent_quant_diagnostician.py`) | **Agent 1 (Thuần số học):** Bóc tách Fact Sheet vi mô 100% động theo bất kỳ `symbol` và mốc `as_of_date` nào: lọc các phiên Shock Vol (`vol_ratio >= 1.5x`), Dry-up Vol (`vol_ratio <= 0.75x & spread_ratio <= 0.85x`), nhãn VSA, MA20/50/200, Mansfield RS, CVD, Khối ngoại lũy kế và chuỗi dòng tiền 5 phiên gần nhất (`daily_flow_timeline`). Tuyệt đối không chứa câu từ cảm tính. | `df, symbol, lookback, as_of_date` $\rightarrow$ `fact_sheet: dict` |
-| `WyckoffStrategist` (`agent_wyckoff_strategist.py`) | **Agent 2 & 3 (Gemini Cognitive Engine):** Phân tích đa chiều gồm: **(1) Góc nhìn thuận:** Chỉ đích danh từng phiên nổ Vol, phiên cạn cung và bối cảnh tích lũy; **(2) Góc nhìn phản biện (Devil's Advocate):** Đối chiếu với Playbook các ca thành công và bẫy giá thất bại; tìm râu trên dài, cản đỉnh cũ, phân kỳ CVD; đặc biệt bóc tách Volume Delta 2 phiên gần nhất so với phiên tăng trước đó để cảnh báo áp lực bán chủ động dâng cao sau nổ Vol ($\ge 50\%$ lực mua); và nêu rõ điểm vi phạm kịch bản (Invalidation Trigger). | `fact_sheet, api_key` $\rightarrow$ `bullish_analysis, risk_critique` |
+| `QuantDiagnostician` (`agent_quant_diagnostician.py`) | **Agent 1 (Thuần số học):** Bóc tách Fact Sheet vi mô 100% động theo bất kỳ `symbol` và mốc `as_of_date` nào: lọc các phiên Shock Vol (`vol_ratio >= 1.5x`), Dry-up Vol (`vol_ratio <= 0.75x & spread_ratio <= 0.85x`), nhãn VSA, MA20/50/200, Đỉnh Tháng (`high_20`), Đỉnh Quý (`high_60`), Đỉnh 52 Tuần (`high_52w`), khoảng cách % đỉnh (`dist_high_52w_pct`), cờ bứt phá (`is_breakout_52w`), Mansfield RS, CVD, Khối ngoại lũy kế và chuỗi dòng tiền 5 phiên gần nhất (`daily_flow_timeline`). Tuyệt đối không chứa câu từ cảm tính. | `df, symbol, lookback, as_of_date` $\rightarrow$ `fact_sheet: dict` |
+| `WyckoffStrategist` (`agent_wyckoff_strategist.py`) | **Agent 2 & 3 (Gemini Cognitive Engine):** Phân tích đa chiều gồm: **(1) Góc nhìn thuận:** Chỉ đích danh từng phiên nổ Vol, phiên cạn cung và bối cảnh tích lũy; nhận diện và tôn vinh **Vị thế Vùng Bầu Trời Xanh (Blue Sky Expansion)** khi vượt đỉnh 52 tuần; định vị chính xác cổ phiếu đang ở mắt xích nào trong **Chu trình Sức Mạnh Wyckoff (Bullish Lifecycle)**: Hấp thụ $\rightarrow$ Rũ cung (Spring) $\rightarrow$ Test cung (Test-SP) $\rightarrow$ Cạn cung (NS) $\rightarrow$ Cầu thắng (SOS) $\rightarrow$ Bứt phá (JAC) $\rightarrow$ Giữ hỗ trợ (LPS); **(2) Góc nhìn phản biện (Devil's Advocate):** Đối chiếu với Playbook các ca thành công và bẫy giá thất bại; tìm râu trên dài, cản đỉnh cũ, phân kỳ CVD; đối soát mắt xích trong **Chu trình Phân Phối Wyckoff (Bearish Lifecycle)**: Hưng phấn (BC) $\rightarrow$ Không tiến (EVR-D) $\rightarrow$ Phân phối ngầm $\rightarrow$ Vượt đỉnh thất bại (UT) $\rightarrow$ Cạn cầu (ND) $\rightarrow$ Gãy hỗ trợ $\rightarrow$ Đảo chiều đỉnh; bóc tách Volume Delta 2 phiên gần nhất so với phiên tăng trước đó để cảnh báo áp lực bán chủ động dâng cao sau nổ Vol ($\ge 50\%$ lực mua); và nêu rõ điểm vi phạm kịch bản (Invalidation Trigger). | `fact_sheet, api_key` $\rightarrow$ `bullish_analysis, risk_critique` |
 | `ExecutiveReporter` (`agent_executive_reporter.py`) | **Agent 4 (Điều hành & Xuất bản):** Phân tách rạch ròi `MUA BỨT PHÁ (SOS)` (nếu nổ tại phiên mới nhất bar 0) vs `CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)` (nếu SOS xuất hiện cách đây 1-3 phiên và đang thoái lui điều chỉnh). Tự động tối ưu hóa Buy Zone lùi về trục MA20/50% thân SOS để đảm bảo tỷ lệ R:R theo TP1 luôn đạt $\ge 1.5 : 1$. Khóa 4 tham số giao dịch và tự động kích hoạt tiến trình ngầm `AutoPlaybookAuditor.log_pending_analysis` lưu trữ vào `data/pending_evaluations.json`. Hỗ trợ xuất file `.md` và `.docx`. | `fact_sheet, strategist_output` $\rightarrow$ `plan, markdown_report, docx_bytes` |
 
 ---
@@ -308,7 +308,7 @@ Mỗi file `.dat` có kích thước bản ghi cố định **32 bytes** (`numpy
   - `open` = Tổng khối lượng Đặt Bán (`ask_vol`)
 
 ### 3.2. Cấu Trúc Cột Của DataFrame Sau Khi Chuẩn Hóa & Phân Tích Đầy Đủ
-Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\rightarrow$ `calculate_mansfield_rs` $\rightarrow$ `analyze_orderflow`), DataFrame của mỗi cổ phiếu gồm **36 cột chuẩn**:
+Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\rightarrow$ `calculate_mansfield_rs` $\rightarrow$ `analyze_orderflow`), DataFrame của mỗi cổ phiếu gồm **45 cột chuẩn**:
 
 | Nhóm Dữ Liệu | Tên Cột Trong DataFrame | Kiểu Dữ Liệu | Ý Nghĩa Thực Tế |
 | :--- | :--- | :---: | :--- |
@@ -322,12 +322,15 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
 | **3. Chỉ Số VSA Wyckoff** | `spread`, `spread_ma`, `spread_ratio` | `float64` | Biên độ nến (`high - low`), TB 20 phiên của Spread, và Tỷ lệ Spread (`spread / spread_ma`). |
 | | `close_pos`, `rolling_high_60` | `float64` | Vị trí đóng cửa trong nến (`0.0` = đóng tại đáy, `1.0` = đóng tại đỉnh) và Đỉnh cao nhất 60 phiên (`rolling_high_60`). |
 | | `vol_ma20`, `vol_ma50`, `vol_ratio`, `vol_slope_5` | `float64` | TB Khối lượng 20 phiên, 50 phiên, Tỷ lệ đột biến khối lượng (`volume / vol_ma20`) và Hệ số góc hồi quy tuyến tính khối lượng 5 phiên (`vol_slope_5`). |
-| | `vsa_signal`, `vsa_short`, `vsa_color`, `vsa_type` | `object` (`str`) | Nhãn tín hiệu VSA đầy đủ (`LPS (Sau SOS)`, `SOS / Breakout`, `No Demand (Tăng thiếu cầu)`, `EVR - Phân phối ngầm (Dumping)`, `EVR - Hấp thụ cung (Absorption)`...), mã viết tắt (`LPS`, `SOS`, `ND`, `EVR-D`, `EVR-A`...), mã màu Hex và hướng mũi tên. |
+| | `vsa_signal`, `vsa_short`, `vsa_color`, `vsa_type` | `object` (`str`) | Nhãn 12 tín hiệu VSA (`LPS`, `SOS`, `SPRING`, `TEST-SP`, `BC`, `TEST`, `NS`, `ND`, `SV`, `UT`, `EVR-D`, `EVR-A`), mã viết tắt, mã màu Hex và hướng mũi tên. |
 | **4. Sức Mạnh Tương Đối (RS)** | `index_close`, `rp` | `float64` | Giá đóng cửa của `VNINDEX` cùng ngày và Tỷ số giá tương đối ($RP$). |
 | | `rp_ma`, `mansfield_rs`, `rs_status` | `float64` / `str` | Đường trung bình cơ sở của $RP$, giá trị **Mansfield RS** và xếp hạng sức mạnh. |
 | **5. Orderflow & CVD** | `bid_ask_imbalance`, `bid_ask_ratio` | `float64` | Chênh lệch Đặt Mua – Đặt Bán (`bid_vol - ask_vol`) và Tỷ lệ Cầu/Cung (`bid_vol / ask_vol`). |
 | | `volume_delta`, `cvd` | `float64` | Khối lượng chủ động ròng trong phiên và Đường lũy kế **CVD (Cumulative Volume Delta)**. |
 | | `cvd_bullish_div`, `cvd_bearish_div`, `cvd_divergence` | `bool` / `str` | Cờ và nhãn cảnh báo Phân kỳ Dương (Hấp thụ ngầm) hoặc Phân kỳ Âm (Phân phối ngầm) giữa Giá và CVD. |
+| **6. Vị Thế Đỉnh & Breakout** | `high_20`, `high_60`, `high_250` | `float64` | Đỉnh giá cao nhất 20 phiên (Tháng), 60 phiên (Quý) và 250 phiên (Đỉnh 52 tuần / All-Time High). |
+| | `dist_high_20_pct`, `dist_high_60_pct`, `dist_high_52w_pct` | `float64` | Khoảng cách % từ giá đóng cửa hiện tại so với Đỉnh 20P, 60P và Đỉnh 52 tuần. |
+| | `is_breakout_20`, `is_breakout_60`, `is_breakout_52w` | `bool` | Cờ logic bứt phá vượt Đỉnh Tháng, Đỉnh Quý và Đỉnh 52 Tuần (Vùng Bầu Trời Xanh - Blue Sky Expansion). |
 
 ---
 
@@ -785,8 +788,31 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
      * Nút **`🧹 Dọn Dẹp Mã Đã Vi Phạm (Bán Bù)`**: Tự động thanh lọc toàn bộ các mã vi phạm bán bù khỏi danh mục Radar chỉ với 1 click.
      * Nút **`🗑️ Xóa`** từng mã theo mốc neo cụ thể.
 
-12. **Hiện Trạng Hệ Thống:**
-   - Toàn bộ 11 Tab nghiệp vụ, 16 module `src/`, phân hệ `src/agents/` và `src/knowledge_base/` hoạt động mượt mà, không có lỗi runtime. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
+12. **Tích Hợp Thông Số Đỉnh 20P/60P/52W, Vùng Bầu Trời Xanh (Blue Sky Expansion) & Bộ Lọc Vị Thế Đỉnh:**
+   - **Engine Phân tích Định lượng (`src/vsa_engine.py`):**
+     * Bổ sung tính toán đỉnh giá cao nhất: `high_20` (Đỉnh tháng), `high_60` (Đỉnh quý), `high_250` (Đỉnh 52 tuần / All-Time High).
+     * Bổ sung các trường đo khoảng cách %: `dist_high_20_pct`, `dist_high_60_pct`, `dist_high_52w_pct`.
+     * Gắn cờ logic nhận diện Vượt đỉnh: `is_breakout_20` (chạm/vượt đỉnh tháng hoặc cách <= 1%), `is_breakout_60` (bứt phá đỉnh quý), `is_breakout_52w` (vượt đỉnh 52 tuần).
+   - **Bộ lọc Screener & Giao diện Bước 2 (`src/screener.py` & `app.py`):**
+     * Nâng cấp `run_ma100_ma200_screener` với tham số `breakout_filter` gồm 4 tùy chọn: `Tất cả`, `🔥 Vượt Đỉnh 52 Tuần (New 52W High)`, `🚀 Vượt Đỉnh Quý (New 60-Bar High)`, `Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)`.
+     * Bổ sung cột dữ liệu **`🎯 % Cách Đỉnh 52W`** định dạng số thực `%+.2f%%` kèm tùy chọn sắp xếp `% Cách Đỉnh 52W Giảm Dần`.
+   - **Chấm điểm Confluence Score & Nhận định Tự động (`src/signal_generator.py`):**
+     * Bổ sung tiêu chuẩn thứ 6 trong checklist: **`6. Vị Thế Đỉnh 52W (Blue Sky)`**, thưởng tối đa **+5 điểm** cho cổ phiếu vượt đỉnh 52 tuần hoặc tiệm cận đỉnh.
+     * Tự động sinh nhận định chuyên gia tôn vinh **Vùng Bầu Trời Xanh (Blue Sky Expansion)** khi giá chính thức vượt đỉnh cao nhất 1 năm qua.
+
+13. **Chuẩn Hóa Cẩm Nang Tín Hiệu VSA Money Flow & Nhận Thức Chu Trình Wyckoff Multi-Agent:**
+   - **Bổ sung 03 nhãn định lượng VSA mới (`config.py` & `src/vsa_engine.py`):**
+     * **`SPRING` (Rũ bỏ đáy):** $Low < \min(Low_{10P\text{ trước}})$ (nhúng thủng hỗ trợ cục bộ) nhưng $Close \ge \min(Low_{10P\text{ trước}})$ (rút chân ngược trở lại trong phiên), $Close\_pos \ge 0.50$. Hiển thị màu tím hoa cà `#a855f7`.
+     * **`TEST_SPRING` (Kiểm định sau Spring):** Xuất hiện trong vòng 1-3 phiên sau cây nến Spring, giá quay lại kiểm tra vùng đáy Spring với thân nến nén hẹp ($Spread \le 0.85\times$) và thanh khoản cạn kiệt ($Vol \le 0.70\times MA20$). Hiển thị ký hiệu `TEST-SP`, màu xanh ngọc `#14b8a6`.
+     * **`BC` (Buying Climax - Mua cao trào):** Cổ phiếu đã tăng dốc ($\text{Gain}_{5P} \ge 12\%$), khối lượng bùng nổ cực đại ($Vol \ge 2.2\times MA20$), biên độ rộng nhưng bắt đầu xuất hiện râu trên ($Upper\_wick \ge 25\%$) hoặc vị trí đóng cửa tụt khỏi đỉnh ($Close\_pos \le 0.80$). Ký hiệu `BC`, màu cam đậm `#ea580c`.
+     * Đồng bộ vào `TARGET_VSA_SIGNALS`, `SIGNAL_PRIORITY_MAP` và các hộp chọn lọc tín hiệu trong `app.py`.
+   - **Nâng cấp Bộ Não Nhận Thức Chu Trình Wyckoff (`src/agents/agent_wyckoff_strategist.py`):**
+     * **Chu trình Sức Mạnh (Bullish Lifecycle):** Hấp thụ (EVR-A) $\rightarrow$ Rũ cung (Spring) $\rightarrow$ Test cung (Test-SP) $\rightarrow$ Cạn cung (NS) $\rightarrow$ Cầu thắng (SOS) $\rightarrow$ Bứt phá (JAC) $\rightarrow$ Giữ hỗ trợ (LPS). Agent tự động quét và định vị dứt khoát cổ phiếu đang ở mắt xích nào trong chu trình sức mạnh để định hướng hành động.
+     * **Chu trình Phân Phối (Bearish Lifecycle):** Hưng phấn (BC) $\rightarrow$ Không tiến (EVR-D) $\rightarrow$ Phân phối ngầm $\rightarrow$ Vượt đỉnh thất bại (UT) $\rightarrow$ Cạn cầu (ND) $\rightarrow$ Gãy hỗ trợ $\rightarrow$ Đảo chiều đỉnh. Agent tự động đối soát các mắt xích cảnh báo phân phối để đưa ra góc nhìn phản biện sắc bén (Devil's Advocate).
+     * Nhúng đồng bộ vào cả Lõi Suy Luận Độc Lập (Deterministic Engine) và System Instruction của Gemini Cognitive Engine.
+
+14. **Hiện Trạng Hệ Thống:**
+   - Toàn bộ 5 Bước tác chiến SOP, 11 Tab nghiệp vụ, 16 module `src/`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, mượt mà, không có lỗi runtime. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
 
 ---
 
