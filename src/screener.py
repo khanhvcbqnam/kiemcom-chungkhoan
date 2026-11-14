@@ -649,6 +649,7 @@ def run_ma100_ma200_screener(
     filter_condition: str = "both",
     require_rs_positive: bool = False,
     vsa_filter: str = "Tất cả",
+    breakout_filter: str = "Tất cả",
     min_avg_volume: float = 100_000.0,
     sort_by: str = "Tín Hiệu VSA & Khối Lượng Giảm Dần",
     as_of_date: Optional[Union[str, pd.Timestamp]] = None,
@@ -660,6 +661,11 @@ def run_ma100_ma200_screener(
         + 'both': Giá đóng cửa > MA100 VÀ Giá đóng cửa > MA200 (Mặc định)
         + 'stage2_alignment': Cấu trúc Xu hướng Tăng chuẩn (Giá > MA50 > MA100 > MA200)
         + 'fresh_breakout': Vừa cắt lên trên MA100 hoặc MA200 trong 1-5 phiên gần nhất (hiện nằm trên cả 2 đường)
+    - breakout_filter:
+        + 'Tất cả'
+        + '🔥 Vượt Đỉnh 52 Tuần (New 52W High)'
+        + '🚀 Vượt Đỉnh Quý (New 60-Bar High)'
+        + 'Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)'
     - Kết hợp phân tích Tín hiệu VSA (LPS, SOS, Test Cung, No Supply), Mansfield RS và VCP.
     - Sắp xếp mặc định theo Tín Hiệu VSA & Khối Lượng Giảm Dần.
     - Hỗ trợ `as_of_date` để lọc tại bất kỳ ngày giao dịch nào trong quá khứ.
@@ -679,7 +685,7 @@ def run_ma100_ma200_screener(
 
     benchmark_df = load_benchmark_data(data_dir=data_dir)
     cutoff_ts, load_bars, benchmark_df = _resolve_as_of_window(
-        benchmark_df, as_of_date=as_of_date, base_bars=220
+        benchmark_df, as_of_date=as_of_date, base_bars=280
     )
 
     results = []
@@ -690,7 +696,7 @@ def run_ma100_ma200_screener(
             progress_callback(idx, total, sym)
 
         df = load_stock_data(path, data_dir=data_dir, max_bars=load_bars, include_orderflow=False)
-        df = _slice_df_as_of(df, cutoff_ts=cutoff_ts, base_bars=220)
+        df = _slice_df_as_of(df, cutoff_ts=cutoff_ts, base_bars=280)
         if df is None or len(df) < 100:
             continue
 
@@ -730,6 +736,21 @@ def run_ma100_ma200_screener(
             continue
 
         last_vsa_row = df_rs.iloc[-1]
+        dist_high_52w = float(last_vsa_row.get("dist_high_52w_pct", -99.0))
+        dist_high_60 = float(last_vsa_row.get("dist_high_60_pct", -99.0))
+        is_bo_52w = bool(last_vsa_row.get("is_breakout_52w", False))
+        is_bo_60 = bool(last_vsa_row.get("is_breakout_60", False))
+
+        if breakout_filter == "🔥 Vượt Đỉnh 52 Tuần (New 52W High)":
+            if not (is_bo_52w or dist_high_52w >= 0.0):
+                continue
+        elif breakout_filter == "🚀 Vượt Đỉnh Quý (New 60-Bar High)":
+            if not (is_bo_60 or dist_high_60 >= 0.0):
+                continue
+        elif breakout_filter == "Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)":
+            if not (dist_high_52w >= -10.0):
+                continue
+
         current_vol = round(float(last_vsa_row["volume"]), 0)
         vol_ratio_d1 = round(float(last_vsa_row["vol_ratio"]), 2)
         pct_change = ((close_now - prev_close) / max(prev_close, 1e-6)) * 100.0
@@ -776,6 +797,7 @@ def run_ma100_ma200_screener(
             "MA200": round(ma200_val, 2),
             "% Trên MA100": round(dist_ma100_pct, 2),
             "% Trên MA200": round(dist_ma200_pct, 2),
+            "% Cách Đỉnh 52W": round(dist_high_52w, 2),
             "Cấu Trúc Xu Hướng MA": trend_structure,
             "Tín Hiệu VSA (1-3P)": vsa_label,
             "Khối Lượng GD (CP)": current_vol,
@@ -802,6 +824,11 @@ def run_ma100_ma200_screener(
     elif sort_by == "% Trên MA200 Giảm Dần":
         res_df = res_df.sort_values(
             by=["% Trên MA200", "Khối Lượng GD (CP)"],
+            ascending=[False, False],
+        )
+    elif sort_by == "% Cách Đỉnh 52W Giảm Dần":
+        res_df = res_df.sort_values(
+            by=["% Cách Đỉnh 52W", "Khối Lượng GD (CP)"],
             ascending=[False, False],
         )
     elif sort_by == "Mansfield RS Giảm Dần":

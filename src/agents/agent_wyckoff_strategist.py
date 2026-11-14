@@ -175,6 +175,15 @@ class WyckoffStrategist(BaseAgent):
             + foreign_bull_desc
         )
 
+        dist_h52w = float(trend.get("dist_high_52w_pct", -99.0))
+        is_bo52w = bool(trend.get("is_breakout_52w", False))
+        if is_bo52w or dist_h52w >= -3.0:
+            bullish_points.append(
+                "🌟 **Cổ Phiếu Vượt Đỉnh 52 Tuần / Vùng Bầu Trời Xanh (Blue Sky Expansion):** "
+                "Giá chính thức vượt đỉnh cao nhất 1 năm qua. Cổ phiếu không còn nguồn cung kẹp hàng lơ lửng, "
+                "xác nhận bước vào pha dẫn sóng mạnh nhất theo quy chuẩn O'Neil & Minervini."
+            )
+
         bullish_text = "\n".join(f"- {p}" for p in bullish_points)
 
         # ---------------------------------------------------------------------
@@ -345,6 +354,7 @@ class WyckoffStrategist(BaseAgent):
             "  * QUY TẮC CHIỀU NỔ VOL: Chỉ khi pct_change > 0 và close_pos >= 0.55 mới được diễn giải là 'Dòng tiền lớn chủ động hấp thụ và kéo giá'.\n"
             "- Trích dẫn đích danh phiên rũ cạn cung (Test Cung, No Supply) và bối cảnh tích lũy/tái hấp thụ của Smart Money.\n"
             "- Đánh giá cấu trúc giá so với MA20, MA50, MA200 và Mansfield RS.\n"
+            "- VÙNG BẦU TRỜI XANH (BLUE SKY EXPANSION): Nếu cổ phiếu vượt đỉnh 52 tuần (`is_breakout_52w` là True) hoặc tiệm cận đỉnh 52 tuần (`dist_high_52w_pct >= -3.0%`), BẮT BUỘC tôn vinh: '🌟 Cổ Phiếu Vượt Đỉnh 52 Tuần / Vùng Bầu Trời Xanh (Blue Sky Expansion): Giá chính thức vượt đỉnh cao nhất 1 năm qua. Cổ phiếu không còn nguồn cung kẹp hàng lơ lửng, xác nhận bước vào pha dẫn sóng mạnh nhất theo quy chuẩn O\\'Neil & Minervini.'\n"
             "- Phân tích tương quan dòng tiền 5 phiên gần nhất từ `daily_flow_timeline` (NN mua ròng, cầu chủ động Volume Delta, phân kỳ CVD).\n"
             "- Về dòng tiền khối ngoại: Kiểm tra độ lớn giá trị Nước ngoài mua/bán ròng (`foreign_net_val_billion`):\n"
             "  * Nếu abs(val) < 2.0 (dưới 2 tỷ VNĐ): Ghi rõ 'Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể ({val:.2f} tỷ VNĐ), tác động không lớn đến xu hướng giá.'\n"

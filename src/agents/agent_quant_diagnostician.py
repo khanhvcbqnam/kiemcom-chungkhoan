@@ -249,6 +249,16 @@ class QuantDiagnostician(BaseAgent):
         else:
             foreign_val_str = f"Khối ngoại mua ròng nhẹ: +{foreign_val_billion:.2f} tỷ VNĐ (+{fn_shares:,.0f} CP)"
 
+        high_20 = float(last_row.get("high_20", 0.0) or 0.0)
+        high_60 = float(last_row.get("high_60", rolling_high_60) or 0.0)
+        high_250 = float(last_row.get("high_250", 0.0) or 0.0)
+        dist_high_20_pct = float(last_row.get("dist_high_20_pct", 0.0) or 0.0)
+        dist_high_60_pct = float(last_row.get("dist_high_60_pct", dist_to_h60_pct) or 0.0)
+        dist_high_52w_pct = float(last_row.get("dist_high_52w_pct", 0.0) or 0.0)
+        is_breakout_20 = bool(last_row.get("is_breakout_20", False))
+        is_breakout_60 = bool(last_row.get("is_breakout_60", False))
+        is_breakout_52w = bool(last_row.get("is_breakout_52w", False))
+
         trend_metrics = {
             "current_price": current_price,
             "ma20": ma20,
@@ -263,6 +273,15 @@ class QuantDiagnostician(BaseAgent):
             "rs_slope": rs_slope,
             "rolling_high_60": rolling_high_60,
             "distance_to_high_60_pct": dist_to_h60_pct,
+            "high_20": round(high_20, 2),
+            "high_60": round(high_60, 2),
+            "high_52w": round(high_250, 2),
+            "dist_high_20_pct": round(dist_high_20_pct, 2),
+            "dist_high_60_pct": round(dist_high_60_pct, 2),
+            "dist_high_52w_pct": round(dist_high_52w_pct, 2),
+            "is_breakout_20": is_breakout_20,
+            "is_breakout_60": is_breakout_60,
+            "is_breakout_52w": is_breakout_52w,
             "foreign_net_val_cum_period": round(foreign_net_val_period, 0),
             "foreign_net_val_billion": foreign_val_billion,
             "foreign_net_vol_shares": fn_shares,

@@ -106,6 +106,29 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     rolling_high_60 = out["high"].rolling(window=60, min_periods=10).max()
     out["rolling_high_60"] = rolling_high_60
 
+    # 4. Tính toán Đỉnh Tháng (20P), Đỉnh Quý (60P), Đỉnh 52 Tuần (250P) & Khoảng cách %
+    high_20 = out["high"].rolling(window=20, min_periods=5).max()
+    high_60 = rolling_high_60
+    high_250 = out["high"].rolling(window=250, min_periods=30).max()
+    
+    out["high_20"] = high_20
+    out["high_60"] = high_60
+    out["high_250"] = high_250
+
+    safe_h20 = np.maximum(high_20.to_numpy(dtype=float), 1e-4)
+    safe_h60 = np.maximum(high_60.to_numpy(dtype=float), 1e-4)
+    safe_h250 = np.maximum(high_250.to_numpy(dtype=float), 1e-4)
+    c_arr = out["close"].to_numpy(dtype=float)
+
+    out["dist_high_20_pct"] = ((c_arr - safe_h20) / safe_h20) * 100.0
+    out["dist_high_60_pct"] = ((c_arr - safe_h60) / safe_h60) * 100.0
+    out["dist_high_52w_pct"] = ((c_arr - safe_h250) / safe_h250) * 100.0
+
+    # Gắn cờ logic Vượt Đỉnh
+    out["is_breakout_20"] = (c_arr >= safe_h20) | (out["dist_high_20_pct"] >= -1.0)
+    out["is_breakout_60"] = (c_arr >= safe_h60)
+    out["is_breakout_52w"] = (c_arr >= safe_h250)
+
     ma20_price = out["close"].rolling(window=20, min_periods=5).mean()
     out["ma20"] = ma20_price
     out["ma50"] = out["close"].rolling(window=50, min_periods=15).mean()

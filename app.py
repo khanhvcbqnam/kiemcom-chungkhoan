@@ -3043,7 +3043,7 @@ def main() -> None:
             "sắp xếp theo độ ưu tiên Tín hiệu VSA (LPS -> SOS -> Test Cung -> No Supply) và Khối lượng giảm dần."
         )
 
-        ma_c_date, ma_c1, ma_c2, ma_c3, ma_c4, ma_c5 = st.columns([1.05, 1.3, 1.15, 1.2, 0.95, 0.95])
+        ma_c_date, ma_c1, ma_c_bo = st.columns([1.1, 1.45, 1.45])
         with ma_c_date:
             tab7_date = st.date_input(
                 "📅 Ngày khai thác (Quá khứ):",
@@ -3072,6 +3072,21 @@ def main() -> None:
             }
             ma_cond_val = ma_cond_map[ma_cond_label]
 
+        with ma_c_bo:
+            ma_breakout_filter = st.selectbox(
+                "🎯 Vị Thế Vượt Đỉnh:",
+                options=[
+                    "Tất cả",
+                    "🔥 Vượt Đỉnh 52 Tuần (New 52W High)",
+                    "🚀 Vượt Đỉnh Quý (New 60-Bar High)",
+                    "Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)",
+                ],
+                index=0,
+                key="ma_breakout_filter_sel",
+                help="Lọc cổ phiếu đang thiết lập Đỉnh cao mới 52 tuần (All-Time High / 1-Year High) hoặc Đỉnh Quý 60 phiên.",
+            )
+
+        ma_c2, ma_c3, ma_c4, ma_c5 = st.columns([1.2, 1.2, 0.9, 0.9])
         with ma_c2:
             ma_vsa_filter = st.selectbox(
                 "Kết hợp Tín hiệu VSA (1-3P):",
@@ -3094,6 +3109,7 @@ def main() -> None:
                 "Sắp xếp kết quả theo:",
                 options=[
                     "Tín Hiệu VSA & Khối Lượng Giảm Dần",
+                    "% Cách Đỉnh 52W Giảm Dần",
                     "Khối Lượng GD Giảm Dần",
                     "% Trên MA200 Giảm Dần",
                     "Mansfield RS Giảm Dần",
@@ -3121,7 +3137,7 @@ def main() -> None:
             key="ma_req_rs_chk",
         )
 
-        ma_cache_key = f"v3_{tab7_as_of_str}_{ma_cond_val}_{ma_vsa_filter}_{ma_sort_by}_{ma_min_vol}_{ma_req_rs}"
+        ma_cache_key = f"v4_{tab7_as_of_str}_{ma_cond_val}_{ma_breakout_filter}_{ma_vsa_filter}_{ma_sort_by}_{ma_min_vol}_{ma_req_rs}"
         if (
             run_ma_btn
             or "ma100_200_results" not in st.session_state
@@ -3141,6 +3157,7 @@ def main() -> None:
                     filter_condition=ma_cond_val,
                     require_rs_positive=bool(ma_req_rs),
                     vsa_filter=ma_vsa_filter,
+                    breakout_filter=ma_breakout_filter,
                     min_avg_volume=float(ma_min_vol),
                     sort_by=ma_sort_by,
                     as_of_date=tab7_as_of_str if tab7_as_of_str else None,
@@ -3170,6 +3187,17 @@ def main() -> None:
                 hide_index=True,
                 on_select="rerun",
                 selection_mode="single-row",
+                column_config={
+                    "% Cách Đỉnh 52W": st.column_config.NumberColumn(
+                        "🎯 % Cách Đỉnh 52W",
+                        format="%+.2f%%",
+                        help="Khoảng cách % so với Đỉnh 52 Tuần (0% là chạm/vượt đỉnh mới).",
+                    ),
+                    "% Thay Đổi": st.column_config.NumberColumn("% Thay Đổi", format="%+.2f%%"),
+                    "% Trên MA100": st.column_config.NumberColumn("% Trên MA100", format="%+.2f%%"),
+                    "% Trên MA200": st.column_config.NumberColumn("% Trên MA200", format="%+.2f%%"),
+                    "Khối Lượng GD (CP)": st.column_config.NumberColumn("Khối Lượng GD", format="%d"),
+                },
                 key="ma100_200_df_select",
             )
 
