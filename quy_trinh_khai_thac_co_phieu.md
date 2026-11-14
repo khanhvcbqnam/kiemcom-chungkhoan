@@ -258,36 +258,49 @@ $$\text{Số lượng CP cần mua} = \left\lfloor \frac{\text{Số tiền rủi
 
 ---
 
-## 4. BẢNG CHEAT-SHEET: 9 NHÃN NẾN VSA WYCKOFF & HÀNH ĐỘNG GIAO DỊCH
+## 4. BẢNG CHEAT-SHEET: 12 NHÃN NẾN VSA WYCKOFF & HÀNH ĐỘNG GIAO DỊCH
 
 | Nhãn Nến | Tên Tín Hiệu Đầy Đủ | Dấu Hiệu Kỹ Thuật Định Lượng | Hành Động Tác Chiến |
 | :---: | :--- | :--- | :--- |
 | 🟢 **`LPS`** | **LPS (Sau SOS)**<br>*(Last Point of Support)* | Nhịp chỉnh 1–8 phiên sau nến nổ SOS; giá giữ trên 35% thân nến SOS, Vol cạn kiệt dốc xuống (`Vol Slope < 0` & $< 0.85\times MA20$) kèm nến Test Cung/No Supply. | **Điểm Mua Tốt Nhất:** Mở mua vị thế chính; SL đặt ngay dưới đáy nến SOS/LPS. |
 | 🟢 **`SOS`** | **SOS / Breakout**<br>*(Sign of Strength)* | Nến tăng thân rộng ($> 1.3\times$), đóng cửa sát đỉnh ($\ge 75\%$), Volume bùng nổ ($\ge 1.5\times MA20$). | **Mua Bứt Phá:** Giải ngân khi giá vượt qua đường Pivot VCP, hoặc lưu vào Watchlist chờ nhịp LPS kế tiếp. |
+| 🟣 **`SPRING`** | **Spring (Rũ bỏ đáy)**<br>*(Wyckoff Spring)* | Giá nhúng thủng hỗ trợ đáy 10 phiên trước nhưng rút chân mạnh mẽ đóng cửa trở lại trên đáy cũ ($Close\_pos \ge 50\%$). | **Điểm Mua Gom Rũ Bỏ:** Rũ cung kinh điển của Smart Money; mở vị thế thăm dò kèm Stop Loss chặt ngay dưới râu nến Spring. |
+| 🔵 **`TEST-SP`** | **Test Spring (Kiểm định)**<br>*(Test of Spring)* | Xuất hiện 1-3 phiên sau cây nến Spring, giá retest vùng đáy Spring với biên độ hẹp ($\le 0.85\times$) và Vol cạn kiệt ($\le 0.70\times MA20$). | **Điểm Mua R:R Tối Ưu:** Xác nhận cạn kiệt cung trôi nổi; mở vị thế gia tăng tỷ trọng an toàn. |
 | 🔵 **`TEST`** | **Test Cung**<br>*(Test for Supply)* | Giá nhúng sâu trong phiên rồi rút chân đóng cửa nửa trên ($\ge 45\%$), thanh khoản cạn kiệt ($< 0.75\times MA20$). | **Mua Thăm Dò:** Thường là phiên rũ hàng cuối cùng ngay trước phiên nổ giá SOS. |
 | 🔵 **`NS`** | **No Supply**<br>*(Nến Cạn Cung)* | Nến điều chỉnh thân hẹp ($\le 0.8\times$), Vol cạn kiệt ($< 0.75\times MA20$) và thấp hơn phiên trước. | **Tín Hiệu Gom Hàng Tốt:** Áp lực bán đã kiệt quệ, chuẩn bị sẵn sàng mở lệnh mua. |
 | 🟠 **`ND`** | **No Demand**<br>*(Tăng Thiếu Cầu)* | Nến tăng hoặc giữ giá, biên độ hẹp ($< 0.85\times$), Vol cạn kiệt dưới MA20 Vol, không có rút chân test cung. | **Cảnh Báo Hồi Phục Ảo:** Smart Money không mặn mà mua lên; tuyệt đối không mua đuổi. |
 | 🟡 **`SV`** | **Stopping Volume**<br>*(Khối Lượng Dừng Giảm)* | Nến giảm sau nhịp rơi dài nhưng Vol cực đại ($> 1.8\times MA20$) kèm rút chân mạnh ($\ge 40\%$). | **Quan Sát Vùng Đáy:** Dòng tiền tổ chức bắt đầu đỡ giá hấp thụ bán tháo; chờ thêm nến Test Cung để mua. |
+| 🔴 **`BC`** | **Buying Climax**<br>*(Mua Cao Trào)* | Sau nhịp tăng dốc ($\ge 12\%/5P$), Vol bùng nổ cực đại ($\ge 2.2\times MA20$) nhưng xuất hiện râu trên ($\ge 25\%$) hoặc tụt khỏi đỉnh ($Close\_pos \le 80\%$). | **Cảnh Báo Phân Phối Đỉnh:** Smart Money bán hàng cho đám đông hưng phấn; canh chốt lời, tuyệt đối không mua đuổi. |
 | 🔴 **`UT`** | **Upthrust / Climax**<br>*(Bẫy Tăng Giá)* | Vượt đỉnh trong phiên nhưng bị bán dội ngược đóng cửa sát đáy ($< 35\%$) kèm Vol lớn ($\ge 1.5\times MA20$). | **Cảnh Báo Rủi Ro Cao:** Bẫy tăng giá xả hàng; chủ động chốt lời hoặc hạ tỷ trọng ngay. |
 | 🔴 **`EVR-D`** | **EVR - Phân Phối Ngầm**<br>*(Effort vs Result Dumping)* | Volume rất lớn ($\ge 1.5\times MA20$) nhưng thân nến hẹp ($\le 0.8\times$), xuất hiện ở vùng đỉnh 60 phiên hoặc xa MA50 ($> 15\%$). | **Cảnh Báo Xả Ngầm:** Nỗ lực đẩy giá lớn bị lực cung chặn bán áp đảo; không mua mới, canh bán bảo toàn lãi. |
 | 🔵 **`EVR-A`** | **EVR - Hấp Thụ Cung**<br>*(Effort vs Result Absorption)* | Volume rất lớn ($\ge 1.5\times MA20$) nhưng thân nến hẹp ($\le 0.8\times$), xuất hiện ở vùng nền tích lũy hoặc sát MA20/MA50. | **Tín Hiệu Gom Hàng:** Smart Money hấp thụ sạch lượng cung trôi nổi; canh mua khi xuất hiện Test Cung sau đó. |
 
 ---
 
-## 5. BẢNG CHECKLIST 1 PHÚT TRƯỚC KHI ĐẶT LỆNH (PRE-FLIGHT CHECKLIST)
+## 5. BẢNG CHECKLIST TÁC NGHIỆP & KIỂM SOÁT KỶ LUẬT THỰC CHIẾN 5 BƯỚC
 
-In hoặc lưu bảng kiểm này để kiểm tra nhanh trước khi bấm nút Enter trên phần mềm giao dịch:
+In hoặc mở khung **"📋 CHECKLIST TÁC NGHIỆP 5 BƯỚC"** ngay tại Sidebar trái của ứng dụng để kiểm soát kỷ luật trước khi mở vị thế:
 
-- [ ] **1. Môi trường thị trường:** VN-Index đang ở **Đèn Xanh** hoặc **Đèn Vàng** ($\le 3$ ngày phân phối)?
-- [ ] **2. Nhóm ngành dẫn dắt:** Ngành của cổ phiếu nằm trong pha **Leading** hoặc **Improving** trên Tab 9 RRG?
-- [ ] **3. Kênh xu hướng dài hạn:** Giá cổ phiếu nằm trên cả hai đường **MA100 & MA200** trên Tab 7?
-- [ ] **4. Sức mạnh tương đối:** Đường **Mansfield RS > 0** (màu xanh trên Tab 1 & Tab 2)?
-- [ ] **5. Tín hiệu VSA:** Xuất hiện điểm mua chuẩn **`LPS`**, **`Test Cung`**, **`No Supply`** hoặc **`VCP Breakout`**?
-- [ ] **6. Thanh khoản rũ:** Khối lượng điều chỉnh dốc xuống (`Vol Slope < 0`) và cạn kiệt trên Tab 10?
-- [ ] **7. Điểm Confluence:** Điểm hội tụ **Confluence Score $\ge 75$ điểm** (Khuyến nghị Mua Mạnh)?
-- [ ] **8. Quy mô lệnh (Position Sizing):** Đã tính đúng khối lượng lô 100 theo mức rủi ro **$\le 1.5\%$ NAV**?
-- [ ] **9. Mức cắt lỗ:** Ngưỡng Stop Loss không vượt quá **$-8\%$** và đặt ngay dưới đáy nến hỗ trợ?
-- [ ] **10. Kế hoạch chốt lời:** Đã xác định rõ mức giá chốt $50\%$ tại **TP1 (Tỷ lệ 1:2)**?
+**🚦 BƯỚC 1: XU HƯỚNG & NGÀNH**
+- [ ] **1.1 Đèn Giao Thông VNI:** Đỏ = Ngừng mua; Vàng = Tối đa 50% vốn; Xanh = 100% vốn.
+- [ ] **1.2 RRG Nhóm Ngành:** Ưu tiên ngành ở pha 🟢 Dẫn Dắt hoặc 🔵 Cải Thiện.
+
+**🎯 BƯỚC 2: TẦM SOÁT DẪN SÓNG**
+- [ ] **2.1 Săn Mã Kháng VNI:** Tìm mã tạo đáy trước $\ge 3$ phiên hoặc nâng đáy (Higher Low).
+- [ ] **2.2 Bộ Lọc VSA / VCP:** Bắt điểm mua an toàn LPS, Test Cung, Spring (loại bỏ mã dưới MA200).
+- [ ] **2.3 Lưu Radar T+5:** Bấm tick chọn lưu vào Radar để theo dõi kiểm chứng bứt phá vs bán bù.
+
+**🔬 BƯỚC 3: PHÂN TÍCH ĐA TẦNG & AI**
+- [ ] **3.1 Soi Nến Bar-by-Bar:** Đối soát Volume Delta, nến cạn cung (NS) vs tăng thiếu cầu (ND).
+- [ ] **3.2 Chạy AI Multi-Agent:** Đọc kỹ góc nhìn Phản biện rủi ro (Devil's Advocate) trước khi mở lệnh.
+
+**🛡️ BƯỚC 4: ĐI TIỀN & RỦI RO**
+- [ ] **4.1 Định Cỡ Lệnh (NAV):** Nhập NAV, khống chế rủi ro $\le 1.5\%$ NAV và cắt lỗ $\le 7 - 8\%$.
+- [ ] **4.2 Khóa Tỷ Lệ R:R:** Bắt buộc $R:R \ge 1.5 : 1$ theo TP1. Nếu R:R mỏng $\rightarrow$ kéo Buy Zone lùi sâu.
+
+**💼 BƯỚC 5: SỔ LỆNH THỰC CHIẾN**
+- [ ] **5.1 Lưu Vị Thế:** Nhấn "Lưu vào Sổ Giao Dịch" để đưa vào hệ thống theo dõi tự động.
+- [ ] **5.2 Đèn Báo TP/SL:** Chốt lời 50% tại TP1 (+7%), chốt hết tại TP2 (+15%), cắt dứt khoát tại SL.
 
 ---
 

@@ -1524,6 +1524,30 @@ def main() -> None:
             key="workflow_sop_mode",
         )
 
+        with st.sidebar.expander("📋 CHECKLIST TÁC NGHIỆP 5 BƯỚC", expanded=False):
+            st.markdown(r"""
+**🚦 BƯỚC 1: XU HƯỚNG & NGÀNH**
+* [ ] **1.1 Đèn Giao Thông VNI:** Đỏ = Ngừng mua; Vàng = Tối đa 50% vốn; Xanh = 100% vốn.
+* [ ] **1.2 RRG Nhóm Ngành:** Ưu tiên ngành ở pha 🟢 Dẫn Dắt hoặc 🔵 Cải Thiện.
+
+**🎯 BƯỚC 2: TẦM SOÁT DẪN SÓNG**
+* [ ] **2.1 Săn Mã Kháng VNI:** Tìm mã tạo đáy trước $\ge 3$ phiên hoặc nâng đáy (Higher Low).
+* [ ] **2.2 Bộ Lọc VSA / VCP:** Bắt điểm mua an toàn LPS, Test Cung, Spring (loại bỏ mã dưới MA200).
+* [ ] **2.3 Lưu Radar T+5:** Bấm tick chọn lưu vào Radar để theo dõi kiểm chứng bứt phá vs bán bù.
+
+**🔬 BƯỚC 3: PHÂN TÍCH ĐA TẦNG & AI**
+* [ ] **3.1 Soi Nến Bar-by-Bar:** Đối soát Volume Delta, nến cạn cung (NS) vs tăng thiếu cầu (ND).
+* [ ] **3.2 Chạy AI Multi-Agent:** Đọc kỹ góc nhìn Phản biện rủi ro (Devil's Advocate) trước khi mở lệnh.
+
+**🛡️ BƯỚC 4: ĐI TIỀN & RỦI RO**
+* [ ] **4.1 Định Cỡ Lệnh (NAV):** Nhập NAV, khống chế rủi ro $\le 1.5\%$ NAV và cắt lỗ $\le 7 - 8\%$.
+* [ ] **4.2 Khóa Tỷ Lệ R:R:** Bắt buộc $R:R \ge 1.5 : 1$ theo TP1. Nếu R:R mỏng $\rightarrow$ kéo Buy Zone lùi sâu.
+
+**💼 BƯỚC 5: SỔ LỆNH THỰC CHIẾN**
+* [ ] **5.1 Lưu Vị Thế:** Nhấn "Lưu vào Sổ Giao Dịch" để đưa vào hệ thống theo dõi tự động.
+* [ ] **5.2 Đèn Báo TP/SL:** Chốt lời 50% tại TP1 (+7%), chốt hết tại TP2 (+15%), cắt dứt khoát tại SL.
+""")
+
         st.markdown("---")
         st.markdown("### ⭐ Danh Mục Theo Dõi Nhanh (Watchlist)")
         current_wl = get_watchlist()

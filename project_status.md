@@ -811,7 +811,16 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
      * **Chu trình Phân Phối (Bearish Lifecycle):** Hưng phấn (BC) $\rightarrow$ Không tiến (EVR-D) $\rightarrow$ Phân phối ngầm $\rightarrow$ Vượt đỉnh thất bại (UT) $\rightarrow$ Cạn cầu (ND) $\rightarrow$ Gãy hỗ trợ $\rightarrow$ Đảo chiều đỉnh. Agent tự động đối soát các mắt xích cảnh báo phân phối để đưa ra góc nhìn phản biện sắc bén (Devil's Advocate).
      * Nhúng đồng bộ vào cả Lõi Suy Luận Độc Lập (Deterministic Engine) và System Instruction của Gemini Cognitive Engine.
 
-14. **Hiện Trạng Hệ Thống:**
+14. **Tích Hợp Sổ Tay Checklist Tác Nghiệp 5 Bước Tại Sidebar Trái (`app.py` & `quy_trinh_khai_thac_co_phieu.md`):**
+   - **Khung mở rộng tiện ích (Expander):** Ngay dưới mục chọn Hành trình tác chiến SOP tại Sidebar trái, tích hợp sẵn hộp kiểm tiện ích **`📋 CHECKLIST TÁC NGHIỆP 5 BƯỚC`** giúp nhà đầu tư rà soát kỷ luật trước khi mở lệnh:
+     * *Bước 1 (Xu hướng & Ngành):* Đèn giao thông VNI & Pha RRG ngành dẫn dắt.
+     * *Bước 2 (Tầm soát dẫn sóng):* Săn mã kháng VNI, bộ lọc VSA/VCP (LPS, Test Cung, Spring) và lưu Radar T+5.
+     * *Bước 3 (Phân tích đa tầng & AI):* Soi nến Bar-by-Bar (Volume Delta) và chạy Multi-Agent đối soát phản biện rủi ro.
+     * *Bước 4 (Đi tiền & Rủi ro):* Định cỡ vị thế $\le 1.5\%$ NAV, cắt lỗ $\le 7-8\%$, khóa tỷ lệ $R:R \ge 1.5 : 1$.
+     * *Bước 5 (Sổ lệnh thực chiến):* Lưu vị thế vào Sổ giao dịch và bám sát đèn báo chốt lời TP1/TP2 hoặc cắt lỗ SL.
+   - **Đồng bộ hóa tài liệu quy trình tác chiến:** Cập nhật toàn diện [quy_trinh_khai_thac_co_phieu.md](file:///d:/Antigravyti/Kiemcom_chungkhoan/quy_trinh_khai_thac_co_phieu.md) đồng bộ cấu trúc 12 nhãn nến VSA và bảng checklist thực chiến.
+
+15. **Hiện Trạng Hệ Thống:**
    - Toàn bộ 5 Bước tác chiến SOP, 11 Tab nghiệp vụ, 16 module `src/`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, mượt mà, không có lỗi runtime. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
 
 ---
