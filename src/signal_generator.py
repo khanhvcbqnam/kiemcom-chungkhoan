@@ -235,6 +235,37 @@ def generate_stock_recommendation(
         "detail": ", ".join(c5_details) if c5_details else "Không có đột biến",
     })
 
+    # Tiêu chuẩn 6 (Điểm Thưởng): Vị Thế Đỉnh 52 Tuần & Vùng Bầu Trời Xanh (Tối đa 5 điểm thưởng)
+    if "dist_high_52w_pct" not in df.columns:
+        high_250_s = df["high"].rolling(250, min_periods=30).max()
+        safe_h250_val = max(float(high_250_s.iloc[-1]), 1e-4)
+        dist_high_52w = float(((curr_close - safe_h250_val) / safe_h250_val) * 100.0)
+        is_bo_52w = bool(curr_close >= safe_h250_val)
+    else:
+        dist_high_52w = float(last_row.get("dist_high_52w_pct", -99.0))
+        is_bo_52w = bool(last_row.get("is_breakout_52w", False))
+
+    c6_score = 0
+    c6_details = []
+    if is_bo_52w or dist_high_52w >= 0.0:
+        c6_score = 5
+        c6_details.append("🔥 Vượt đỉnh 52 tuần / Vùng Bầu Trời Xanh (Blue Sky Expansion)")
+    elif dist_high_52w >= -5.0:
+        c6_score = int(round(3 + (5.0 + dist_high_52w) / 5.0 * 2))
+        c6_details.append(f"Tiệm cận đỉnh 52 tuần ({dist_high_52w:+.1f}%)")
+    else:
+        c6_details.append(f"Cách đỉnh 52 tuần {dist_high_52w:+.1f}%")
+
+    c6_pass = c6_score > 0
+    checklist.append({
+        "id": "c6_breakout_52w",
+        "name": "6. Vị Thế Đỉnh 52W (Blue Sky)",
+        "score": min(c6_score, 5),
+        "max_score": 5,
+        "pass": c6_pass,
+        "detail": ", ".join(c6_details),
+    })
+
     # Tổng điểm Confluence
     total_score = sum(c["score"] for c in checklist)
     total_score = max(0, min(100, int(round(total_score))))
@@ -335,6 +366,11 @@ def generate_stock_recommendation(
             f"Cổ phiếu đang vận động tích lũy hoặc chưa xuất hiện điểm kích hoạt dòng tiền rõ nét."
         )
         summary_parts.append(f"👉 **Hành động:** Đưa vào danh sách theo dõi (Watchlist), kiên nhẫn chờ đợi điểm bứt phá SOS hoặc phiên Test Cung cạn kiệt.")
+
+    if is_bo_52w or dist_high_52w >= 0.0:
+        summary_parts.append("🌟 **Vùng Bầu Trời Xanh (Blue Sky Expansion):** Giá chính thức vượt đỉnh 52 tuần, triệt tiêu hoàn toàn lượng cung kẹp hàng lơ lửng, xác nhận bước vào pha siêu dẫn sóng O'Neil & Minervini.")
+    elif dist_high_52w >= -5.0:
+        summary_parts.append(f"🌟 **Áp Sát Đỉnh 52 Tuần ({dist_high_52w:+.1f}%):** Cổ phiếu đang tích lũy kiểm định ngay dưới đỉnh 52 tuần, dư địa bứt phá bước vào vùng Bầu Trời Xanh rất lớn.")
 
     if regime_status == "RED":
         summary_parts.append("🚨 **Cảnh Báo Thị Trường:** VN-Index đang ở trạng thái **ĐÈN ĐỎ (Rủi ro cao)** với nhiều ngày phân phối, cần tuyệt đối thận trọng khi mở vị thế mới!")
