@@ -1809,24 +1809,75 @@ def main() -> None:
         ])
         with sub_regime:
             st.markdown("### 🚦 Báo Cáo Sức Khỏe Thị Trường VN-Index (Market Regime)")
+
+            # Header Card Đèn Giao Thông & Định Hướng Hành Động
+            b_col = market_regime_info.get("badge_color", "#10B981")
+            vni_c = market_regime_info.get("vni_close", 0.0)
+            vni_chg = market_regime_info.get("vni_change_pct", 0.0)
+            vni_cls = "badge-bull" if vni_chg >= 0 else "badge-bear"
+
             st.markdown(
-                """
+                f"""
+                <div style="background-color: {b_col}18; border: 1.5px solid {b_col}; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <span style="font-size: 1.15rem; font-weight: 800; color: {b_col};">
+                            {market_regime_info.get('label', 'TRẠNG THÁI THỊ TRƯỜNG')}
+                        </span>
+                        <span style="font-size: 0.95rem; color: #F8FAFC;">
+                            VN-Index: <b>{vni_c:,.2f}</b> <span class="{vni_cls}">({vni_chg:+.2f}%)</span> | 
+                            Mức độ rủi ro: <b style="color: {b_col};">{market_regime_info.get('risk_level', 'TRUNG BÌNH')}</b>
+                        </span>
+                    </div>
+                    <div style="color: #CBD5E1; font-size: 0.88rem; margin-top: 8px; line-height: 1.45;">
+                        👉 <b>Chiến Lược Tác Chiến:</b> {market_regime_info.get('action_advice', '')}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            st.markdown(
+                r"""
                 **Hệ thống giám sát vĩ mô William O'Neil & Sức khỏe thị trường:**
-                - **Đếm Ngày Phân Phối (Distribution Days):** Theo dõi số phiên giảm điểm kèm khối lượng lớn trong chuỗi 25 phiên gần nhất.
+                - **Đếm Ngày Phân Phối (Distribution Days):** Theo dõi số phiên giảm điểm ( $\le -0.20\%$ ) kèm khối lượng lớn trong chuỗi 25 phiên gần nhất.
                 - **Tỷ Lệ Độ Rộng Thị Trường (Market Breadth):** % cổ phiếu nằm trên MA20 (ngắn hạn), MA50 (trung hạn) và MA200 (dài hạn).
                 - **Chiến lược phân bổ tài sản:**
-                  * 🟢 **ĐÈN XANH (0–2 Ngày PP):** Thị trường thuận lợi, mở mua 80–100% tỷ trọng danh mục.
-                  * 🟡 **ĐÈN VÀNG (3–4 Ngày PP):** Thị trường phân hóa, chỉ giải ngân 30–50% tỷ trọng vào các cổ phiếu có nền VCP chặt chẽ.
-                  * 🔴 **ĐÈN ĐỎ (≥ 5 Ngày PP):** Áp lực bán tháo lớn, **TẠM DỪNG MUA MỚI**, ưu tiên phòng thủ tiền mặt và quản trị vị thế.
+                  * 🟢 **ĐÈN XANH (0–3 Ngày PP & Độ rộng $\ge 55\%$):** Thị trường thuận lợi, mở mua 80–100% tỷ trọng danh mục.
+                  * 🟡 **ĐÈN VÀNG (4–5 Ngày PP hoặc Độ rộng 35%–55%):** Thị trường phân hóa, chỉ giải ngân 30–50% tỷ trọng vào các cổ phiếu có nền VCP cạn cung.
+                  * 🔴 **ĐÈN ĐỎ ($\ge 6$ Ngày PP hoặc thủng MA50 hoặc Độ rộng $< 35\%$):** Áp lực bán tháo lớn, **TẠM DỪNG MUA MỚI**, ưu tiên phòng thủ tiền mặt và quản trị vị thế.
                 """
             )
-            c_r1, c_r2, c_r3 = st.columns(3)
+            c_r1, c_r2, c_r3, c_r4 = st.columns(4)
             with c_r1:
-                st.metric("Ngày Phân Phối (25P)", f"{market_regime_info.get('dist_days', 0)} ngày")
+                dist_cnt = market_regime_info.get("dist_days_count", market_regime_info.get("dist_days", 0))
+                st.metric("Ngày Phân Phối (25P)", f"{dist_cnt} ngày")
             with c_r2:
-                st.metric("% CP > MA50", f"{market_regime_info.get('above_ma50_pct', 0.0):.1f}%")
+                ma50_pct = market_regime_info.get("pct_above_ma50", market_regime_info.get("above_ma50_pct", 0.0))
+                st.metric("% CP > MA50", f"{ma50_pct:.1f}%")
             with c_r3:
-                st.metric("% CP > MA20", f"{market_regime_info.get('above_ma20_pct', 0.0):.1f}%")
+                ma20_pct = market_regime_info.get("pct_above_ma20", market_regime_info.get("above_ma20_pct", 0.0))
+                st.metric("% CP > MA20", f"{ma20_pct:.1f}%")
+            with c_r4:
+                scanned_cnt = market_regime_info.get("stocks_scanned", market_regime_info.get("total_valid", 100))
+                st.metric("Mẫu Khảo Sát", f"{scanned_cnt} mã CP")
+
+            # Bảng chi tiết các ngày phân phối
+            dist_details = market_regime_info.get("dist_days_details", [])
+            if dist_details:
+                st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+                st.markdown("##### 📋 Chi Tiết Các Ngày Phân Phối Của VN-Index (Trong 25 Phiên Gần Nhất)")
+                df_dist_tbl = pd.DataFrame(dist_details)
+                display_dist_tbl = pd.DataFrame({
+                    "Ngày Phân Phối": df_dist_tbl["date"],
+                    "Cách Đây (Phiên)": df_dist_tbl["bars_ago"].apply(lambda x: f"T-{x}"),
+                    "Điểm Đóng Cửa": df_dist_tbl["close"].apply(lambda x: f"{x:,.2f}"),
+                    "% Giảm Điểm": df_dist_tbl["change_pct"].apply(lambda x: f"{x:+.2f}%"),
+                    "Khối Lượng Khớp": df_dist_tbl["volume"].apply(lambda x: f"{x:,.0f}"),
+                    "Tỷ Lệ Vol vs Phiên Trước": df_dist_tbl["vol_ratio"].apply(lambda x: f"{x:.2f}x"),
+                })
+                st.dataframe(display_dist_tbl, use_container_width=True, hide_index=True)
+            else:
+                st.info("✅ Không có ngày phân phối nào trong chuỗi 25 phiên giao dịch gần nhất.")
 
     with step2_tab:
         tab11, tab3, tab5, tab4, tab7 = st.tabs([
