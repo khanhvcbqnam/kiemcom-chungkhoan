@@ -27,7 +27,7 @@ from src.data_loader import (
     resample_weekly,
     scan_available_symbols,
 )
-from src.early_bottom_scanner import run_early_reversal_screener, DATA_DIR
+from src.early_bottom_scanner import DATA_DIR
 from src.resilient_scanner import (
     ResilientMarketScanner,
     add_to_resilient_watchlist,
@@ -58,6 +58,7 @@ try:
 except Exception:
     pass
 from src.screener import (
+    run_early_reversal_screener,
     run_ma100_ma200_screener,
     run_market_screener,
     run_weekly_foreign_and_demand_screener,

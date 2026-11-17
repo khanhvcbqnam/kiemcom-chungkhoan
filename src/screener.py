@@ -419,7 +419,9 @@ def run_weekly_foreign_and_demand_screener(
     min_foreign_net_billion: float = 0.0,
     min_demand_ratio: float = 1.0,
     as_of_date: Optional[Union[str, pd.Timestamp]] = None,
+    max_scan_stocks: Optional[int] = None,
     progress_callback: Optional[Callable[[int, int, str], None]] = None,
+    **kwargs,
 ) -> pd.DataFrame:
     """
     Bộ lọc chuyên biệt: Cổ phiếu Nước Ngoài Mua Ròng trong tuần & Cầu Chủ Động (Dư Mua - Dư Bán)
@@ -642,7 +644,9 @@ def run_early_reversal_screener(
     min_avg_volume: float = 100_000.0,
     sort_by: str = "Tạo đáy trước & Khối lượng giảm dần",
     as_of_date: Optional[Union[str, pd.Timestamp]] = None,
+    max_scan_stocks: Optional[int] = None,
     progress_callback: Optional[Callable[[int, int, str], None]] = None,
+    **kwargs,
 ) -> pd.DataFrame:
     """
     Quét toàn bộ thư mục dữ liệu FireAnt (.csv, .xlsx và AmiBroker .dat) để tìm và xếp hạng
