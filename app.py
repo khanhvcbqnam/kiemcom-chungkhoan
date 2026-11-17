@@ -51,6 +51,12 @@ from src.portfolio_tracker import (
 )
 from src.relative_strength import calculate_mansfield_rs, load_benchmark_data
 from src.risk_manager import calculate_position_size, suggest_sl_from_vsa, generate_defensive_plan
+import importlib
+import src.screener
+try:
+    importlib.reload(src.screener)
+except Exception:
+    pass
 from src.screener import (
     run_ma100_ma200_screener,
     run_market_screener,
@@ -2303,7 +2309,7 @@ def main() -> None:
             req_vcp = vcp_filter_mode != "Tất cả (Không bắt buộc VCP)"
             allow_tight = vcp_filter_mode == "Đạt chuẩn hoặc Đang co hẹp"
 
-            df_screen = run_market_screener(
+            kw_screen = dict(
                 data_dir=Path(data_dir_input),
                 lookback_signal_bars=int(lookback_bars),
                 min_mansfield_rs=float(min_rs_filter),
@@ -2317,6 +2323,12 @@ def main() -> None:
                 as_of_date=tab3_as_of_str if tab3_as_of_str else None,
                 progress_callback=_update_progress,
             )
+            try:
+                df_screen = run_market_screener(**kw_screen)
+            except TypeError:
+                import src.screener
+                importlib.reload(src.screener)
+                df_screen = src.screener.run_market_screener(**kw_screen)
             progress_bar.empty()
             st.session_state["screener_results"] = df_screen
             st.session_state["screener_scan_key"] = scan_key

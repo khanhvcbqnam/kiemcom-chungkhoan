@@ -176,6 +176,7 @@ def run_market_screener(
     as_of_date: Optional[Union[str, pd.Timestamp]] = None,
     max_symbols: Optional[int] = None,
     progress_callback: Optional[Callable[[int, int, str], None]] = None,
+    **kwargs,
 ) -> pd.DataFrame:
     """
     Quét toàn bộ cổ phiếu trong thư mục D:\\Du lieu FireAnt và trả về bảng tổng hợp các mã thỏa mãn:
@@ -783,6 +784,7 @@ def run_ma100_ma200_screener(
     as_of_date: Optional[Union[str, pd.Timestamp]] = None,
     max_scan_stocks: Optional[int] = None,
     progress_callback: Optional[Callable[[int, int, str], None]] = None,
+    **kwargs,
 ) -> pd.DataFrame:
     """
     Bộ lọc chuyên biệt tìm kiếm các cổ phiếu có Giá Đóng Cửa nằm trên đường MA100 và đường MA200:
