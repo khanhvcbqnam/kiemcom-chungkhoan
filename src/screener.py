@@ -42,6 +42,70 @@ SIGNAL_PRIORITY_MAP = {
 }
 
 
+def _matches_breakout_filter(
+    breakout_filter: str,
+    dist_high_20: float,
+    dist_high_60: float,
+    dist_high_52w: float,
+    is_bo_20: bool,
+    is_bo_60: bool,
+    is_bo_52w: bool,
+) -> bool:
+    """
+    Kiểm tra điều kiện lọc Vị thế Đỉnh:
+    - Vượt Đỉnh 52 Tuần (New 52W High / ATH)
+    - Vượt Đỉnh Quý (New 60-Bar High)
+    - Vượt Đỉnh Tháng (New 20-Bar High)
+    - Tiệm cận Đỉnh 52W (Cách đỉnh <= 5% hoặc <= 10%)
+    - Tiệm cận Đỉnh Quý (Cách đỉnh <= 5%)
+    - Tiệm cận Đỉnh Tháng (Cách đỉnh <= 3%)
+    """
+    if not breakout_filter or str(breakout_filter).strip() in ("Tất cả", "None", ""):
+        return True
+    bf = str(breakout_filter).lower().strip()
+    if "52" in bf and ("vượt" in bf or "new" in bf or "high" in bf) and "tiệm cận" not in bf and "cách" not in bf:
+        return bool(is_bo_52w or dist_high_52w >= 0.0)
+    if ("quý" in bf or "60" in bf) and ("vượt" in bf or "new" in bf) and "tiệm cận" not in bf and "cách" not in bf:
+        return bool(is_bo_60 or dist_high_60 >= 0.0)
+    if ("tháng" in bf or "20" in bf) and ("vượt" in bf or "new" in bf) and "tiệm cận" not in bf and "cách" not in bf:
+        return bool(is_bo_20 or dist_high_20 >= -1.0)
+    if "52" in bf and "5%" in bf:
+        return dist_high_52w >= -5.0
+    if "52" in bf and "10%" in bf:
+        return dist_high_52w >= -10.0
+    if ("quý" in bf or "60" in bf) and "5%" in bf:
+        return dist_high_60 >= -5.0
+    if ("tháng" in bf or "20" in bf) and "3%" in bf:
+        return dist_high_20 >= -3.0
+    return True
+
+
+def _get_peak_tag(
+    dist_high_20: float,
+    dist_high_60: float,
+    dist_high_52w: float,
+    is_bo_20: bool,
+    is_bo_60: bool,
+    is_bo_52w: bool,
+) -> str:
+    """Trả về nhãn hiển thị trực quan vị thế đỉnh của cổ phiếu."""
+    if is_bo_52w or dist_high_52w >= 0.0:
+        return "🔥 Vượt Đỉnh 52W"
+    if is_bo_60 or dist_high_60 >= 0.0:
+        return "🚀 Vượt Đỉnh Quý"
+    if is_bo_20 or dist_high_20 >= -1.0:
+        return "⚡ Vượt Đỉnh Tháng"
+    if dist_high_52w >= -5.0:
+        return "🎯 Tiệm cận 52W (<=5%)"
+    if dist_high_52w >= -10.0:
+        return "🎯 Tiệm cận 52W (<=10%)"
+    if dist_high_60 >= -5.0:
+        return "Tiệm cận Đỉnh Quý (<=5%)"
+    if dist_high_20 >= -3.0:
+        return "Tiệm cận Đỉnh Tháng (<=3%)"
+    return "Dưới Đỉnh"
+
+
 def _resolve_as_of_window(
     benchmark_df: Optional[pd.DataFrame],
     as_of_date: Optional[Union[str, pd.Timestamp]],
@@ -107,6 +171,7 @@ def run_market_screener(
     min_avg_volume: float = 50_000.0,
     sort_mode: str = "signal_and_vol",
     signal_filter: Optional[str] = None,
+    breakout_filter: str = "Tất cả",
     require_above_ma100_ma200: bool = False,
     as_of_date: Optional[Union[str, pd.Timestamp]] = None,
     max_symbols: Optional[int] = None,
@@ -117,8 +182,9 @@ def run_market_screener(
     1. Xuất hiện nến LPS (Sau SOS), No Supply, Test Cung hoặc SOS / Breakout trong 1-3 phiên gần nhất.
     2. Điểm số Mansfield RS nằm trong vùng tích cực (> 0).
     3. Xuất hiện cấu trúc co hẹp VCP với thanh khoản cạn kiệt.
-    4. Tùy chọn lọc cổ phiếu có giá đóng cửa nằm trên cả đường MA100 và MA200 (`require_above_ma100_ma200`).
-    5. Hỗ trợ chọn ngày khai thác quá khứ (`as_of_date`).
+    4. Vị thế vượt đỉnh / tiệm cận đỉnh tháng (20P), đỉnh quý (60P), đỉnh 52 tuần (250P).
+    5. Tùy chọn lọc cổ phiếu có giá đóng cửa nằm trên cả đường MA100 và MA200 (`require_above_ma100_ma200`).
+    6. Hỗ trợ chọn ngày khai thác quá khứ (`as_of_date`).
     """
     symbols_map = scan_available_symbols(data_dir)
     if not symbols_map:
@@ -140,7 +206,7 @@ def run_market_screener(
 
     # Tải dữ liệu chỉ số thị trường chung (VNINDEX) 1 lần duy nhất và tính cửa sổ cắt theo `as_of_date`
     raw_bm = load_benchmark_data(data_dir=data_dir)
-    cutoff_ts, load_bars, benchmark_df = _resolve_as_of_window(raw_bm, as_of_date, base_bars=220)
+    cutoff_ts, load_bars, benchmark_df = _resolve_as_of_window(raw_bm, as_of_date, base_bars=270)
 
     results = []
     total = len(stock_items)
@@ -150,7 +216,7 @@ def run_market_screener(
             progress_callback(idx, total, sym)
 
         df_raw = load_stock_data(path, data_dir=data_dir, max_bars=load_bars, include_orderflow=False)
-        df = _slice_df_as_of(df_raw, cutoff_ts, base_bars=220)
+        df = _slice_df_as_of(df_raw, cutoff_ts, base_bars=270)
         if df is None or len(df) < 55:
             continue
 
@@ -169,21 +235,45 @@ def run_market_screener(
 
         # 1. Tính VSA
         df_vsa = analyze_vsa(df)
+
+        # Lọc theo Vị thế Vượt Đỉnh / Cách Đỉnh Tháng (20P), Quý (60P), 52 Tuần (250P)
+        dist_high_20 = float(df_vsa["dist_high_20_pct"].iloc[-1]) if "dist_high_20_pct" in df_vsa.columns else -99.0
+        dist_high_60 = float(df_vsa["dist_high_60_pct"].iloc[-1]) if "dist_high_60_pct" in df_vsa.columns else -99.0
+        dist_high_52w = float(df_vsa["dist_high_52w_pct"].iloc[-1]) if "dist_high_52w_pct" in df_vsa.columns else -99.0
+        is_bo_20 = bool(df_vsa["is_breakout_20"].iloc[-1]) if "is_breakout_20" in df_vsa.columns else False
+        is_bo_60 = bool(df_vsa["is_breakout_60"].iloc[-1]) if "is_breakout_60" in df_vsa.columns else False
+        is_bo_52w = bool(df_vsa["is_breakout_52w"].iloc[-1]) if "is_breakout_52w" in df_vsa.columns else False
+
+        if not _matches_breakout_filter(
+            breakout_filter, dist_high_20, dist_high_60, dist_high_52w, is_bo_20, is_bo_60, is_bo_52w
+        ):
+            continue
+
         recent_slice = df_vsa.iloc[-lookback_signal_bars:]
         if signal_filter and signal_filter not in ("Tất cả", ""):
             matched_rows = recent_slice[recent_slice["vsa_signal"] == signal_filter]
+            if matched_rows.empty:
+                continue
         else:
             matched_rows = recent_slice[recent_slice["vsa_signal"].isin(TARGET_VSA_SIGNALS)]
-        if matched_rows.empty:
-            continue
+            if matched_rows.empty and (not breakout_filter or breakout_filter in ("Tất cả", "")):
+                continue
 
-        # Lấy tín hiệu VSA gần nhất trong 1-3 phiên
-        latest_sig_row = matched_rows.iloc[-1]
-        vsa_sig_name = str(latest_sig_row["vsa_signal"])
-
-        vsa_sig_date = pd.to_datetime(latest_sig_row["date"]).strftime("%Y-%m-%d")
-        bars_ago = int(len(df_vsa) - 1 - df_vsa.index.get_loc(matched_rows.index[-1]))
-        sig_priority = SIGNAL_PRIORITY_MAP.get(vsa_sig_name, 99)
+        # Lấy tín hiệu VSA gần nhất trong chu kỳ
+        if not matched_rows.empty:
+            latest_sig_row = matched_rows.iloc[-1]
+            vsa_sig_name = str(latest_sig_row["vsa_signal"])
+            vsa_sig_date = pd.to_datetime(latest_sig_row["date"]).strftime("%Y-%m-%d")
+            bars_ago = int(len(df_vsa) - 1 - df_vsa.index.get_loc(matched_rows.index[-1]))
+            sig_priority = SIGNAL_PRIORITY_MAP.get(vsa_sig_name, 99)
+            vsa_label = f"{vsa_sig_name} ({'Hôm nay' if bars_ago == 0 else f'T-{bars_ago}'})"
+        else:
+            last_sig_curr = str(df_vsa["vsa_signal"].iloc[-1])
+            vsa_sig_name = last_sig_curr if last_sig_curr != "" else "—"
+            vsa_sig_date = pd.to_datetime(df_vsa["date"].iloc[-1]).strftime("%Y-%m-%d")
+            bars_ago = 99
+            sig_priority = SIGNAL_PRIORITY_MAP.get(vsa_sig_name, 99)
+            vsa_label = vsa_sig_name
 
         # 2. Tính Mansfield RS
         df_rs = calculate_mansfield_rs(df_vsa, benchmark_df=benchmark_df, data_dir=data_dir)
@@ -220,6 +310,8 @@ def run_market_screener(
             score += 12.0
         elif vsa_sig_name == "SOS / Breakout":
             score += 10.0
+        elif vsa_sig_name in ("Test Spring (Kiểm định)", "Spring (Rũ bỏ đáy)"):
+            score += 11.0
         elif vsa_sig_name in ("Test Cung", "No Supply"):
             score += 8.0
         if is_above_ma100_200:
@@ -227,16 +319,30 @@ def run_market_screener(
         if bool(last_row.get("cvd_bullish_div", False)):
             score += 5.0
 
+        # Thưởng điểm cho vị thế vượt đỉnh / tiệm cận đỉnh
+        if dist_high_52w >= -5.0 or is_bo_52w:
+            score += 5.0
+        elif dist_high_60 >= -3.0 or is_bo_60:
+            score += 3.0
+
+        peak_tag = _get_peak_tag(
+            dist_high_20, dist_high_60, dist_high_52w, is_bo_20, is_bo_60, is_bo_52w
+        )
+
         results.append({
             "Mã CK": sym,
             "Ngày GD": pd.to_datetime(last_row["date"]).strftime("%Y-%m-%d"),
             "Giá Đóng Cửa": round(float(last_row["close"]), 2),
             "% Thay Đổi": round(pct_change, 2),
+            "Vị Thế Đỉnh": peak_tag,
+            "% Cách Đỉnh 52W": round(dist_high_52w, 2),
+            "% Cách Đỉnh Quý (60P)": round(dist_high_60, 2),
+            "% Cách Đỉnh Tháng (20P)": round(dist_high_20, 2),
             "MA100": round(ma100_val, 2),
             "MA200": round(ma200_val, 2),
             "Trên MA100 & MA200": "✅ Có" if is_above_ma100_200 else "❌ Không",
             "Loại Tín Hiệu": vsa_sig_name,
-            "Tín Hiệu VSA (1-3P)": f"{vsa_sig_name} ({'Hôm nay' if bars_ago == 0 else f'T-{bars_ago}'})",
+            "Tín Hiệu VSA (1-3P)": vsa_label,
             "Ngày Tín Hiệu": vsa_sig_date,
             "Khối Lượng GD (CP)": current_vol,
             "Vol Ratio (D1)": round(float(last_vsa_row["vol_ratio"]), 2),
@@ -260,12 +366,26 @@ def run_market_screener(
 
     res_df = pd.DataFrame(results)
 
-    # Sắp xếp mặc định: Theo Tín Hiệu VSA (SOS -> Test Cung -> No Supply, ưu tiên Hôm nay -> T-1 -> T-2)
-    # và Khối Lượng GD (CP) giảm dần
+    # Sắp xếp kết quả theo yêu cầu
     if sort_mode == "signal_and_vol":
         res_df = res_df.sort_values(
             by=["_sig_priority", "_bars_ago", "Khối Lượng GD (CP)", "Vol Ratio (D1)"],
             ascending=[True, True, False, False],
+        )
+    elif sort_mode in ("dist_52w_desc", "Theo % Cách Đỉnh 52W Giảm Dần (Gần đỉnh nhất)"):
+        res_df = res_df.sort_values(
+            by=["% Cách Đỉnh 52W", "Khối Lượng GD (CP)"],
+            ascending=[False, False],
+        )
+    elif sort_mode in ("dist_60_desc", "Theo % Cách Đỉnh Quý Giảm Dần"):
+        res_df = res_df.sort_values(
+            by=["% Cách Đỉnh Quý (60P)", "Khối Lượng GD (CP)"],
+            ascending=[False, False],
+        )
+    elif sort_mode in ("dist_20_desc", "Theo % Cách Đỉnh Tháng Giảm Dần"):
+        res_df = res_df.sort_values(
+            by=["% Cách Đỉnh Tháng (20P)", "Khối Lượng GD (CP)"],
+            ascending=[False, False],
         )
     elif sort_mode == "volume_desc":
         res_df = res_df.sort_values(
@@ -558,6 +678,9 @@ def run_early_reversal_screener(
     if not stock_items:
         stock_items = [(sym, path) for sym, path in symbols_map.items() if sym not in excluded]
 
+    if max_scan_stocks is not None and max_scan_stocks > 0:
+        stock_items = stock_items[:max_scan_stocks]
+
     results = []
     total = len(stock_items)
 
@@ -658,6 +781,7 @@ def run_ma100_ma200_screener(
     min_avg_volume: float = 100_000.0,
     sort_by: str = "Tín Hiệu VSA & Khối Lượng Giảm Dần",
     as_of_date: Optional[Union[str, pd.Timestamp]] = None,
+    max_scan_stocks: Optional[int] = None,
     progress_callback: Optional[Callable[[int, int, str], None]] = None,
 ) -> pd.DataFrame:
     """
@@ -687,6 +811,9 @@ def run_ma100_ma200_screener(
     ]
     if not stock_items:
         stock_items = [(sym, path) for sym, path in symbols_map.items() if sym not in excluded]
+
+    if max_scan_stocks is not None and max_scan_stocks > 0:
+        stock_items = stock_items[:max_scan_stocks]
 
     benchmark_df = load_benchmark_data(data_dir=data_dir)
     cutoff_ts, load_bars, benchmark_df = _resolve_as_of_window(
@@ -743,18 +870,19 @@ def run_ma100_ma200_screener(
         last_vsa_row = df_rs.iloc[-1]
         dist_high_52w = float(last_vsa_row.get("dist_high_52w_pct", -99.0))
         dist_high_60 = float(last_vsa_row.get("dist_high_60_pct", -99.0))
+        dist_high_20 = float(last_vsa_row.get("dist_high_20_pct", -99.0))
         is_bo_52w = bool(last_vsa_row.get("is_breakout_52w", False))
         is_bo_60 = bool(last_vsa_row.get("is_breakout_60", False))
+        is_bo_20 = bool(last_vsa_row.get("is_breakout_20", False))
 
-        if breakout_filter == "🔥 Vượt Đỉnh 52 Tuần (New 52W High)":
-            if not (is_bo_52w or dist_high_52w >= 0.0):
-                continue
-        elif breakout_filter == "🚀 Vượt Đỉnh Quý (New 60-Bar High)":
-            if not (is_bo_60 or dist_high_60 >= 0.0):
-                continue
-        elif breakout_filter == "Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)":
-            if not (dist_high_52w >= -10.0):
-                continue
+        if not _matches_breakout_filter(
+            breakout_filter, dist_high_20, dist_high_60, dist_high_52w, is_bo_20, is_bo_60, is_bo_52w
+        ):
+            continue
+
+        peak_tag = _get_peak_tag(
+            dist_high_20, dist_high_60, dist_high_52w, is_bo_20, is_bo_60, is_bo_52w
+        )
 
         current_vol = round(float(last_vsa_row["volume"]), 0)
         vol_ratio_d1 = round(float(last_vsa_row["vol_ratio"]), 2)
@@ -802,7 +930,10 @@ def run_ma100_ma200_screener(
             "MA200": round(ma200_val, 2),
             "% Trên MA100": round(dist_ma100_pct, 2),
             "% Trên MA200": round(dist_ma200_pct, 2),
+            "Vị Thế Đỉnh": peak_tag,
             "% Cách Đỉnh 52W": round(dist_high_52w, 2),
+            "% Cách Đỉnh Quý (60P)": round(dist_high_60, 2),
+            "% Cách Đỉnh Tháng (20P)": round(dist_high_20, 2),
             "Cấu Trúc Xu Hướng MA": trend_structure,
             "Tín Hiệu VSA (1-3P)": vsa_label,
             "Khối Lượng GD (CP)": current_vol,
@@ -834,6 +965,16 @@ def run_ma100_ma200_screener(
     elif sort_by == "% Cách Đỉnh 52W Giảm Dần":
         res_df = res_df.sort_values(
             by=["% Cách Đỉnh 52W", "Khối Lượng GD (CP)"],
+            ascending=[False, False],
+        )
+    elif sort_by == "% Cách Đỉnh Quý Giảm Dần":
+        res_df = res_df.sort_values(
+            by=["% Cách Đỉnh Quý (60P)", "Khối Lượng GD (CP)"],
+            ascending=[False, False],
+        )
+    elif sort_by == "% Cách Đỉnh Tháng Giảm Dần":
+        res_df = res_df.sort_values(
+            by=["% Cách Đỉnh Tháng (20P)", "Khối Lượng GD (CP)"],
             ascending=[False, False],
         )
     elif sort_by == "Mansfield RS Giảm Dần":

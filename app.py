@@ -2179,8 +2179,8 @@ def main() -> None:
             "#### 🔍 Bộ Lọc Quét Tín Hiệu VSA + VCP + Mansfield RS Toàn Thị Trường (Sắp Xếp Theo Tín Hiệu & Khối Lượng Giảm Dần)"
         )
 
-        f_col_date, f_col1, f_col2, f_col3, f_col4, f_col5, f_col6 = st.columns([1.05, 0.9, 1.05, 1.25, 1.05, 1.0, 0.9])
-        with f_col_date:
+        r1_c1, r1_c2, r1_c3, r1_c4 = st.columns([1.1, 0.9, 1.3, 1.4])
+        with r1_c1:
             tab3_date = st.date_input(
                 "📅 Ngày khai thác (Quá khứ):",
                 value=global_selected_date,
@@ -2190,33 +2190,58 @@ def main() -> None:
                 help="Chọn ngày trong quá khứ để lọc các cổ phiếu xuất hiện tín hiệu VSA/VCP tính đến đúng ngày đó.",
             )
             tab3_as_of_str = "" if tab3_date >= max_avail_date else tab3_date.strftime("%Y-%m-%d")
-        with f_col1:
+        with r1_c2:
             lookback_bars = st.selectbox(
                 "Chu kỳ tín hiệu:",
                 options=[1, 2, 3, 5],
                 index=2,
                 format_func=lambda x: f"{x} phiên gần nhất",
             )
-        with f_col2:
+        with r1_c3:
             signal_type_filter = st.selectbox(
                 "Loại tín hiệu VSA:",
                 options=[
                     "Tất cả",
                     "LPS (Sau SOS)",
                     "SOS / Breakout",
+                    "Test Spring (Kiểm định)",
+                    "Spring (Rũ bỏ đáy)",
                     "Test Cung",
                     "No Supply",
                     "EVR - Hấp thụ cung (Absorption)",
                     "No Demand (Tăng thiếu cầu)",
                     "EVR - Phân phối ngầm (Dumping)",
+                    "Buying Climax (Mua cao trào)",
                 ],
                 index=0,
             )
-        with f_col3:
+        with r1_c4:
+            breakout_filter_tab3 = st.selectbox(
+                "🎯 Vị Thế / Cách Đỉnh (20P/60P/52W):",
+                options=[
+                    "Tất cả",
+                    "🔥 Vượt Đỉnh 52 Tuần (New 52-Week High)",
+                    "🚀 Vượt Đỉnh Quý (New 60-Bar High)",
+                    "⚡ Vượt Đỉnh Tháng (New 20-Bar High)",
+                    "Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 5%)",
+                    "Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)",
+                    "Tiệm Cận Đỉnh Quý (Cách đỉnh <= 5%)",
+                    "Tiệm Cận Đỉnh Tháng (Cách đỉnh <= 3%)",
+                ],
+                index=0,
+                key="tab3_breakout_filter",
+                help="Lọc cổ phiếu đang thiết lập đỉnh cao mới hoặc tiệm cận vùng đỉnh tháng (20P), đỉnh quý (60P), đỉnh 52 tuần (250P / ATH).",
+            )
+
+        r2_c1, r2_c2, r2_c3, r2_c4 = st.columns([1.5, 1.2, 1.1, 0.9])
+        with r2_c1:
             sort_mode_label = st.selectbox(
                 "Sắp xếp kết quả theo:",
                 options=[
                     "Theo Tín Hiệu VSA & Khối Lượng Giảm Dần",
+                    "Theo % Cách Đỉnh 52W Giảm Dần (Gần đỉnh nhất)",
+                    "Theo % Cách Đỉnh Quý Giảm Dần",
+                    "Theo % Cách Đỉnh Tháng Giảm Dần",
                     "Theo Khối Lượng GD (CP) Giảm Dần",
                     "Theo Đột Biến Vol Ratio (D1) Giảm Dần",
                     "Theo Điểm Hội Tụ & RS Giảm Dần",
@@ -2225,12 +2250,15 @@ def main() -> None:
             )
             sort_mode_map = {
                 "Theo Tín Hiệu VSA & Khối Lượng Giảm Dần": "signal_and_vol",
+                "Theo % Cách Đỉnh 52W Giảm Dần (Gần đỉnh nhất)": "dist_52w_desc",
+                "Theo % Cách Đỉnh Quý Giảm Dần": "dist_60_desc",
+                "Theo % Cách Đỉnh Tháng Giảm Dần": "dist_20_desc",
                 "Theo Khối Lượng GD (CP) Giảm Dần": "volume_desc",
                 "Theo Đột Biến Vol Ratio (D1) Giảm Dần": "vol_ratio_desc",
                 "Theo Điểm Hội Tụ & RS Giảm Dần": "score_desc",
             }
             selected_sort_mode = sort_mode_map[sort_mode_label]
-        with f_col4:
+        with r2_c2:
             vcp_filter_mode = st.selectbox(
                 "Cấu trúc VCP:",
                 options=[
@@ -2238,9 +2266,9 @@ def main() -> None:
                     "Chỉ VCP Đạt chuẩn (Vol < 0.6x)",
                     "Tất cả (Không bắt buộc VCP)",
                 ],
-                index=0,
+                index=2 if breakout_filter_tab3 != "Tất cả" else 0,
             )
-        with f_col5:
+        with r2_c3:
             min_vol_filter = st.number_input(
                 "KLGD MA20 tối thiểu:",
                 min_value=0,
@@ -2248,7 +2276,7 @@ def main() -> None:
                 value=100_000,
                 step=50_000,
             )
-        with f_col6:
+        with r2_c4:
             st.markdown("<div style='height: 26px;'></div>", unsafe_allow_html=True)
             run_scan_btn = st.button("🚀 Quét Thị Trường", type="primary", use_container_width=True)
 
@@ -2259,7 +2287,7 @@ def main() -> None:
         )
 
         min_rs_filter = 0.0
-        scan_key = f"{tab3_as_of_str}_{lookback_bars}_{signal_type_filter}_{selected_sort_mode}_{vcp_filter_mode}_{min_vol_filter}_{req_ma100_200}"
+        scan_key = f"{tab3_as_of_str}_{lookback_bars}_{signal_type_filter}_{breakout_filter_tab3}_{selected_sort_mode}_{vcp_filter_mode}_{min_vol_filter}_{req_ma100_200}"
 
         if (
             run_scan_btn
@@ -2284,6 +2312,7 @@ def main() -> None:
                 min_avg_volume=float(min_vol_filter),
                 sort_mode=selected_sort_mode,
                 signal_filter=signal_type_filter,
+                breakout_filter=breakout_filter_tab3,
                 require_above_ma100_ma200=bool(req_ma100_200),
                 as_of_date=tab3_as_of_str if tab3_as_of_str else None,
                 progress_callback=_update_progress,
@@ -2314,6 +2343,29 @@ def main() -> None:
                 hide_index=True,
                 on_select="rerun",
                 selection_mode="single-row",
+                column_config={
+                    "Vị Thế Đỉnh": st.column_config.TextColumn(
+                        "Vị Thế Đỉnh",
+                        help="Nhận diện trực quan vị thế đỉnh của cổ phiếu.",
+                    ),
+                    "% Cách Đỉnh 52W": st.column_config.NumberColumn(
+                        "🎯 % Cách Đỉnh 52W",
+                        format="%+.2f%%",
+                        help="Khoảng cách % so với Đỉnh 52 Tuần (0% là chạm/vượt đỉnh mới).",
+                    ),
+                    "% Cách Đỉnh Quý (60P)": st.column_config.NumberColumn(
+                        "🚀 % Cách Đỉnh Quý",
+                        format="%+.2f%%",
+                        help="Khoảng cách % so với Đỉnh Quý 60 phiên.",
+                    ),
+                    "% Cách Đỉnh Tháng (20P)": st.column_config.NumberColumn(
+                        "⚡ % Cách Đỉnh Tháng",
+                        format="%+.2f%%",
+                        help="Khoảng cách % so với Đỉnh Tháng 20 phiên.",
+                    ),
+                    "% Thay Đổi": st.column_config.NumberColumn("% Thay Đổi", format="%+.2f%%"),
+                    "Khối Lượng GD (CP)": st.column_config.NumberColumn("Khối Lượng GD", format="%d"),
+                },
             )
 
             # Xử lý sự kiện click chọn dòng trên bảng để xem nhanh biểu đồ
@@ -3196,13 +3248,17 @@ def main() -> None:
                 "🎯 Vị Thế Vượt Đỉnh:",
                 options=[
                     "Tất cả",
-                    "🔥 Vượt Đỉnh 52 Tuần (New 52W High)",
+                    "🔥 Vượt Đỉnh 52 Tuần (New 52-Week High)",
                     "🚀 Vượt Đỉnh Quý (New 60-Bar High)",
+                    "⚡ Vượt Đỉnh Tháng (New 20-Bar High)",
+                    "Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 5%)",
                     "Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)",
+                    "Tiệm Cận Đỉnh Quý (Cách đỉnh <= 5%)",
+                    "Tiệm Cận Đỉnh Tháng (Cách đỉnh <= 3%)",
                 ],
                 index=0,
                 key="ma_breakout_filter_sel",
-                help="Lọc cổ phiếu đang thiết lập Đỉnh cao mới 52 tuần (All-Time High / 1-Year High) hoặc Đỉnh Quý 60 phiên.",
+                help="Lọc cổ phiếu đang thiết lập Đỉnh cao mới 52 tuần (All-Time High / 1-Year High), Đỉnh Quý 60 phiên, Đỉnh Tháng 20 phiên hoặc tiệm cận đỉnh.",
             )
 
         ma_c2, ma_c3, ma_c4, ma_c5 = st.columns([1.2, 1.2, 0.9, 0.9])
@@ -3233,6 +3289,8 @@ def main() -> None:
                 options=[
                     "Tín Hiệu VSA & Khối Lượng Giảm Dần",
                     "% Cách Đỉnh 52W Giảm Dần",
+                    "% Cách Đỉnh Quý Giảm Dần",
+                    "% Cách Đỉnh Tháng Giảm Dần",
                     "Khối Lượng GD Giảm Dần",
                     "% Trên MA200 Giảm Dần",
                     "Mansfield RS Giảm Dần",
@@ -3311,10 +3369,24 @@ def main() -> None:
                 on_select="rerun",
                 selection_mode="single-row",
                 column_config={
+                    "Vị Thế Đỉnh": st.column_config.TextColumn(
+                        "Vị Thế Đỉnh",
+                        help="Nhận diện trực quan vị thế đỉnh của cổ phiếu.",
+                    ),
                     "% Cách Đỉnh 52W": st.column_config.NumberColumn(
                         "🎯 % Cách Đỉnh 52W",
                         format="%+.2f%%",
                         help="Khoảng cách % so với Đỉnh 52 Tuần (0% là chạm/vượt đỉnh mới).",
+                    ),
+                    "% Cách Đỉnh Quý (60P)": st.column_config.NumberColumn(
+                        "🚀 % Cách Đỉnh Quý",
+                        format="%+.2f%%",
+                        help="Khoảng cách % so với Đỉnh Quý 60 phiên.",
+                    ),
+                    "% Cách Đỉnh Tháng (20P)": st.column_config.NumberColumn(
+                        "⚡ % Cách Đỉnh Tháng",
+                        format="%+.2f%%",
+                        help="Khoảng cách % so với Đỉnh Tháng 20 phiên.",
                     ),
                     "% Thay Đổi": st.column_config.NumberColumn("% Thay Đổi", format="%+.2f%%"),
                     "% Trên MA100": st.column_config.NumberColumn("% Trên MA100", format="%+.2f%%"),

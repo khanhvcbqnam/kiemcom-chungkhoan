@@ -153,10 +153,10 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | Tên Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Chi Tiết |
 | :--- | :--- | :--- | :--- |
 | `_resolve_as_of_window(data_dir, as_of_date, base_max_bars)` | `data_dir`, `as_of_date: Optional[str]`, `base_max_bars: int` | `Tuple[Optional[pd.Timestamp], Optional[int], Optional[pd.DataFrame]]` | Chuẩn hóa mốc thời gian **Ngày khai thác trong quá khứ (`as_of_date`)**, tự động tính số phiên cần đọc và cắt dữ liệu `VNINDEX` đúng tại ngày được chọn để tái lập chính xác trạng thái thị trường tại phiên đó. |
-| `run_market_screener(...)` | `data_dir`, `lookback_signal_bars=3`, `min_mansfield_rs=0.0`, `require_vcp=True`, `signal_filter="Tất cả"`, `as_of_date=None` | `pd.DataFrame` | **Screener 1 (Hội tụ VSA + VCP + Mansfield RS):** Lọc cổ phiếu xuất hiện tín hiệu VSA (`LPS (Sau SOS)`, `SOS / Breakout`, `Test Cung`, `No Supply`, `EVR - Hấp thụ cung (Absorption)`, hoặc lọc riêng `No Demand (Tăng thiếu cầu)`, `EVR - Phân phối ngầm (Dumping)`) trong 1–3 phiên tính đến `as_of_date`. |
+| `run_market_screener(...)` | `data_dir`, `lookback_signal_bars=3`, `min_mansfield_rs=0.0`, `require_vcp=True`, `signal_filter="Tất cả"`, `breakout_filter="Tất cả"`, `as_of_date=None` | `pd.DataFrame` | **Screener 1 (Hội tụ VSA + VCP + Mansfield RS + Vị Thế Đỉnh):** Lọc cổ phiếu xuất hiện tín hiệu VSA (`LPS`, `SOS`, `Test Spring`, `Spring`, `Test Cung`, `No Supply`, `EVR-A`...) và tích hợp bộ lọc Vị thế đỉnh 8 tùy chọn (Vượt Đỉnh 52W / ATH, Vượt Đỉnh Quý 60P, Vượt Đỉnh Tháng 20P, Tiệm cận đỉnh <= 5%, <= 10%, <= 3%). Hiển thị đầy đủ 3 cột khoảng cách đỉnh: `% Cách Đỉnh 52W`, `% Cách Đỉnh Quý (60P)`, `% Cách Đỉnh Tháng (20P)` và nhãn trực quan `Vị Thế Đỉnh`. |
 | `run_weekly_foreign_and_demand_screener(...)` | `data_dir`, `window_mode="5_sessions"`, `filter_mode="both"`, `sort_by`, `as_of_date=None` | `pd.DataFrame` | **Screener 2 (Khối Ngoại Mua Ròng Tuần & Cầu Chủ Động):** Tổng hợp giá trị/khối lượng Nước ngoài mua ròng và Cầu chủ động ròng (`Đặt Mua - Đặt Bán`) trong tuần tính đến ngày khai thác `as_of_date`. |
 | `run_early_reversal_screener(...)` | `data_dir`, `window=30`, `min_lead_sessions=1`, `require_holds_bottom=True`, `sort_by`, `as_of_date=None` | `pd.DataFrame` | **Screener 3 (Cổ Phiếu Tạo Đáy Trước VN-Index):** Quét toàn bộ thị trường tìm các cổ phiếu tạo đáy trước `VN-Index` (`lead_sessions >= 1`), không thủng lại đáy tính đến ngày khai thác `as_of_date`. |
-| `run_ma100_ma200_screener(...)` | `data_dir`, `filter_condition="both"`, `vsa_filter="Tất cả"`, `breakout_filter="Tất cả"`, `min_avg_volume=100000`, `sort_by`, `as_of_date=None` | `pd.DataFrame` | **Screener 4 (Cổ Phiếu Đóng Cửa Trên Đường MA100 & MA200 & Vượt Đỉnh 52W):** Lọc các cổ phiếu có `Close > MA100` và `Close > MA200` (hoặc Uptrend chuẩn `Giá > MA50 > MA100 > MA200` / vừa Breakout vượt MA100 & MA200). Tích hợp bộ lọc vị thế đỉnh `breakout_filter` (`🔥 Vượt Đỉnh 52 Tuần (New 52W High)`, `🚀 Vượt Đỉnh Quý (New 60-Bar High)`, `Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)`). Bổ sung cột `% Cách Đỉnh 52W` và hỗ trợ sắp xếp theo khoảng cách đỉnh 52 tuần. |
+| `run_ma100_ma200_screener(...)` | `data_dir`, `filter_condition="both"`, `vsa_filter="Tất cả"`, `breakout_filter="Tất cả"`, `min_avg_volume=100000`, `sort_by`, `as_of_date=None`, `max_scan_stocks=None` | `pd.DataFrame` | **Screener 4 (Cổ Phiếu Đóng Cửa Trên Đường MA100 & MA200 & Vượt Đỉnh):** Lọc các cổ phiếu có `Close > MA100` và `Close > MA200` (hoặc Uptrend chuẩn `Giá > MA50 > MA100 > MA200` / vừa Breakout vượt MA100 & MA200). Tích hợp toàn diện bộ lọc vị thế đỉnh `breakout_filter` 8 tùy chọn, hiển thị 3 cột `% Cách Đỉnh 52W`, `% Cách Đỉnh Quý (60P)`, `% Cách Đỉnh Tháng (20P)` và hỗ trợ sắp xếp theo khoảng cách đỉnh. |
 
 ---
 
@@ -788,14 +788,24 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
      * Nút **`🧹 Dọn Dẹp Mã Đã Vi Phạm (Bán Bù)`**: Tự động thanh lọc toàn bộ các mã vi phạm bán bù khỏi danh mục Radar chỉ với 1 click.
      * Nút **`🗑️ Xóa`** từng mã theo mốc neo cụ thể.
 
-12. **Tích Hợp Thông Số Đỉnh 20P/60P/52W, Vùng Bầu Trời Xanh (Blue Sky Expansion) & Bộ Lọc Vị Thế Đỉnh:**
+12. **Tích Hợp Toàn Diện Bộ Lọc Đỉnh 20P/60P/52W & Vùng Bầu Trời Xanh (Blue Sky Expansion):**
    - **Engine Phân tích Định lượng (`src/vsa_engine.py`):**
      * Bổ sung tính toán đỉnh giá cao nhất: `high_20` (Đỉnh tháng), `high_60` (Đỉnh quý), `high_250` (Đỉnh 52 tuần / All-Time High).
      * Bổ sung các trường đo khoảng cách %: `dist_high_20_pct`, `dist_high_60_pct`, `dist_high_52w_pct`.
      * Gắn cờ logic nhận diện Vượt đỉnh: `is_breakout_20` (chạm/vượt đỉnh tháng hoặc cách <= 1%), `is_breakout_60` (bứt phá đỉnh quý), `is_breakout_52w` (vượt đỉnh 52 tuần).
    - **Bộ lọc Screener & Giao diện Bước 2 (`src/screener.py` & `app.py`):**
-     * Nâng cấp `run_ma100_ma200_screener` với tham số `breakout_filter` gồm 4 tùy chọn: `Tất cả`, `🔥 Vượt Đỉnh 52 Tuần (New 52W High)`, `🚀 Vượt Đỉnh Quý (New 60-Bar High)`, `Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)`.
-     * Bổ sung cột dữ liệu **`🎯 % Cách Đỉnh 52W`** định dạng số thực `%+.2f%%` kèm tùy chọn sắp xếp `% Cách Đỉnh 52W Giảm Dần`.
+     * **Tab 3 (Bảng Quét Tín Hiệu VSA - VCP Toàn Thị Trường):** Bổ sung hộp chọn `🎯 Vị Thế / Cách Đỉnh (20P/60P/52W)` với 8 tùy chọn:
+       1. `Tất cả`
+       2. `🔥 Vượt Đỉnh 52 Tuần (New 52-Week High)`
+       3. `🚀 Vượt Đỉnh Quý (New 60-Bar High)`
+       4. `⚡ Vượt Đỉnh Tháng (New 20-Bar High)`
+       5. `Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 5%)`
+       6. `Tiệm Cận Đỉnh 52 Tuần (Cách đỉnh <= 10%)`
+       7. `Tiệm Cận Đỉnh Quý (Cách đỉnh <= 5%)`
+       8. `Tiệm Cận Đỉnh Tháng (Cách đỉnh <= 3%)`
+     * **Tab 7 (Cổ Phiếu Nằm Trên MA100 & MA200):** Đồng bộ hóa đầy đủ 8 tùy chọn lọc vị thế đỉnh tương tự.
+     * **Hiển thị Bảng Dữ Liệu:** Cả 2 bảng Screener đều xuất trực tiếp 3 cột khoảng cách: **`🎯 % Cách Đỉnh 52W`**, **`🚀 % Cách Đỉnh Quý`**, **`⚡ % Cách Đỉnh Tháng`** định dạng số thực `%+.2f%%` cùng nhãn trực quan **`Vị Thế Đỉnh`**.
+     * **Tùy chọn Sắp xếp:** Hỗ trợ sắp xếp theo `% Cách Đỉnh 52W Giảm Dần (Gần đỉnh nhất)`, `% Cách Đỉnh Quý Giảm Dần`, `% Cách Đỉnh Tháng Giảm Dần`.
    - **Chấm điểm Confluence Score & Nhận định Tự động (`src/signal_generator.py`):**
      * Bổ sung tiêu chuẩn thứ 6 trong checklist: **`6. Vị Thế Đỉnh 52W (Blue Sky)`**, thưởng tối đa **+5 điểm** cho cổ phiếu vượt đỉnh 52 tuần hoặc tiệm cận đỉnh.
      * Tự động sinh nhận định chuyên gia tôn vinh **Vùng Bầu Trời Xanh (Blue Sky Expansion)** khi giá chính thức vượt đỉnh cao nhất 1 năm qua.
