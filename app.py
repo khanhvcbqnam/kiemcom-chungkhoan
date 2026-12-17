@@ -12,8 +12,11 @@ import streamlit as st
 from config import (
     DATA_DIR,
     DEFAULT_BENCHMARK,
+    IS_LOCAL_DATA,
     VSA_SIGNAL_CONFIG,
+    get_gdrive_eod_file_id,
 )
+from src.cloud_sync import ensure_cloud_eod
 from src.backtest_engine import (
     aggregate_backtest_metrics,
     backtest_single_symbol,
@@ -1579,6 +1582,12 @@ def render_risk_management_tool(
 # CHƯƠNG TRÌNH CHÍNH (MAIN APPLICATION)
 # ==============================================================================
 def main() -> None:
+    if not IS_LOCAL_DATA:
+        cloud_file_id = get_gdrive_eod_file_id()
+        cloud_res = ensure_cloud_eod(DATA_DIR, cloud_file_id)
+        if cloud_res.get("status") in ("missing_file_id", "error"):
+            st.warning(f"☁️ Chế độ Cloud: {cloud_res.get('error', 'Không thể đồng bộ dữ liệu EOD từ Google Drive.')}")
+
     latest_system_date_str = dt.date.today().strftime("%Y-%m-%d")
     latest_system_date_ts = pd.to_datetime("today")
     if "selected_symbol" not in st.session_state:
@@ -1619,6 +1628,17 @@ def main() -> None:
                 st.rerun()
         with col_ref2:
             st.caption("Bấm khi FireAnt vừa cập nhật EOD")
+
+        if not IS_LOCAL_DATA:
+            if st.button(
+                "🔄 Cập nhật dữ liệu Drive",
+                help="Tải lại file eod_latest.zip mới nhất từ Google Drive về môi trường Cloud",
+                use_container_width=True,
+            ):
+                ensure_cloud_eod.clear()
+                st.cache_data.clear()
+                st.toast("Đang tải lại dữ liệu EOD từ Google Drive...", icon="☁️")
+                st.rerun()
 
         symbols_map = cached_scan_symbols(data_dir_input)
         all_symbols = list(symbols_map.keys())

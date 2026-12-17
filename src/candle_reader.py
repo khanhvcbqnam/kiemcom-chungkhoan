@@ -452,6 +452,10 @@ def analyze_single_candle(
     vsa_short = str(row.get("vsa_short", ""))
     vsa_desc = str(row.get("vsa_desc", ""))
 
+    # Intraday Guard: nếu vol_ratio < 0.25 cho nhãn cần xác nhận cạn cung
+    if vol_ratio < 0.25 and vsa_short in ("LPS", "NS", "TEST") and "[Chờ chốt phiên]" not in vsa_signal:
+        vsa_signal = f"{vsa_signal} [Chờ chốt phiên]" if vsa_signal else f"{vsa_short} [Chờ chốt phiên]"
+
     pct_change = ((c - c_prev) / max(c_prev, 1e-4)) * 100.0
 
     # Gán nhãn VSA bổ trợ nếu nến tăng kịch trần biên độ rộng

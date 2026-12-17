@@ -305,7 +305,14 @@ def generate_stock_recommendation(
     regime_status = market_regime.get("status", "GREEN") if market_regime else "GREEN"
     has_nd = ("No Demand (Tăng thiếu cầu)" in recent_vsa_signals) or (latest_vsa == "No Demand (Tăng thiếu cầu)")
 
-    if curr_close < ma200 * 0.92 and current_rs < -4.0:
+    is_breakdown_52w = bool(last_row.get("is_breakdown_52w", False))
+    range_pos_52w = float(last_row.get("range_pos_52w", 50.0) or 50.0)
+
+    if is_breakdown_52w:
+        action = "BÁN"
+        action_badge = "🔴 BÁN / ĐỨNG NGOÀI (GÃY ĐÁY 52W)"
+        action_color = "#EF4444"
+    elif curr_close < ma200 * 0.92 and current_rs < -4.0:
         action = "BÁN"
         action_badge = "🔴 BÁN / ĐỨNG NGOÀI"
         action_color = "#EF4444"
@@ -349,11 +356,11 @@ def generate_stock_recommendation(
     sl_pct = round(float(sl_dict.get("sl_pct", 5.0)), 2)
     sl_ref_type = str(sl_dict.get("reference_type", "Đáy kỹ thuật"))
 
-    # TP1 theo tỷ lệ Risk/Reward 1:2
-    risk_unit = max(0.05, entry_price - sl_price)
+    # TP1 theo tỷ lệ Risk/Reward 1:2 tính trực tiếp trên entry_price
+    risk_unit = max(entry_price - sl_price, 0.01)
     tp1_price = round(entry_price + 2.0 * risk_unit, 2)
     tp1_pct = round(((tp1_price - entry_price) / max(entry_price, 1e-4)) * 100.0, 2)
-    rr_ratio = round(tp1_pct / max(sl_pct, 0.1), 1)
+    rr_ratio = round(abs(tp1_price - entry_price) / risk_unit, 1)
 
     # =========================================================================
     # TỰ ĐỘNG SINH ĐOẠN VĂN BẢN TÓM TẮT NHẬN ĐỊNH BẰNG TIẾNG VIỆT

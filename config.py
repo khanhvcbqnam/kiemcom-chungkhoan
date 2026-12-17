@@ -1,12 +1,35 @@
+import os
+import tempfile
 from pathlib import Path
 
 # ==============================================================================
-# CẤU HÌNH ĐƯỜNG DẪN DỮ LIỆU FIREANT
+# CẤU HÌNH ĐƯỜNG DẪN DỮ LIỆU FIREANT (HỖ TRỢ LOCAL & STREAMLIT CLOUD)
 # ==============================================================================
-DATA_DIR = Path(r"D:\Du lieu FireAnt")
+LOCAL_DATA_DIR = Path(r"D:\Du lieu FireAnt")
+IS_LOCAL_DATA = LOCAL_DATA_DIR.exists() and LOCAL_DATA_DIR.is_dir()
+CLOUD_EOD_DIR = Path(os.getenv("CLOUD_EOD_DIR", str(Path(tempfile.gettempdir()) / "fireant_eod")))
+
+DATA_DIR = LOCAL_DATA_DIR if IS_LOCAL_DATA else CLOUD_EOD_DIR
 
 # Thư mục EOD mặc định của FireAnt MetaKit / AmiBroker (nếu không dùng CSV/XLSX rời)
 AMIBROKER_EOD_DIR = DATA_DIR / "AmiBroker" / "EOD"
+
+
+def get_gdrive_eod_file_id() -> str:
+    """Đọc GDRIVE_EOD_FILE_ID từ biến môi trường hoặc st.secrets (cho Streamlit Cloud)."""
+    env_id = os.getenv("GDRIVE_EOD_FILE_ID", "").strip()
+    if env_id:
+        return env_id
+    try:
+        import streamlit as st
+        if "GDRIVE_EOD_FILE_ID" in st.secrets:
+            return str(st.secrets["GDRIVE_EOD_FILE_ID"]).strip()
+    except Exception:
+        pass
+    return ""
+
+
+GDRIVE_EOD_FILE_ID = get_gdrive_eod_file_id()
 
 # Mã chỉ số tham chiếu mặc định để tính Mansfield Relative Strength (RS)
 DEFAULT_BENCHMARK = "VNINDEX"

@@ -279,12 +279,24 @@ class QuantDiagnostician(BaseAgent):
         high_20 = float(last_row.get("high_20", 0.0) or 0.0)
         high_60 = float(last_row.get("high_60", rolling_high_60) or 0.0)
         high_250 = float(last_row.get("high_250", 0.0) or 0.0)
+        low_250 = float(last_row.get("low_250", 0.0) or 0.0)
         dist_high_20_pct = float(last_row.get("dist_high_20_pct", 0.0) or 0.0)
         dist_high_60_pct = float(last_row.get("dist_high_60_pct", dist_to_h60_pct) or 0.0)
         dist_high_52w_pct = float(last_row.get("dist_high_52w_pct", 0.0) or 0.0)
+        dist_low_52w_pct = float(last_row.get("dist_low_52w_pct", 0.0) or 0.0)
+        range_pos_52w = float(last_row.get("range_pos_52w", 50.0) or 50.0)
         is_breakout_20 = bool(last_row.get("is_breakout_20", False))
         is_breakout_60 = bool(last_row.get("is_breakout_60", False))
         is_breakout_52w = bool(last_row.get("is_breakout_52w", False))
+        is_breakdown_52w = bool(last_row.get("is_breakdown_52w", False))
+
+        # Bộ quy tắc 3-Check Cạn Cung & Phiếu Phủ Quyết (Veto Rule)
+        supply_3check: Dict[str, Any] = {}
+        try:
+            from src.vsa_engine import evaluate_supply_exhaustion_3check
+            supply_3check = evaluate_supply_exhaustion_3check(work_df, lookback=15)
+        except Exception:
+            supply_3check = {}
 
         # Định lượng cấu trúc Tạo Đáy 2 Sớm (Higher Low Divergence vs VN-Index)
         is_higher_low = False
@@ -325,12 +337,16 @@ class QuantDiagnostician(BaseAgent):
             "high_20": round(high_20, 2),
             "high_60": round(high_60, 2),
             "high_52w": round(high_250, 2),
+            "low_52w": round(low_250, 2),
             "dist_high_20_pct": round(dist_high_20_pct, 2),
             "dist_high_60_pct": round(dist_high_60_pct, 2),
             "dist_high_52w_pct": round(dist_high_52w_pct, 2),
+            "dist_low_52w_pct": round(dist_low_52w_pct, 2),
+            "range_pos_52w": round(range_pos_52w, 1),
             "is_breakout_20": is_breakout_20,
             "is_breakout_60": is_breakout_60,
             "is_breakout_52w": is_breakout_52w,
+            "is_breakdown_52w": is_breakdown_52w,
             "foreign_net_val_cum_period": round(foreign_net_val_period, 0),
             "foreign_net_val_billion": foreign_val_billion,
             "foreign_net_vol_shares": fn_shares,
@@ -407,18 +423,19 @@ class QuantDiagnostician(BaseAgent):
         # 7. RISK METRICS & THAM SỐ GIAO DỊCH ĐỒNG BỘ VỚI RISK MANAGER & UI
         # ---------------------------------------------------------------------
         sl_dict = suggest_sl_from_vsa(work_df, entry_price=current_price, max_sl_pct=8.0)
+        # Unified Parameter Protocol: Khóa cứng R:R theo entry_price
         suggested_sl = round(float(sl_dict.get("suggested_sl", current_price * 0.95)), 2)
         sl_pct = round(float(sl_dict.get("sl_pct", 5.0)), 2)
-        risk_unit = max(0.05, current_price - suggested_sl)
-        tp1_price = round(current_price + 2.0 * risk_unit, 2)
+        risk = max(current_price - suggested_sl, 0.01)
+        tp1_price = round(current_price + 2.0 * risk, 2)
         tp1_pct = round(((tp1_price - current_price) / max(current_price, 1e-4)) * 100.0, 2)
-        tp2_price = round(current_price + 3.0 * risk_unit, 2)
+        tp2_price = round(current_price + 3.0 * risk, 2)
         tp2_pct = round(((tp2_price - current_price) / max(current_price, 1e-4)) * 100.0, 2)
-        rr_tp1 = round(abs(tp1_price - current_price) / max(abs(current_price - suggested_sl), 0.01), 1)
-        rr_tp2 = round(abs(tp2_price - current_price) / max(abs(current_price - suggested_sl), 0.01), 1)
+        rr_tp1 = round(abs(tp1_price - current_price) / risk, 1)
+        rr_tp2 = round(abs(tp2_price - current_price) / risk, 1)
         rr_ratio = rr_tp1
 
-        buy_zone_high = round(current_price, 2)
+        buy_zone_high = round(current_price * 0.995, 2)
         buy_zone_low = max(round(suggested_sl + 0.1, 2), round(current_price * 0.985, 2))
         if buy_zone_low > buy_zone_high:
             buy_zone_low = round(min(buy_zone_high, suggested_sl + max(0.01, (buy_zone_high - suggested_sl) * 0.5)), 2)
@@ -430,7 +447,7 @@ class QuantDiagnostician(BaseAgent):
             "buy_zone": f"{buy_zone_low:,.2f} – {buy_zone_high:,.2f}",
             "suggested_sl": suggested_sl,
             "sl_pct": sl_pct,
-            "risk_unit": round(risk_unit, 2),
+            "risk_unit": round(risk, 2),
             "tp1_price": tp1_price,
             "tp1_pct": tp1_pct,
             "tp2_price": tp2_price,
@@ -463,6 +480,21 @@ class QuantDiagnostician(BaseAgent):
                 current_rec=ui_action,
                 risk_metrics=risk_metrics,
             )
+            # Đồng bộ Buy Zone với Next-Session Action Triggers (không chạm ngay close_now khi chờ xác nhận)
+            pb_t = next_session_triggers.get("pullback_trigger", {})
+            bo_t = next_session_triggers.get("breakout_trigger", {})
+            if not next_session_triggers.get("is_defensive", False):
+                z_lo = pb_t.get("zone_low")
+                z_hi = pb_t.get("zone_high")
+                if z_lo is not None and z_hi is not None and float(z_hi) < current_price:
+                    bz_lo = max(round(suggested_sl + 0.1, 2), round(float(z_lo), 2))
+                    bz_hi = round(float(z_hi), 2)
+                    if bz_lo <= bz_hi < current_price:
+                        risk_metrics["buy_zone_low"] = bz_lo
+                        risk_metrics["buy_zone_high"] = bz_hi
+                        risk_metrics["buy_zone"] = f"{bz_lo:,.2f} – {bz_hi:,.2f}"
+                elif bo_t.get("price") and float(bo_t["price"]) > current_price:
+                    risk_metrics["breakout_trigger_price"] = round(float(bo_t["price"]), 2)
         except Exception:
             pass
 
@@ -482,6 +514,7 @@ class QuantDiagnostician(BaseAgent):
             "ui_action": ui_action,
             "is_higher_low": is_higher_low,
             "is_hl_divergence": is_hl_divergence,
+            "supply_exhaustion_3check": supply_3check,
             "next_session_triggers": next_session_triggers,
         }
 

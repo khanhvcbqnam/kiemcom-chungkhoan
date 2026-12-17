@@ -34,7 +34,7 @@ from src.signal_generator import (
     generate_next_session_triggers,
     generate_stock_recommendation,
 )
-from src.vsa_engine import analyze_vsa, detect_vcp_multi_stage
+from src.vsa_engine import analyze_vsa, detect_vcp_multi_stage, evaluate_supply_exhaustion_3check
 from src.watchlist_manager import get_watchlist
 
 logger = logging.getLogger(__name__)
@@ -55,16 +55,18 @@ POSITIVE_VSA_KEYWORDS = (
 
 def _has_veto_bar(df_vsa: pd.DataFrame, lookback: int = 5) -> bool:
     """
-    Veto Rule: Loại bỏ ngay nếu trong `lookback` phiên gần nhất có phiên giảm mạnh (<= -2.5%),
-    đóng cửa sát đáy (<= 25%) kèm Vol > 1.0x MA20.
+    Veto Rule (Single Source of Truth từ vsa_engine.evaluate_supply_exhaustion_3check):
+    Loại bỏ ngay nếu có phiên giảm mạnh (<= -2.5%), đóng cửa sát đáy (<= 25%) kèm Vol > 1.0x MA20.
     """
     if df_vsa is None or len(df_vsa) < 2:
         return False
-
+    res_3check = evaluate_supply_exhaustion_3check(df_vsa, lookback=max(lookback, 15))
+    if res_3check.get("veto_triggered", False):
+        return True
+    # Fallback kiểm tra trực tiếp 5 phiên gần nhất nếu chuỗi ngắn
     work = df_vsa.copy()
     work["_pct"] = work["close"].pct_change() * 100.0
-    sub = work.tail(lookback)
-    for _, r in sub.iterrows():
+    for _, r in work.tail(lookback).iterrows():
         pct = float(r.get("_pct", 0.0) or 0.0)
         c_pos = float(r.get("close_pos", 0.5) or 0.5)
         if c_pos > 1.0:
@@ -85,6 +87,8 @@ def _detect_local_gdrive_root() -> Optional[Path]:
     candidates.extend([
         Path(r"G:\My Drive"),
         Path(r"G:\Drive của tôi"),
+        Path(r"Z:\My Drive"),
+        Path(r"Z:\Drive của tôi"),
         Path.home() / "Google Drive",
         Path.home() / "My Drive",
     ])
@@ -93,6 +97,13 @@ def _detect_local_gdrive_root() -> Optional[Path]:
         try:
             if p.exists() and p.is_dir():
                 return p
+        except Exception:
+            continue
+
+    for drv in (Path("Z:\\"), Path("G:\\")):
+        try:
+            if (drv / "Du_Lieu_Chung_Khoan_Hang_Ngay").is_dir():
+                return drv
         except Exception:
             continue
     return None
@@ -221,6 +232,11 @@ def auto_select_top_candidates(
             d1 = analyze_orderflow(d1)
             vcp_info = detect_vcp_multi_stage(d1)
 
+            # TẦNG 1C: Chặn cứng 52W Breakdown Veto
+            is_bd_52w = bool(d1["is_breakdown_52w"].iloc[-1]) if "is_breakdown_52w" in d1.columns else False
+            if is_bd_52w:
+                continue
+
             # TẦNG 2: Mansfield RS > 0 VÀ (Higher Low == True hoặc Close > MA50)
             rs_now = float(d1["mansfield_rs"].iloc[-1]) if "mansfield_rs" in d1.columns else 0.0
             if rs_now <= 0.0:
@@ -234,6 +250,15 @@ def auto_select_top_candidates(
             is_hl = bool(is_hl_div or ResilientMarketScanner.check_higher_low(d1, lookback=40))
 
             if not (is_hl or is_above_ma50):
+                continue
+
+            # Range Position 52W [0%, 25%]: Siết chặt điều kiện (bắt buộc Higher Low + SOS + Close > MA50)
+            range_pos_52w = float(d1["range_pos_52w"].iloc[-1]) if "range_pos_52w" in d1.columns else 50.0
+            has_recent_sos = any(
+                "SOS" in str(r.get("vsa_short", "") or "").upper() or "SOS" in str(r.get("vsa_signal", "") or "").upper()
+                for _, r in d1.tail(5).iterrows()
+            )
+            if range_pos_52w <= 25.0 and not (is_hl and has_recent_sos and is_above_ma50):
                 continue
 
             # TẦNG 3A: Tín hiệu VSA tích cực trong 3 phiên gần nhất
@@ -335,13 +360,19 @@ def _build_portfolio_action_rows(
         agent_rec = str(b_item.get("recommendation", "")).upper()
 
         has_veto = False
+        is_52w_broken = False
         try:
-            sdf = load_stock_data(sym, data_dir=data_dir, max_bars=60, include_orderflow=False)
+            sdf = load_stock_data(sym, data_dir=data_dir, max_bars=260, include_orderflow=False)
             if sdf is not None and not sdf.empty:
                 if as_of_date:
                     sdf = sdf[sdf["date"] <= pd.to_datetime(as_of_date)]
                 if len(sdf) >= 5:
-                    has_veto = _has_veto_bar(analyze_vsa(sdf), lookback=5)
+                    sdf_vsa = analyze_vsa(sdf)
+                    has_veto = _has_veto_bar(sdf_vsa, lookback=5)
+                    is_bd_col = bool(sdf_vsa["is_breakdown_52w"].iloc[-1]) if "is_breakdown_52w" in sdf_vsa.columns else False
+                    ma200_v = float(sdf_vsa["ma200"].iloc[-1]) if "ma200" in sdf_vsa.columns and pd.notna(sdf_vsa["ma200"].iloc[-1]) else 0.0
+                    dist_l52 = float(sdf_vsa["dist_low_52w_pct"].iloc[-1]) if "dist_low_52w_pct" in sdf_vsa.columns else 99.0
+                    is_52w_broken = bool(is_bd_col or (ma200_v > 0 and cur_p < ma200_v and dist_l52 < 3.0))
         except Exception:
             has_veto = False
 
@@ -353,6 +384,9 @@ def _build_portfolio_action_rows(
             action_cmd = "⚠️ CẢNH BÁO KHÔNG MUA THÊM / HẠ TỶ TRỌNG"
         else:
             action_cmd = "🟡 NẮM GIỮ & THEO DÕI (Chặn lỗ tại SL)"
+
+        if is_52w_broken:
+            action_cmd = f"{action_cmd} [CẢNH BÁO GÃY KÊNH 52W/MA200 - KHÔNG TRUNG BÌNH GIÁ XUỐNG]"
 
         rows.append({
             "symbol": sym,

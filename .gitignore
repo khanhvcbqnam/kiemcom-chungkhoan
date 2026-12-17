@@ -1,5 +1,6 @@
 # Python cache & bytecode
 __pycache__/
+*.pyc
 *.py[cod]
 *$py.class
 *.so
@@ -13,6 +14,11 @@ venv/
 # Binary tools (Cloudflare binary)
 tools/cloudflared.exe
 tools/
+
+# Local scripts & generated outputs
+*.bat
+exports/
+reports/
 
 # OS temporary files
 .DS_Store

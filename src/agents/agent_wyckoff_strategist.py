@@ -334,15 +334,45 @@ class WyckoffStrategist(BaseAgent):
         )
 
         # RÀNG BUỘC ĐỊNH VỊ CHU TRÌNH WYCKOFF CHUẨN XÁC:
+        supply_3check = facts.get("supply_exhaustion_3check", {}) or {}
+        p_base_low = float(supply_3check.get("p_base_low", 0.0) or 0.0)
+        veto_triggered = bool(supply_3check.get("veto_triggered", False))
+        if not veto_triggered and shocks:
+            for s in shocks:
+                if (
+                    float(s.get("pct_change", 0.0) or 0.0) <= -2.5
+                    and float(s.get("close_pos", 0.5) or 0.5) <= 0.25
+                    and float(s.get("vol_ratio", 0.0) or 0.0) > 1.0
+                ):
+                    veto_triggered = True
+                    break
+
+        is_failed_spring = bool(
+            latest_spring
+            and spring_low > 0
+            and close_now < spring_low
+            and (p_base_low <= 0 or close_now < p_base_low)
+        )
+
         # 1. Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown)
-        if latest_spring and (close_now < spring_low or (close_now < ma20 and close_now < ma50)):
+        # CHỈ kích hoạt khi close_now < spring_low VÀ close_now < P_base (tuyệt đối không chỉ vì dưới MA20)
+        if is_failed_spring:
             bullish_points.append(
                 "⚠️ **Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown):** "
                 "Cổ phiếu xuất hiện nhịp nhúng Spring nhưng lực cầu đỡ giá không duy trì được, "
-                "giá đã bị bán xuyên thủng vùng đáy hỗ trợ và đánh mất toàn bộ các mốc MA ngắn hạn. "
+                "giá đã bị bán xuyên thủng cả đáy Spring lẫn đáy Selling Climax (P_base). "
                 "Cấu trúc tích lũy bị phá vỡ, chuyển sang pha thoái lui tìm đáy cân bằng mới."
             )
-        # 2. Cảnh báo Nhịp thoái lui kiểm định thất bại (Post-SOS Breakdown)
+        # 2. VETO RULE OVERRIDE: Ép trạng thái về Tái kiểm định cung (Bước 3)
+        elif veto_triggered:
+            veto_dates_str = ", ".join(supply_3check.get("veto_dates", []) or [])
+            veto_dt_note = f" (phiên {veto_dates_str})" if veto_dates_str else ""
+            bullish_points.append(
+                f"⚠️ **Tái kiểm định cung (Bước 3 - Veto Rule Triggered):** Xuất hiện phiên bán tháo mạnh{veto_dt_note} "
+                f"(giảm <= -2.5%, đóng cửa sát đáy <= 25%, Vol > 1.0x MA20) sau đáy hấp thụ, phủ quyết trạng thái cạn cung. "
+                f"Cổ phiếu buộc phải quay lại quá trình tái kiểm định nguồn cung trước khi xem xét bứt phá."
+            )
+        # 3. Cảnh báo Nhịp thoái lui kiểm định thất bại (Post-SOS Breakdown)
         elif latest_sos and sos_bars_ago > 5 and close_now < ma20:
             bullish_points.append(
                 "🎯 **Định vị Chu trình:** Nhịp thoái lui kiểm định thất bại / Gãy kênh hỗ trợ ngắn hạn (Post-SOS Breakdown). "
@@ -377,7 +407,7 @@ class WyckoffStrategist(BaseAgent):
                 "Cổ phiếu đã đánh mất xung lực của nến SOS trước đó và cần tái tích lũy lại nền giá mới."
             )
         elif "TEST-SP" in recent_codes_3 or any("Test Spring" in s for s in recent_sigs_3):
-            if (spring_low <= 0 or close_now >= spring_low) and not (close_now < ma20 and close_now < ma50):
+            if not is_failed_spring:
                 bullish_points.append(
                     "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Kiểm định sau Spring (Test Spring)** "
                     "- nến nén biên độ hẹp với thanh khoản cạn kiệt kiểm tra lại vùng rũ đáy, xác nhận áp lực cung trôi nổi đã được triệt tiêu hoàn toàn."
@@ -386,11 +416,11 @@ class WyckoffStrategist(BaseAgent):
                 bullish_points.append(
                     "⚠️ **Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown):** "
                     "Cổ phiếu xuất hiện nhịp nhúng Spring nhưng lực cầu đỡ giá không duy trì được, "
-                    "giá đã bị bán xuyên thủng vùng đáy hỗ trợ và đánh mất toàn bộ các mốc MA ngắn hạn. "
+                    "giá đã bị bán xuyên thủng cả đáy Spring lẫn đáy Selling Climax (P_base). "
                     "Cấu trúc tích lũy bị phá vỡ, chuyển sang pha thoái lui tìm đáy cân bằng mới."
                 )
         elif "SPRING" in recent_codes_3 or any("Spring" in s for s in recent_sigs_3):
-            if (spring_low <= 0 or close_now >= spring_low) and not (close_now < ma20 and close_now < ma50):
+            if not is_failed_spring:
                 bullish_points.append(
                     "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Rũ cung đáy (Spring / Shakeout)** "
                     "- hành động nhúng thủng hỗ trợ bẫy phe bán rồi rút chân quyết liệt, báo hiệu giai đoạn gom hàng cuối cùng của Smart Money."
@@ -399,7 +429,7 @@ class WyckoffStrategist(BaseAgent):
                 bullish_points.append(
                     "⚠️ **Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown):** "
                     "Cổ phiếu xuất hiện nhịp nhúng Spring nhưng lực cầu đỡ giá không duy trì được, "
-                    "giá đã bị bán xuyên thủng vùng đáy hỗ trợ và đánh mất toàn bộ các mốc MA ngắn hạn. "
+                    "giá đã bị bán xuyên thủng cả đáy Spring lẫn đáy Selling Climax (P_base). "
                     "Cấu trúc tích lũy bị phá vỡ, chuyển sang pha thoái lui tìm đáy cân bằng mới."
                 )
         elif any(c in ("TEST", "NS") for c in recent_codes_3):
@@ -412,6 +442,18 @@ class WyckoffStrategist(BaseAgent):
                 "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Hấp thụ cung nền giá (EVR-A)** "
                 "- dòng tiền lớn âm thầm gom hàng hấp thụ toàn bộ áp lực bán tại vùng cản/nền tích lũy."
             )
+
+        # STATE OVERRIDE BẮT BUỘC KHI VETO RULE KÍCH HOẠT:
+        # Loại bỏ hoàn toàn các câu nhận định "Cạn cung / Sẵn sàng bứt phá / Thu gom chặt chẽ"
+        if veto_triggered:
+            override_blockers = ("cạn cung", "sẵn sàng bứt phá", "thu gom chặt chẽ", "kiệt cung", "lực bán suy kiệt")
+            cleaned_bullish = []
+            for bp in bullish_points:
+                bp_low = bp.lower()
+                if "veto rule triggered" not in bp_low and any(b in bp_low for b in override_blockers):
+                    continue
+                cleaned_bullish.append(bp)
+            bullish_points = cleaned_bullish
 
         bullish_text = "\n".join(f"- {p}" for p in bullish_points)
 

@@ -107,23 +107,32 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     rolling_high_60 = out["high"].rolling(window=60, min_periods=10).max()
     out["rolling_high_60"] = rolling_high_60
 
-    # 4. Tính toán Đỉnh Tháng (20P), Đỉnh Quý (60P), Đỉnh 52 Tuần (250P) & Khoảng cách %
+    # 4. Tính toán Đỉnh/Đáy Tháng (20P), Quý (60P), 52 Tuần (250P) & Range Position 52W
     high_20 = out["high"].rolling(window=20, min_periods=5).max()
     high_60 = rolling_high_60
     high_250 = out["high"].rolling(window=250, min_periods=30).max()
-    
+    low_250 = out["low"].rolling(window=250, min_periods=30).min()
+
     out["high_20"] = high_20
     out["high_60"] = high_60
     out["high_250"] = high_250
+    out["low_250"] = low_250
 
     safe_h20 = np.maximum(high_20.to_numpy(dtype=float), 1e-4)
     safe_h60 = np.maximum(high_60.to_numpy(dtype=float), 1e-4)
     safe_h250 = np.maximum(high_250.to_numpy(dtype=float), 1e-4)
+    safe_l250 = np.maximum(low_250.to_numpy(dtype=float), 1e-4)
     c_arr = out["close"].to_numpy(dtype=float)
 
     out["dist_high_20_pct"] = ((c_arr - safe_h20) / safe_h20) * 100.0
     out["dist_high_60_pct"] = ((c_arr - safe_h60) / safe_h60) * 100.0
     out["dist_high_52w_pct"] = ((c_arr - safe_h250) / safe_h250) * 100.0
+    out["dist_low_52w_pct"] = ((c_arr - safe_l250) / safe_l250) * 100.0
+    out["range_pos_52w"] = np.clip(
+        ((c_arr - safe_l250) / np.maximum(safe_h250 - safe_l250, 1e-6)) * 100.0,
+        0.0,
+        100.0,
+    )
 
     # Gắn cờ logic Vượt Đỉnh
     out["is_breakout_20"] = (c_arr >= safe_h20) | (out["dist_high_20_pct"] >= -1.0)
@@ -135,9 +144,23 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     out["ma50"] = out["close"].rolling(window=50, min_periods=15).mean()
     out["ma100"] = out["close"].rolling(window=100, min_periods=30).mean()
     out["ma200"] = out["close"].rolling(window=200, min_periods=60).mean()
+    out["ma200_slope"] = out["ma200"] - out["ma200"].shift(5)
     out["above_ma100"] = out["close"] > out["ma100"]
     out["above_ma200"] = out["close"] > out["ma200"]
     out["above_ma100_and_200"] = out["above_ma100"] & out["above_ma200"]
+
+    # Gắn cờ 52W Breakdown Veto
+    has_low_250 = low_250.notna().to_numpy(dtype=bool)
+    has_ma200 = out["ma200"].notna().to_numpy(dtype=bool) & out["ma200_slope"].notna().to_numpy(dtype=bool)
+    below_low_250 = has_low_250 & (c_arr < safe_l250)
+    near_low_downtrend = (
+        has_low_250
+        & has_ma200
+        & (out["dist_low_52w_pct"].fillna(99.0).to_numpy(dtype=float) < 3.0)
+        & (c_arr < out["ma200"].fillna(np.inf).to_numpy(dtype=float))
+        & (out["ma200_slope"].fillna(0.0).to_numpy(dtype=float) < 0.0)
+    )
+    out["is_breakdown_52w"] = (below_low_250 | near_low_downtrend) & (out["vol_ratio"].fillna(0.0).to_numpy(dtype=float) >= 1.1)
 
     # --------------------------------------------------------------------------
     # ĐIỀU KIỆN GẮN NHÃN NẾN VSA (TOM WILLIAMS & WYCKOFF CONTEXT)
@@ -259,11 +282,19 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     if n_bars >= 5:
         closes_arr = out["close"].to_numpy(dtype=float)
         opens_arr = out["open"].to_numpy(dtype=float)
+        highs_arr = out["high"].to_numpy(dtype=float)
         lows_arr = out["low"].to_numpy(dtype=float)
         vols_arr = out["volume"].to_numpy(dtype=float)
         vol_ratios_arr = out["vol_ratio"].to_numpy(dtype=float)
         spread_ratios_arr = out["spread_ratio"].to_numpy(dtype=float)
         close_pos_arr = out["close_pos"].to_numpy(dtype=float)
+        ma20_arr = out["ma20"].fillna(0.0).to_numpy(dtype=float)
+        upper_wick_arr = upper_wick.to_numpy(dtype=float)
+        vol_delta_arr = (
+            out["volume_delta"].fillna(0.0).to_numpy(dtype=float)
+            if "volume_delta" in out.columns
+            else None
+        )
 
         # Quét nhận diện "Test Spring (Kiểm định)" trong 1-3 phiên sau cây nến Spring
         for t in range(1, n_bars):
@@ -348,7 +379,24 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
             vol_trend_down_ok = (seq_vol_slope < -0.04) and (pb_vol_slope <= 0.02 or vols_arr[t] < np.mean(pb_vols))
 
             tail_vr = pb_vol_ratios[-min(3, len(pb_vol_ratios)) :]
-            if vol_trend_down_ok and float(np.mean(tail_vr)) < 0.85 and vol_ratios_arr[t] < 0.78:
+            # Siết chặt chất lượng nến LPS (Sau SOS):
+            # - close_pos >= 0.45 và upper_wick_pct < 0.40
+            # - Không gắn cho nến đóng sát đáy hoặc râu trên >= 50% kèm volume_delta < 0
+            # - Giá đóng cửa giữ trục MA20 (close >= ma20 * 0.99) hoặc nửa trên vùng nền sau SOS
+            candle_quality_ok = (close_pos_arr[t] >= 0.45) and (upper_wick_arr[t] < 0.40)
+            if vol_delta_arr is not None and upper_wick_arr[t] >= 0.50 and vol_delta_arr[t] < 0:
+                candle_quality_ok = False
+            holds_ma20_or_upper_sos = (
+                (ma20_arr[t] > 0 and closes_arr[t] >= ma20_arr[t] * 0.99)
+                or (closes_arr[t] >= sos_low_eff + 0.50 * sos_range)
+            )
+            if (
+                candle_quality_ok
+                and holds_ma20_or_upper_sos
+                and vol_trend_down_ok
+                and float(np.mean(tail_vr)) < 0.85
+                and vol_ratios_arr[t] < 0.78
+            ):
                 signals[t] = "LPS (Sau SOS)"
 
         out["vsa_signal"] = signals
@@ -363,17 +411,30 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
                     signals_arr[t] = "ABS-CLUSTER (Hấp thụ nền đa phiên)"
         out["vsa_signal"] = signals_arr
 
+    base_signals = out["vsa_signal"].tolist()
+    # Intraday Guard: Nếu vol_ratio < 0.25 (dữ liệu giữa phiên sáng), gắn hậu tố [Chờ chốt phiên]
+    # cho các nhãn cần xác nhận cạn cung (LPS, No Supply, Test Cung)
+    intraday_pending_targets = ("LPS (Sau SOS)", "No Supply", "Test Cung")
+    vr_series = out["vol_ratio"].fillna(1.0).to_numpy(dtype=float)
+    final_signals = []
+    for idx_s, sig_s in enumerate(base_signals):
+        if sig_s in intraday_pending_targets and vr_series[idx_s] < 0.25:
+            final_signals.append(f"{sig_s} [Chờ chốt phiên]")
+        else:
+            final_signals.append(sig_s)
+    out["vsa_signal"] = final_signals
+
     out["vsa_short"] = [
         VSA_SIGNAL_CONFIG[s]["short"] if s in VSA_SIGNAL_CONFIG else ""
-        for s in out["vsa_signal"]
+        for s in base_signals
     ]
     out["vsa_color"] = [
         VSA_SIGNAL_CONFIG[s]["color"] if s in VSA_SIGNAL_CONFIG else "#9E9E9E"
-        for s in out["vsa_signal"]
+        for s in base_signals
     ]
     out["vsa_type"] = [
         VSA_SIGNAL_CONFIG[s]["type"] if s in VSA_SIGNAL_CONFIG else "none"
-        for s in out["vsa_signal"]
+        for s in base_signals
     ]
 
     return out
@@ -493,6 +554,121 @@ def detect_multi_bar_absorption_cluster(
     }
 
 
+def evaluate_supply_exhaustion_3check(
+    df: pd.DataFrame,
+    lookback: int = 15,
+) -> Dict[str, Any]:
+    """
+    Bộ Quy Tắc 3-Check Cạn Cung & Phiếu Phủ Quyết (Veto Rule):
+    1. vol_decay_ok: Khối lượng qua các nhịp ép xuống giảm dần và nhịp gần nhất <= 0.70x MA20 (hoặc vol_slope_5 < -0.05).
+    2. support_hold_ok: Giá đóng cửa giữ trên đáy Selling Climax (P_base) và đáy nhịp ép sau >= đáy nhịp ép trước.
+    3. has_absorption_trace: Có ít nhất 1 dấu vết hấp thụ (SV / ABS-CLUSTER / SPRING) trong `lookback` phiên trước đó.
+    4. veto_triggered: Xuất hiện bất kỳ 1 phiên nào sau P_base thỏa mãn pct_change <= -2.5% VÀ close_pos <= 0.25 VÀ vol_ratio > 1.0.
+    """
+    empty_res: Dict[str, Any] = {
+        "vol_decay_ok": False,
+        "support_hold_ok": False,
+        "has_absorption_trace": False,
+        "veto_triggered": False,
+        "p_base_low": 0.0,
+        "p_base_date": "",
+        "veto_dates": [],
+    }
+    if df is None or len(df) < 5:
+        return empty_res
+
+    work_df = df if ("vol_ratio" in df.columns and "close_pos" in df.columns) else analyze_vsa(df)
+    sub = work_df.tail(lookback).reset_index(drop=True)
+    n = len(sub)
+    if n < 3:
+        return empty_res
+
+    closes = sub["close"].to_numpy(dtype=float)
+    lows = sub["low"].to_numpy(dtype=float)
+    v_ratios = sub["vol_ratio"].fillna(1.0).to_numpy(dtype=float)
+    c_pos = sub["close_pos"].fillna(0.5).to_numpy(dtype=float)
+    c_pos = np.where(c_pos > 1.0, c_pos / 100.0, c_pos)
+
+    pct_changes = np.zeros(n, dtype=float)
+    pct_changes[1:] = ((closes[1:] - closes[:-1]) / np.maximum(closes[:-1], 1e-4)) * 100.0
+
+    # Tìm P_base (đáy Selling Climax gần nhất: ưu tiên SV, fallback phiên giảm mạnh Vol lớn hoặc đáy thấp nhất)
+    p_base_idx = 0
+    sv_indices = [
+        i for i in range(n - 1)
+        if str(sub.loc[i, "vsa_short"]).upper() == "SV"
+        or "STOPPING VOLUME" in str(sub.loc[i, "vsa_signal"]).upper()
+    ]
+    if sv_indices:
+        p_base_idx = sv_indices[-1]
+    else:
+        panic_indices = [
+            i for i in range(1, n - 1)
+            if pct_changes[i] <= -2.0 and v_ratios[i] >= 1.2
+        ]
+        if panic_indices:
+            p_base_idx = panic_indices[0]
+        else:
+            p_base_idx = int(np.argmin(lows[:-1])) if n > 1 else 0
+
+    p_base_low = float(lows[p_base_idx])
+    p_base_date = ""
+    if "date" in sub.columns:
+        try:
+            p_base_date = pd.to_datetime(sub.loc[p_base_idx, "date"]).strftime("%Y-%m-%d")
+        except Exception:
+            p_base_date = str(sub.loc[p_base_idx, "date"])
+
+    # 1. vol_decay_ok
+    latest_v_slope5 = float(sub["vol_slope_5"].iloc[-1]) if "vol_slope_5" in sub.columns and pd.notna(sub["vol_slope_5"].iloc[-1]) else 0.0
+    vol_decay_ok = bool((v_ratios[-1] <= 0.70) or (latest_v_slope5 < -0.05))
+
+    # 2. support_hold_ok
+    holds_p_base = bool(closes[-1] >= p_base_low)
+    if n >= 8:
+        half = n // 2
+        prev_trough = float(np.min(lows[:half]))
+        curr_trough = float(np.min(lows[half:]))
+        higher_trough = curr_trough >= (prev_trough * 0.995)
+    else:
+        higher_trough = True
+    support_hold_ok = bool(holds_p_base and higher_trough)
+
+    # 3. has_absorption_trace
+    has_absorption_trace = False
+    for i in range(n):
+        sc = str(sub.loc[i, "vsa_short"] or "").upper()
+        sn = str(sub.loc[i, "vsa_signal"] or "").upper()
+        if sc in ("SV", "ABS-CLUSTER", "SPRING") or any(k in sn for k in ("STOPPING VOLUME", "ABS-CLUSTER", "SPRING")):
+            has_absorption_trace = True
+            break
+
+    # 4. veto_triggered: bất kỳ phiên nào sau P_base có pct_change <= -2.5% VÀ close_pos <= 0.25 VÀ vol_ratio > 1.0
+    veto_dates: List[str] = []
+    start_veto = min(p_base_idx + 1, n - 1) if p_base_idx < n - 1 else 0
+    for i in range(start_veto, n):
+        if pct_changes[i] <= -2.5 and c_pos[i] <= 0.25 and v_ratios[i] > 1.0:
+            d_str = ""
+            if "date" in sub.columns:
+                try:
+                    d_str = pd.to_datetime(sub.loc[i, "date"]).strftime("%Y-%m-%d")
+                except Exception:
+                    d_str = str(sub.loc[i, "date"])
+            veto_dates.append(d_str or f"bar_{i}")
+
+    veto_triggered = bool(len(veto_dates) > 0)
+
+    return {
+        "vol_decay_ok": vol_decay_ok,
+        "support_hold_ok": support_hold_ok,
+        "has_absorption_trace": has_absorption_trace,
+        "veto_triggered": veto_triggered,
+        "p_base_low": round(p_base_low, 2),
+        "p_base_date": p_base_date,
+        "veto_dates": veto_dates,
+    }
+
+
 def detect_sos_lps_sequence(
     df: pd.DataFrame,
     lookback: int = 10,
@@ -598,21 +774,38 @@ def detect_sos_lps_sequence(
     latest_vr = float(latest_bar["vol_ratio"])
     latest_sr = float(latest_bar["spread_ratio"])
     latest_cp = float(latest_bar["close_pos"])
+    latest_high = float(latest_bar["high"])
+    latest_low = float(latest_bar["low"])
+    latest_open = float(latest_bar["open"])
+    latest_close = float(latest_bar["close"])
+    latest_upper_wick = max(0.0, latest_high - max(latest_open, latest_close)) / max(latest_high - latest_low, 1e-4)
+    latest_ma20 = float(latest_bar.get("ma20", 0.0) or 0.0)
     vol_lower_than_prev = float(latest_bar["volume"]) < float(prev_bar["volume"])
+
+    candle_quality_ok = (latest_cp >= 0.45) and (latest_upper_wick < 0.40)
+    if "volume_delta" in recent.columns:
+        latest_vd = float(latest_bar.get("volume_delta", 0.0) or 0.0)
+        if latest_upper_wick >= 0.50 and latest_vd < 0:
+            candle_quality_ok = False
+    holds_ma20_or_upper_sos = (
+        (latest_ma20 > 0 and latest_close >= latest_ma20 * 0.99)
+        or (latest_close >= effective_sos_low + 0.50 * sos_range)
+    )
 
     is_testing = (
         (latest_sr < 0.85 and latest_vr < 0.75)
         or (latest_sr <= 1.05 and latest_vr < 0.78 and latest_cp >= 0.45 and vol_lower_than_prev)
-        or (str(latest_bar.get("vsa_signal", "")) in ("No Supply", "Test Cung", "LPS (Sau SOS)"))
+        or (str(latest_bar.get("vsa_signal", "")).startswith("LPS (Sau SOS)"))
     )
 
-    is_lps = bool(holds_support and is_dryup and is_testing)
+    is_lps = bool(holds_support and is_dryup and is_testing and candle_quality_ok and holds_ma20_or_upper_sos)
 
     if not return_details:
         return is_lps
 
     return {
         "is_lps": is_lps,
+        "intraday_pending": bool(latest_vr < 0.25),
         "sos_date": pd.to_datetime(sos_bar["date"]).strftime("%Y-%m-%d") if "date" in sos_bar else None,
         "sos_close": round(sos_close, 2),
         "days_since_sos": int(n - 1 - sos_idx),

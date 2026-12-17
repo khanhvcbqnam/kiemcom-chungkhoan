@@ -249,11 +249,21 @@ class ExecutiveReporter(BaseAgent):
 
             stop_loss_str = f"{sl_price:,.2f} (-{risk_pct:.1f}% | {sl_ref_type})"
 
-            # Bảo đảm bất biến: stop_loss < buy_low <= buy_high <= entry
-            buy_high = round(min(max(pullback_anchor * 1.015, round(c_price * 0.98, 2)), c_price), 2)
+            # Bảo đảm bất biến: stop_loss < buy_low <= buy_high < entry (nếu chờ Pullback)
+            buy_high = round(min(max(pullback_anchor * 1.015, round(c_price * 0.98, 2)), round(c_price * 0.995, 2)), 2)
             buy_low = max(round(sl_price + 0.1, 2), round(pullback_anchor * 0.985, 2))
             if buy_low > buy_high:
                 buy_low = round(min(buy_high, sl_price + max(0.01, (buy_high - sl_price) * 0.5)), 2)
+
+            # Đồng bộ Buy Zone với Next-Session Action Triggers nếu có
+            nst = fact_sheet.get("next_session_triggers", {}) or {}
+            pb_t = nst.get("pullback_trigger", {})
+            if pb_t.get("zone_low") is not None and pb_t.get("zone_high") is not None and float(pb_t["zone_high"]) < synced_entry:
+                z_lo = max(round(sl_price + 0.1, 2), round(float(pb_t["zone_low"]), 2))
+                z_hi = round(float(pb_t["zone_high"]), 2)
+                if z_lo <= z_hi < synced_entry:
+                    buy_low, buy_high = z_lo, z_hi
+
             buy_zone_str = f"{buy_low:,.2f} – {buy_high:,.2f}"
 
             if synced_tp1 > 0:
@@ -272,10 +282,10 @@ class ExecutiveReporter(BaseAgent):
                 tp2_pct = 16.0
             tp2_str = f"{tp2_price:,.2f} (+{tp2_pct:.1f}%)"
 
-            avg_entry = (buy_low + buy_high) / 2.0
-            entry_risk = max(abs(avg_entry - sl_price), 0.01)
-            rr_tp1 = round(abs(tp1_price - avg_entry) / entry_risk, 1)
-            rr_tp2 = round(abs(tp2_price - avg_entry) / entry_risk, 1)
+            # Unified Parameter Protocol: R:R khóa cứng theo entry_price
+            entry_risk = max(synced_entry - sl_price, 0.01)
+            rr_tp1 = round(abs(tp1_price - synced_entry) / entry_risk, 1)
+            rr_tp2 = round(abs(tp2_price - synced_entry) / entry_risk, 1)
             rr_avg = round((rr_tp1 + rr_tp2) / 2.0, 1)
             rr_str = f"{rr_tp1} : 1 (theo TP1) | {rr_tp2} : 1 (theo TP2) — Bình quân: {rr_avg} : 1"
         else:
@@ -297,9 +307,9 @@ class ExecutiveReporter(BaseAgent):
 
             stop_loss_str = f"{sl_price:,.2f} (-{risk_pct:.1f}% | {sl_ref_type})"
 
-            # Vùng Mua chuẩn bất biến: stop_loss < buy_low <= buy_high <= entry
+            # Vùng Mua chuẩn bất biến & đồng bộ Next-Session Action Triggers
             buy_low = max(round(sl_price + 0.1, 2), round(c_price * 0.985, 2))
-            buy_high = round(c_price, 2)
+            buy_high = round(c_price * 0.995, 2)
             if buy_low > buy_high:
                 buy_low = round(min(buy_high, sl_price + max(0.01, (buy_high - sl_price) * 0.5)), 2)
 
@@ -320,40 +330,25 @@ class ExecutiveReporter(BaseAgent):
                 tp2_pct = 16.0
             tp2_str = f"{tp2_price:,.2f} (+{tp2_pct:.1f}%)"
 
-            # Tự động tối ưu hóa Buy Zone theo R:R (rr_tp1 = (tp1 - entry) / (entry - sl))
-            avg_entry = (buy_low + buy_high) / 2.0
-            entry_risk = max(abs(avg_entry - sl_price), 0.01)
-            raw_rr_tp1 = abs(tp1_price - avg_entry) / entry_risk
+            # Đồng bộ Buy Zone với Next-Session Action Triggers nếu có
+            nst = fact_sheet.get("next_session_triggers", {}) or {}
+            pb_t = nst.get("pullback_trigger", {})
+            bo_t = nst.get("breakout_trigger", {})
+            if pb_t.get("zone_low") is not None and pb_t.get("zone_high") is not None and float(pb_t["zone_high"]) < synced_entry:
+                z_lo = max(round(sl_price + 0.1, 2), round(float(pb_t["zone_low"]), 2))
+                z_hi = round(float(pb_t["zone_high"]), 2)
+                if z_lo <= z_hi < synced_entry:
+                    buy_low, buy_high = z_lo, z_hi
 
-            if raw_rr_tp1 < 1.3:
-                ma20_level = ma20 if 0 < ma20 < c_price else c_price * 0.95
-                sos_mid = 0.0
-                shocks = fact_sheet.get("shock_vol_bars", [])
-                for s in reversed(shocks):
-                    if s.get("vsa_short") == "SOS" or float(s.get("pct_change", 0)) >= 3.0:
-                        s_c = float(s["close"])
-                        s_pct = float(s.get("pct_change", 4.0))
-                        s_o = s_c / (1.0 + s_pct / 100.0)
-                        sos_mid = (s_o + s_c) / 2.0
-                        break
+            if bo_t.get("price") and float(bo_t["price"]) > synced_entry and buy_high >= synced_entry:
+                buy_zone_str = f"Chờ vượt {float(bo_t['price']):,.2f} hoặc nhúng {buy_low:,.2f} – {round(synced_entry * 0.995, 2):,.2f}"
+            else:
+                buy_zone_str = f"{buy_low:,.2f} – {buy_high:,.2f}"
 
-                target_anchor = (sos_mid + ma20_level) / 2.0 if (0 < sos_mid < c_price and 0 < ma20_level < c_price) else (sos_mid if 0 < sos_mid < c_price else ma20_level)
-                ideal_entry_max = (tp1_price + 1.5 * sl_price) / 2.5
-                optimized_high = round(min(ideal_entry_max, c_price, max(target_anchor * 1.01, sl_price + 0.2)), 2)
-                optimized_low = max(round(sl_price + 0.1, 2), round(min(optimized_high * 0.98, target_anchor * 0.99), 2))
-                if optimized_low > optimized_high:
-                    optimized_low = round(min(optimized_high, sl_price + max(0.01, (optimized_high - sl_price) * 0.5)), 2)
-
-                buy_low = optimized_low
-                buy_high = optimized_high
-
-            buy_zone_str = f"{buy_low:,.2f} – {buy_high:,.2f}"
-
-            # Tỷ lệ R:R chuẩn hóa chi tiết theo giá trị tuyệt đối (không nhân 100)
-            avg_entry_final = (buy_low + buy_high) / 2.0
-            final_risk = max(abs(avg_entry_final - sl_price), 0.01)
-            rr_tp1 = round(abs(tp1_price - avg_entry_final) / final_risk, 1)
-            rr_tp2 = round(abs(tp2_price - avg_entry_final) / final_risk, 1)
+            # Unified Parameter Protocol: Khóa cứng R:R theo entry_price (không chia theo biên dưới Buy Zone)
+            final_risk = max(synced_entry - sl_price, 0.01)
+            rr_tp1 = round(abs(tp1_price - synced_entry) / final_risk, 1)
+            rr_tp2 = round(abs(tp2_price - synced_entry) / final_risk, 1)
             rr_avg = round((rr_tp1 + rr_tp2) / 2.0, 1)
             rr_str = f"{rr_tp1} : 1 (theo TP1) | {rr_tp2} : 1 (theo TP2) — Bình quân: {rr_avg} : 1"
 
