@@ -50,7 +50,7 @@ def _download_and_extract_eod(target_dir_str: str, file_id: str) -> Dict[str, An
 
     try:
         url = f"https://drive.google.com/uc?id={clean_id}"
-        downloaded = gdown.download(url=url, output=str(zip_path), quiet=True, fuzzy=True)
+        downloaded = gdown.download(id=file_id, output=str(zip_path), quiet=False)
         if not downloaded or not zip_path.exists() or zip_path.stat().st_size == 0:
             return {
                 "status": "error",
