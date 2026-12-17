@@ -353,6 +353,16 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
 
         out["vsa_signal"] = signals
 
+    # Quét nhận diện Vùng Hấp Thụ Nền Giá Đa Phiên (Multi-Bar Absorption Cluster)
+    if len(out) >= 3:
+        signals_arr = out["vsa_signal"].to_numpy(dtype=object)
+        for t in range(2, len(out)):
+            if signals_arr[t] in ("", "No Demand (Tăng thiếu cầu)"):
+                cluster_info = detect_multi_bar_absorption_cluster(out, target_idx=t)
+                if cluster_info.get("is_abs_cluster", False):
+                    signals_arr[t] = "ABS-CLUSTER (Hấp thụ nền đa phiên)"
+        out["vsa_signal"] = signals_arr
+
     out["vsa_short"] = [
         VSA_SIGNAL_CONFIG[s]["short"] if s in VSA_SIGNAL_CONFIG else ""
         for s in out["vsa_signal"]
@@ -367,6 +377,120 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     ]
 
     return out
+
+
+def detect_multi_bar_absorption_cluster(
+    df: pd.DataFrame,
+    target_idx: int = -1,
+) -> Dict[str, Any]:
+    """
+    Thuật toán phát hiện Vùng Hấp Thụ Nền Giá Đa Phiên (Multi-Bar Absorption Cluster) sau Bán Tháo:
+    - Tìm phiên bán tháo mạnh gần nhất (Panic Bar T_0: pct_change <= -2.0% và vol_ratio >= 1.2x)
+      trong 5 phiên gần đây.
+    - Xác định cửa sổ hấp thụ từ T_0 + 1 đến phiên hiện tại (tối đa 4 phiên).
+    - Kiểm tra Cấu trúc giữ nền: min(low của các phiên hồi) >= low(T_0) * 0.995.
+    - Tính Lũy kế Cầu Chủ Động ròng (cum_cvd_delta) và absorption_ratio.
+    - Nếu phiên hiện tại tăng điểm đóng cửa cao (pct_change > 0, close_pos >= 0.60)
+      nhưng vol_ratio < 0.85x MA20 -> Trả về is_abs_cluster = True.
+    """
+    empty_res: Dict[str, Any] = {
+        "is_abs_cluster": False,
+        "panic_idx": -1,
+        "panic_date": "",
+        "post_panic_bars_count": 0,
+        "cum_cvd_delta": 0.0,
+        "panic_volume_delta": 0.0,
+        "absorption_ratio": 0.0,
+        "holds_base": False,
+    }
+    if df is None or len(df) < 3:
+        return empty_res
+
+    n_bars = len(df)
+    actual_idx = n_bars + target_idx if target_idx < 0 else target_idx
+    if actual_idx < 2 or actual_idx >= n_bars:
+        return empty_res
+
+    closes = df["close"].to_numpy(dtype=float)
+    opens = df["open"].to_numpy(dtype=float)
+    highs = df["high"].to_numpy(dtype=float)
+    lows = df["low"].to_numpy(dtype=float)
+    vols = df["volume"].to_numpy(dtype=float)
+
+    if "vol_ratio" in df.columns:
+        vol_ratios = df["vol_ratio"].fillna(1.0).to_numpy(dtype=float)
+    else:
+        ma20_vol = pd.Series(vols).rolling(20, min_periods=1).mean().to_numpy(dtype=float)
+        vol_ratios = vols / np.maximum(ma20_vol, 1e-4)
+
+    if "close_pos" in df.columns:
+        c_pos_arr = df["close_pos"].fillna(0.5).to_numpy(dtype=float)
+        c_pos_arr = np.where(c_pos_arr > 1.0, c_pos_arr / 100.0, c_pos_arr)
+    else:
+        spreads = np.maximum(highs - lows, 1e-4)
+        c_pos_arr = np.clip((closes - lows) / spreads, 0.0, 1.0)
+
+    if "volume_delta" in df.columns:
+        vol_deltas = df["volume_delta"].fillna(0.0).to_numpy(dtype=float)
+    else:
+        vol_deltas = vols * (2.0 * c_pos_arr - 1.0)
+
+    # Kiểm tra phiên hiện tại: tăng điểm, đóng cửa cao và thanh khoản < 0.85x MA20
+    prev_c = closes[actual_idx - 1]
+    curr_pct = ((closes[actual_idx] - prev_c) / max(prev_c, 1e-4)) * 100.0
+    curr_cpos = float(c_pos_arr[actual_idx])
+    curr_vratio = float(vol_ratios[actual_idx])
+
+    if not (curr_pct > 0.0 and closes[actual_idx] >= opens[actual_idx] and curr_cpos >= 0.60 and curr_vratio < 0.85):
+        return empty_res
+
+    # Tìm Panic Bar T_0 gần nhất trong 5 phiên trước phiên hiện tại
+    # Đảm bảo cửa sổ hồi từ T_0 + 1 đến actual_idx tối đa 4 phiên (actual_idx - 4 <= t0 <= actual_idx - 1)
+    search_start = max(1, actual_idx - 4)
+    panic_idx = -1
+    for k in range(actual_idx - 1, search_start - 1, -1):
+        k_prev_c = closes[k - 1]
+        k_pct = ((closes[k] - k_prev_c) / max(k_prev_c, 1e-4)) * 100.0
+        k_vratio = float(vol_ratios[k])
+        if k_pct <= -2.0 and k_vratio >= 1.2:
+            panic_idx = k
+            break
+
+    if panic_idx == -1:
+        return empty_res
+
+    post_slice = slice(panic_idx + 1, actual_idx + 1)
+    post_count = actual_idx - panic_idx
+    if post_count < 1 or post_count > 4:
+        return empty_res
+
+    # Cấu trúc giữ nền: min(low của các phiên hồi) >= low(T_0) * 0.995
+    min_post_low = float(np.min(lows[post_slice]))
+    panic_low = float(lows[panic_idx])
+    holds_base = bool(min_post_low >= panic_low * 0.995)
+
+    cum_cvd_delta = float(np.sum(vol_deltas[post_slice]))
+    panic_volume_delta = float(vol_deltas[panic_idx])
+    absorption_ratio = abs(cum_cvd_delta) / max(abs(panic_volume_delta), 1e-4)
+
+    is_abs_cluster = bool(holds_base and cum_cvd_delta > 0.0)
+    panic_date = ""
+    if "date" in df.columns:
+        try:
+            panic_date = pd.to_datetime(df["date"].iloc[panic_idx]).strftime("%Y-%m-%d")
+        except Exception:
+            panic_date = str(df["date"].iloc[panic_idx])
+
+    return {
+        "is_abs_cluster": is_abs_cluster,
+        "panic_idx": int(panic_idx),
+        "panic_date": panic_date,
+        "post_panic_bars_count": int(post_count),
+        "cum_cvd_delta": round(cum_cvd_delta, 0),
+        "panic_volume_delta": round(panic_volume_delta, 0),
+        "absorption_ratio": round(absorption_ratio, 2),
+        "holds_base": holds_base,
+    }
 
 
 def detect_sos_lps_sequence(

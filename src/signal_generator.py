@@ -454,3 +454,264 @@ def generate_stock_recommendation(
         "criteria_checklist": checklist,
     }
 
+
+def generate_next_session_triggers(
+    df: pd.DataFrame,
+    symbol: str,
+    current_rec: str = "THEO DÕI",
+    risk_metrics: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Tính toán Kịch Bản Hành Động Phiên Kế Tiếp (Next-Session Forward Triggers):
+    - breakout_trigger: Mốc giá vượt đỉnh và ngưỡng khối lượng nổ (cả ngày & trước 11h30 trưa).
+    - pullback_trigger: Vùng giá kiểm định nền (Pullback Buy Zone) và ngưỡng thanh khoản cạn kiệt tối đa.
+    - cancel_trigger: Điều kiện vi phạm khiến kế hoạch mua bị hủy bỏ / phải cắt lỗ.
+    """
+    if df is None or df.empty:
+        return {}
+
+    last = df.iloc[-1]
+    close_now = float(last["close"])
+    high_now = float(last["high"])
+    low_now = float(last["low"])
+
+    if "ma20" in df.columns and pd.notna(last.get("ma20")) and float(last.get("ma20", 0.0)) > 0:
+        ma20 = float(last["ma20"])
+    else:
+        ma20 = float(df["close"].tail(20).mean())
+
+    vol_now = float(last.get("volume", 0.0) or 0.0)
+    if "vol_ma20" in df.columns and pd.notna(last.get("vol_ma20")) and float(last.get("vol_ma20", 0.0)) > 0:
+        vol_ma20 = float(last["vol_ma20"])
+    else:
+        vol_ma20 = float(df["volume"].tail(20).mean()) if len(df) > 0 else vol_now
+
+    # Các mốc số học định lượng
+    breakout_price = round(high_now * 1.002, 2)
+    # Nếu giá hiện tại < MA20 (cổ phiếu đang nằm dưới cản MA20):
+    if close_now < ma20:
+        # Vùng nhúng kiểm định phải lùi từ giá hiện tại về đáy gần nhất hoặc vùng hỗ trợ dưới
+        pullback_high = round(close_now * 0.995, 2)
+        pullback_low = round(min(low_now, close_now * 0.975), 2)
+    else:
+        # Nếu giá đang trên MA20: Vùng nhúng kiểm định là quanh MA20 hoặc đỉnh cũ vừa vượt
+        pullback_high = round(close_now * 0.985, 2)
+        pullback_low = round(max(low_now, ma20 * 0.995), 2)
+
+    pb_low = min(pullback_low, pullback_high)
+    pb_high = min(max(pullback_low, pullback_high), round(close_now, 2))
+    if pb_low > pb_high:
+        pb_low = pb_high
+
+    sos_vol_threshold = int(round(vol_ma20 * 1.35, 0))
+    sos_vol_morning = int(round(vol_ma20 * 0.60, 0))
+    dryup_vol_threshold = int(round(vol_ma20 * 0.70, 0))
+    vol_ma20_75 = int(round(vol_ma20 * 0.75, 0))
+    vol_ma20_100 = int(round(vol_ma20 * 1.00, 0))
+
+    rm = risk_metrics or {}
+    sl_price = round(
+        float(rm.get("suggested_sl") or rm.get("sl_price") or (close_now * 0.95)),
+        2,
+    )
+
+    sym_upper = str(symbol or "").strip().upper()
+    is_index_symbol = sym_upper in ("VNINDEX", "VN-INDEX", "VN30", "^VNINDEX", "HNXINDEX")
+
+    rec_upper = str(current_rec or "").upper()
+    is_defensive = any(
+        k in rec_upper
+        for k in ["PHÒNG THỦ", "HẠ TỶ TRỌNG", "BÁN", "ĐỨNG NGOÀI", "TẠM NGỪNG"]
+    )
+
+    if is_index_symbol:
+        if len(df) >= 3:
+            pivot_swing_low = round(float(df["low"].iloc[-min(10, len(df)):-1].min()), 2)
+        else:
+            pivot_swing_low = round(low_now, 2)
+        recent_swing_high = round(float(df["high"].iloc[-min(10, len(df)):].max()), 2)
+
+        if close_now >= ma20:
+            breakout_trigger = {
+                "title": "1. Kịch Bản Hồi Phục / Bứt Phá (Index Continuation)",
+                "price": recent_swing_high,
+                "vol_full_day": sos_vol_threshold,
+                "vol_morning": sos_vol_morning,
+                "desc": (
+                    f"Giữ vững trên MA20 (**{ma20:,.2f}**) và bứt phá qua mốc cản gần nhất **{recent_swing_high:,.2f}** "
+                    f"kèm thanh khoản cải thiện (**>= {sos_vol_threshold:,} CP**, tối thiểu **{sos_vol_morning:,} CP** trước 11h30) "
+                    f"và rổ VN30 đồng thuận $\\rightarrow$ Xác nhận tiếp diễn xu hướng hồi phục."
+                ),
+            }
+        else:
+            near_res = round(min(recent_swing_high, ma20), 2)
+            far_res = round(max(recent_swing_high, ma20), 2)
+            if recent_swing_high > ma20:
+                res_phrase = f"Vượt trục MA20 (**{near_res:,.2f}**) để hướng về kiểm định cản đỉnh gần (**{far_res:,.2f}**)"
+            else:
+                res_phrase = f"Vượt cản ngắn hạn (**{near_res:,.2f}**) để hướng về kiểm định trục MA20 (**{far_res:,.2f}**)"
+            breakout_trigger = {
+                "title": "1. Kịch Bản Hồi Phục / Vượt Cản Ngắn Hạn",
+                "price": near_res,
+                "vol_full_day": sos_vol_threshold,
+                "vol_morning": sos_vol_morning,
+                "desc": (
+                    f"{res_phrase} "
+                    f"kèm thanh khoản cải thiện (**>= {sos_vol_threshold:,} CP**, tối thiểu **{sos_vol_morning:,} CP** trước 11h30) "
+                    f"và rổ VN30 đồng thuận $\\rightarrow$ Xác nhận nhịp hồi phục kỹ thuật."
+                ),
+            }
+
+        c2_low = round(max(pivot_swing_low + 1.0, close_now * 0.99), 2)
+        c2_high = round(max(close_now * 1.005, c2_low + (close_now * 0.01)), 2)
+
+        pullback_trigger = {
+            "title": "2. Kịch Bản Cân Bằng Cạn Cung Giằng Co",
+            "zone_low": c2_low,
+            "zone_high": c2_high,
+            "vol_max": vol_ma20_75,
+            "desc": (
+                f"Chỉ số dao động cân bằng giằng co trong vùng **{c2_low:,.2f} – {c2_high:,.2f}** "
+                f"(giữ vững trên mốc đáy Swing **{pivot_swing_low:,.2f}**) với thanh khoản cạn kiệt dưới **{vol_ma20_75:,} CP** "
+                f"(< 0.75x MA20 Vol) kèm điều kiện rổ VN30 không xuất hiện bán tháo lan rộng $\\rightarrow$ Hấp thụ cung an toàn."
+            ),
+        }
+        cancel_trigger = {
+            "title": "3. Kịch Bản Hủy Nhịp Hồi (Xác Nhận Gãy Nền)",
+            "invalidation_price": pivot_swing_low,
+            "vol_dump": vol_ma20_100,
+            "desc": (
+                f"Hủy bỏ nhịp hồi nếu chỉ số thủng mốc Pivot **{pivot_swing_low:,.2f}** (hoặc **{sl_price:,.2f}**) "
+                f"kèm khối lượng vượt MA20 Vol (**>= {vol_ma20_100:,} CP**, >= 1.0x MA20) $\\rightarrow$ "
+                f"Xác nhận gãy nền, chuyển sang trạng thái phòng thủ danh mục."
+            ),
+        }
+    elif is_defensive:
+        if close_now < ma20:
+            near_res = round(min(breakout_price, ma20), 2)
+            far_res = round(max(breakout_price, ma20), 2)
+            if breakout_price > ma20:
+                res_phrase = f"Giá vượt trục MA20 (**{near_res:,.2f}**) để hướng về kiểm định cản ngắn hạn (**{far_res:,.2f}**)"
+            else:
+                res_phrase = f"Giá vượt dứt khoát mốc cản ngắn hạn (**{near_res:,.2f}**) để hướng về kiểm định trục MA20 (**{far_res:,.2f}**)"
+            breakout_trigger = {
+                "title": "1. Điều Kiện Xem Xét Lại Vị Thế (Reversal SOS)",
+                "price": near_res,
+                "vol_full_day": sos_vol_threshold,
+                "vol_morning": sos_vol_morning,
+                "desc": (
+                    f"{res_phrase} "
+                    f"kèm thanh khoản bùng nổ tối thiểu **{sos_vol_threshold:,.0f} CP** (đạt tối thiểu **{sos_vol_morning:,.0f} CP** trước 11h30 trưa). "
+                    f"Nếu không đạt tiêu chí Vol này, mọi nhịp tăng đều tiềm ẩn rủi ro dội râu nến."
+                ),
+            }
+        else:
+            breakout_trigger = {
+                "title": "1. Điều Kiện Xem Xét Lại Vị Thế (Reversal SOS)",
+                "price": breakout_price,
+                "vol_full_day": sos_vol_threshold,
+                "vol_morning": sos_vol_morning,
+                "desc": (
+                    f"Chỉ xem xét lại khi giá giữ vững trên MA20 (**{ma20:,.2f}**) và vượt dứt khoát mốc **{breakout_price:,.2f}** "
+                    f"kèm thanh khoản bùng nổ tối thiểu **{sos_vol_threshold:,.0f} CP** (đạt tối thiểu **{sos_vol_morning:,.0f} CP** trước 11h30 trưa)."
+                ),
+            }
+        if close_now < ma20:
+            rebound_high = round(min(ma20, close_now * 1.035), 2)
+            rebound_low = round(min(rebound_high, close_now * 1.01), 2)
+            pullback_trigger = {
+                "title": "2. Kịch Bản Hồi Phục Để Bán / Hạ Tỷ Trọng",
+                "zone_low": rebound_low,
+                "zone_high": rebound_high,
+                "vol_max": dryup_vol_threshold,
+                "desc": (
+                    f"Nếu giá hồi kỹ thuật về vùng **{rebound_low:,.2f} – {rebound_high:,.2f}** "
+                    f"(hướng về cản MA20: {ma20:,.2f}) với thanh khoản yếu (< **{dryup_vol_threshold:,.0f} CP**) "
+                    f"$\\rightarrow$ Tận dụng nhịp hồi để bán hạ tỷ trọng, đưa margin về 0%."
+                ),
+            }
+        else:
+            pullback_trigger = {
+                "title": "2. Kịch Bản Hồi Phục Để Bán / Hạ Tỷ Trọng",
+                "zone_low": pb_low,
+                "zone_high": pb_high,
+                "vol_max": dryup_vol_threshold,
+                "desc": (
+                    f"Nếu giá hồi kỹ thuật về vùng **{pb_low:,.2f} – {pb_high:,.2f}** (hoặc tiệm cận MA20: {ma20:,.2f}) "
+                    f"với thanh khoản yếu (< **{dryup_vol_threshold:,} CP**) $\\rightarrow$ Tận dụng nhịp hồi để bán hạ tỷ trọng, đưa margin về 0%."
+                ),
+            }
+        cancel_trigger = {
+            "title": "3. Kịch Bản Vi Phạm Ngưỡng Phòng Thủ (Thoát Vị Thế)",
+            "invalidation_price": sl_price,
+            "vol_dump": sos_vol_threshold,
+            "desc": (
+                f"Nếu giá xuyên thủng mốc phòng thủ **{sl_price:,.2f}** kèm khối lượng bán tháo (> **{sos_vol_threshold:,} CP**) "
+                f"$\\rightarrow$ Kiên quyết tất toán vị thế bảo toàn vốn, tuyệt đối không bắt đáy."
+            ),
+        }
+    else:
+        if close_now < ma20:
+            near_res = round(min(breakout_price, ma20), 2)
+            far_res = round(max(breakout_price, ma20), 2)
+            if breakout_price > ma20:
+                res_phrase = f"Giá vượt trục MA20 (**{near_res:,.2f}**) để hướng về kiểm định cản ngắn hạn (**{far_res:,.2f}**)"
+            else:
+                res_phrase = f"Giá vượt dứt khoát mốc cản ngắn hạn (**{near_res:,.2f}**) để hướng về kiểm định trục MA20 (**{far_res:,.2f}**)"
+            breakout_trigger = {
+                "title": "1. Điều Kiện Xem Xét Lại Vị Thế (Reversal SOS)",
+                "price": near_res,
+                "vol_full_day": sos_vol_threshold,
+                "vol_morning": sos_vol_morning,
+                "desc": (
+                    f"{res_phrase} "
+                    f"kèm thanh khoản bùng nổ tối thiểu **{sos_vol_threshold:,.0f} CP** (đạt tối thiểu **{sos_vol_morning:,.0f} CP** trước 11h30 trưa). "
+                    f"Nếu không đạt tiêu chí Vol này, mọi nhịp tăng đều tiềm ẩn rủi ro dội râu nến."
+                ),
+            }
+        else:
+            breakout_trigger = {
+                "title": "1. Kịch Bản Mua Bứt Phá (SOS Continuation)",
+                "price": breakout_price,
+                "vol_full_day": sos_vol_threshold,
+                "vol_morning": sos_vol_morning,
+                "desc": (
+                    f"Giá vượt dứt khoát mốc **{breakout_price:,.2f}** kèm thanh khoản bùng nổ tối thiểu **{sos_vol_threshold:,.0f} CP** "
+                    f"(tối thiểu **{sos_vol_morning:,.0f} CP** trước 11h30 trưa) $\\rightarrow$ Giải ngân gia tăng theo xung lực bứt phá."
+                ),
+            }
+        pullback_trigger = {
+            "title": "2. Kịch Bản Mua Kiểm Định (Pullback Test)",
+            "zone_low": pb_low,
+            "zone_high": pb_high,
+            "vol_max": dryup_vol_threshold,
+            "desc": (
+                f"Giá nhúng về vùng kiểm định nền **{pb_low:,.2f} – {pb_high:,.2f}** với thanh khoản cạn kiệt dưới **{dryup_vol_threshold:,} CP** "
+                f"(<= 0.70x MA20) và rút chân giữ nền $\\rightarrow$ Giải ngân đón mua vùng giá tối ưu."
+            ),
+        }
+        cancel_trigger = {
+            "title": "3. Kịch Bản Hủy Lệnh / Đứng Ngoài",
+            "invalidation_price": sl_price,
+            "vol_dump": sos_vol_threshold,
+            "desc": (
+                f"Giá bị bán xuyên thủng mốc hỗ trợ/cắt lỗ **{sl_price:,.2f}** kèm khối lượng xả lớn (> **{sos_vol_threshold:,} CP**) "
+                f"hoặc đánh mất MA20 ({ma20:,.2f}) $\\rightarrow$ Hủy bỏ toàn bộ kế hoạch mua, đứng ngoài bảo toàn vốn."
+            ),
+        }
+
+    return {
+        "symbol": symbol,
+        "is_defensive": is_defensive,
+        "close_now": round(close_now, 2),
+        "high_now": round(high_now, 2),
+        "low_now": round(low_now, 2),
+        "ma20": round(ma20, 2),
+        "vol_now": int(round(vol_now, 0)),
+        "vol_ma20": int(round(vol_ma20, 0)),
+        "breakout_trigger": breakout_trigger,
+        "pullback_trigger": pullback_trigger,
+        "cancel_trigger": cancel_trigger,
+    }
+
+

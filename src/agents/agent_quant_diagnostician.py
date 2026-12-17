@@ -104,6 +104,7 @@ class QuantDiagnostician(BaseAgent):
 
                 shock_vol_bars.append({
                     "date": pd.to_datetime(row["date"]).strftime("%Y-%m-%d"),
+                    "open": round(o_val, 2),
                     "close": round(c_val, 2),
                     "pct_change": round(pct_chg, 2),
                     "volume": int(row["volume"]),
@@ -113,6 +114,7 @@ class QuantDiagnostician(BaseAgent):
                     "upper_wick_pct": round(u_wick_pct, 1),
                     "lower_wick_pct": round(l_wick_pct, 1),
                     "vsa_short": str(row.get("vsa_short", "")),
+                    "bars_ago": len(sub_df) - 1 - idx,
                 })
 
         # ---------------------------------------------------------------------
@@ -155,7 +157,8 @@ class QuantDiagnostician(BaseAgent):
         # 3. DANH MỤC TÍN HIỆU VSA ĐÃ KÍCH HOẠT (KEY VSA SIGNALS)
         # ---------------------------------------------------------------------
         key_vsa_signals: List[Dict[str, Any]] = []
-        for _, row in sub_df.iterrows():
+        n_sub = len(sub_df)
+        for b_idx, (_, row) in enumerate(sub_df.iterrows()):
             sig_name = str(row.get("vsa_signal", "")).strip()
             sig_code = str(row.get("vsa_short", "")).strip()
             if sig_name or sig_code:
@@ -163,9 +166,13 @@ class QuantDiagnostician(BaseAgent):
                     "date": pd.to_datetime(row["date"]).strftime("%Y-%m-%d"),
                     "code": sig_code if sig_code else "VSA",
                     "signal_name": sig_name if sig_name else sig_code,
+                    "open": round(float(row.get("open", row["close"])), 2),
+                    "high": round(float(row.get("high", row["close"])), 2),
+                    "low": round(float(row.get("low", row["close"])), 2),
                     "close": round(float(row["close"]), 2),
                     "vol_ratio": round(float(row.get("vol_ratio", 1.0)), 2),
                     "spread_ratio": round(float(row.get("spread_ratio", 1.0)), 2),
+                    "bars_ago": n_sub - 1 - b_idx,
                 })
 
         # ---------------------------------------------------------------------
@@ -239,6 +246,25 @@ class QuantDiagnostician(BaseAgent):
         foreign_val_billion = round(foreign_net_val_period / 1e9, 2)
         fn_shares = foreign_net_vol_period
 
+        # Nhận diện dòng tiền ngoại đảo chiều ngắn hạn:
+        # Nếu lũy kế 20 phiên Khối ngoại bán ròng, NHƯNG 2-3 phiên gần nhất mua ròng > 10 tỷ/phiên
+        foreign_recent_buy_reversal = False
+        if foreign_val_billion < 0 and len(sub_df) >= 2:
+            recent_sub = sub_df.tail(3)
+            recent_vals_ty = []
+            for _, r in recent_sub.iterrows():
+                v = 0.0
+                if "foreign_net_val" in r and pd.notna(r["foreign_net_val"]):
+                    v = float(r["foreign_net_val"])
+                elif "foreign_buy_val" in r and "foreign_sell_val" in r:
+                    v = float(r.get("foreign_buy_val", 0.0) or 0.0) - float(r.get("foreign_sell_val", 0.0) or 0.0)
+                recent_vals_ty.append(v / 1e9)
+
+            if len(recent_vals_ty) >= 2:
+                last_2 = recent_vals_ty[-2:]
+                if (all(x > 0 for x in last_2) and any(x >= 10.0 for x in last_2)) or all(x >= 10.0 for x in last_2) or (len(recent_vals_ty) == 3 and all(x > 0 for x in recent_vals_ty) and any(x >= 10.0 for x in recent_vals_ty)):
+                    foreign_recent_buy_reversal = True
+
         if abs(foreign_val_billion) < 2.0:
             foreign_val_str = f"Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể ({foreign_val_billion:+.2f} tỷ VNĐ), tác động không lớn đến xu hướng giá."
         elif foreign_val_billion <= -5.0:
@@ -260,6 +286,26 @@ class QuantDiagnostician(BaseAgent):
         is_breakout_60 = bool(last_row.get("is_breakout_60", False))
         is_breakout_52w = bool(last_row.get("is_breakout_52w", False))
 
+        # Định lượng cấu trúc Tạo Đáy 2 Sớm (Higher Low Divergence vs VN-Index)
+        is_higher_low = False
+        is_hl_divergence = False
+        try:
+            from config import DATA_DIR, DEFAULT_BENCHMARK
+            from src.data_loader import load_benchmark_data
+            from src.resilient_scanner import ResilientMarketScanner
+            b_df = load_benchmark_data(data_dir=DATA_DIR, benchmark_symbol=DEFAULT_BENCHMARK)
+            if b_df is not None and not b_df.empty:
+                if as_of_date:
+                    b_df = b_df[b_df["date"] <= str(as_of_date)].copy()
+                is_hl_divergence, is_s_hl, is_v_ll = ResilientMarketScanner.detect_higher_low_divergence(work_df, b_df, lookback=20)
+                is_internal_hl = ResilientMarketScanner.check_higher_low(work_df, lookback=40)
+                is_higher_low = bool(is_hl_divergence or is_internal_hl)
+            else:
+                from src.resilient_scanner import ResilientMarketScanner
+                is_higher_low = ResilientMarketScanner.check_higher_low(work_df, lookback=40)
+        except Exception:
+            is_higher_low = False
+
         trend_metrics = {
             "current_price": current_price,
             "ma20": ma20,
@@ -268,6 +314,8 @@ class QuantDiagnostician(BaseAgent):
             "above_ma20": bool(current_price >= ma20 if ma20 > 0 else True),
             "above_ma50": bool(current_price >= ma50 if ma50 > 0 else True),
             "above_ma200": bool(current_price >= ma200 if ma200 > 0 else True),
+            "is_higher_low": is_higher_low,
+            "is_hl_divergence": is_hl_divergence,
             "mansfield_rs": mansfield_rs,
             "rs_status": rs_status,
             "rs_category": rs_category,
@@ -286,6 +334,7 @@ class QuantDiagnostician(BaseAgent):
             "foreign_net_val_cum_period": round(foreign_net_val_period, 0),
             "foreign_net_val_billion": foreign_val_billion,
             "foreign_net_vol_shares": fn_shares,
+            "foreign_recent_buy_reversal": foreign_recent_buy_reversal,
             "foreign_net_val_str": foreign_val_str,
             "foreign_net_vol_str": f"{fn_shares:+,.0f} CP",
             "cvd_divergence": str(last_row.get("cvd_divergence", "Không có")),
@@ -365,10 +414,20 @@ class QuantDiagnostician(BaseAgent):
         tp1_pct = round(((tp1_price - current_price) / max(current_price, 1e-4)) * 100.0, 2)
         tp2_price = round(current_price + 3.0 * risk_unit, 2)
         tp2_pct = round(((tp2_price - current_price) / max(current_price, 1e-4)) * 100.0, 2)
-        rr_ratio = round(tp1_pct / max(sl_pct, 0.1), 1)
+        rr_tp1 = round(abs(tp1_price - current_price) / max(abs(current_price - suggested_sl), 0.01), 1)
+        rr_tp2 = round(abs(tp2_price - current_price) / max(abs(current_price - suggested_sl), 0.01), 1)
+        rr_ratio = rr_tp1
+
+        buy_zone_high = round(current_price, 2)
+        buy_zone_low = max(round(suggested_sl + 0.1, 2), round(current_price * 0.985, 2))
+        if buy_zone_low > buy_zone_high:
+            buy_zone_low = round(min(buy_zone_high, suggested_sl + max(0.01, (buy_zone_high - suggested_sl) * 0.5)), 2)
 
         risk_metrics = {
             "entry_price": current_price,
+            "buy_zone_low": buy_zone_low,
+            "buy_zone_high": buy_zone_high,
+            "buy_zone": f"{buy_zone_low:,.2f} – {buy_zone_high:,.2f}",
             "suggested_sl": suggested_sl,
             "sl_pct": sl_pct,
             "risk_unit": round(risk_unit, 2),
@@ -376,7 +435,10 @@ class QuantDiagnostician(BaseAgent):
             "tp1_pct": tp1_pct,
             "tp2_price": tp2_price,
             "tp2_pct": tp2_pct,
+            "rr_tp1": rr_tp1,
+            "rr_tp2": rr_tp2,
             "rr_ratio": rr_ratio,
+            "rr_str": f"{rr_tp1} : 1",
             "reference_type": sl_dict.get("reference_type", "Đáy kỹ thuật"),
             "reference_date": sl_dict.get("reference_date", "—"),
             "reference_low": sl_dict.get("reference_low", suggested_sl),
@@ -386,12 +448,21 @@ class QuantDiagnostician(BaseAgent):
         # Confluence Score & Khuyến nghị đồng bộ từ signal_generator
         confluence_score = 50
         ui_action = ""
-        market_regime_info = {}
+        next_session_triggers: Dict[str, Any] = {}
         try:
-            from src.signal_generator import generate_stock_recommendation
+            from src.signal_generator import (
+                generate_stock_recommendation,
+                generate_next_session_triggers,
+            )
             rec_sig = generate_stock_recommendation(work_df, symbol)
             confluence_score = int(rec_sig.get("score", 50))
             ui_action = str(rec_sig.get("action", ""))
+            next_session_triggers = generate_next_session_triggers(
+                work_df,
+                symbol,
+                current_rec=ui_action,
+                risk_metrics=risk_metrics,
+            )
         except Exception:
             pass
 
@@ -409,6 +480,9 @@ class QuantDiagnostician(BaseAgent):
             "risk_metrics": risk_metrics,
             "confluence_score": confluence_score,
             "ui_action": ui_action,
+            "is_higher_low": is_higher_low,
+            "is_hl_divergence": is_hl_divergence,
+            "next_session_triggers": next_session_triggers,
         }
 
     def run(self, input_data: Dict[str, Any]) -> Dict[str, Any]:

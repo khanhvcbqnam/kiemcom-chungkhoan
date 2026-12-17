@@ -7,7 +7,7 @@ trong các nhịp điều chỉnh của VN-Index.
 
 import json
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -94,6 +94,48 @@ class ResilientMarketScanner:
             "vni_cumulative_return": round(float(vni_cum_return), 2),
             "max_drawdown": round(float(max_drawdown), 2),
         }
+
+    @staticmethod
+    def detect_higher_low_divergence(
+        stock_df: pd.DataFrame,
+        benchmark_df: pd.DataFrame,
+        lookback: int = 20,
+    ) -> Tuple[bool, bool, bool]:
+        """
+        Nhận diện Phân kỳ Đáy (Higher Low Divergence) so với VN-Index trong 10-20 phiên gần nhất:
+        - Đáy gần nhất (Low_t) và đáy swing trước đó (Low_{t-k}) của Cổ phiếu và VN-Index:
+          * is_stock_higher_low = low_now >= (swing_low_prev * 0.99) (giữ được đáy cũ hoặc nâng đáy)
+          * is_vni_lower_low = vni_low_now < (vni_swing_low_prev * 0.995) (VN-Index thủng đáy cũ)
+        - Trả về: (is_hl_divergence, is_stock_higher_low, is_vni_lower_low)
+        """
+        if stock_df is None or stock_df.empty or benchmark_df is None or benchmark_df.empty:
+            return False, False, False
+
+        lookback_bars = min(max(lookback, 10), len(stock_df), len(benchmark_df))
+        if lookback_bars < 5:
+            return False, False, False
+
+        s_tail = stock_df.tail(lookback_bars)
+        b_tail = benchmark_df.tail(lookback_bars)
+
+        # Phân chia 2 nhịp đáy: nhịp gần nhất (t) gồm 3-5 phiên cuối, nhịp trước (t-k) gồm các phiên còn lại
+        k = max(3, min(5, lookback_bars // 3))
+
+        s_prev = s_tail.iloc[:-k]
+        s_curr = s_tail.iloc[-k:]
+        swing_low_prev = float(s_prev["low"].min() if "low" in s_prev.columns else s_prev["close"].min())
+        low_now = float(s_curr["low"].min() if "low" in s_curr.columns else s_curr["close"].min())
+
+        b_prev = b_tail.iloc[:-k]
+        b_curr = b_tail.iloc[-k:]
+        vni_swing_low_prev = float(b_prev["low"].min() if "low" in b_prev.columns else b_prev["close"].min())
+        vni_low_now = float(b_curr["low"].min() if "low" in b_curr.columns else b_curr["close"].min())
+
+        is_stock_higher_low = bool(low_now >= (swing_low_prev * 0.99))
+        is_vni_lower_low = bool(vni_low_now < (vni_swing_low_prev * 0.995))
+
+        is_hl_divergence = bool(is_stock_higher_low and is_vni_lower_low)
+        return is_hl_divergence, is_stock_higher_low, is_vni_lower_low
 
     @staticmethod
     def check_higher_low(df: pd.DataFrame, lookback: int = 40) -> bool:
@@ -342,6 +384,10 @@ class ResilientMarketScanner:
                     continue
 
                 is_hl = self.check_higher_low(sdf, lookback=40)
+                is_hl_divergence, is_stock_hl, is_vni_ll = self.detect_higher_low_divergence(sdf, benchmark_df, lookback=20)
+                is_higher_low = bool(is_hl_divergence or is_hl)
+                hl_badge = "🌟 Đáy 2 Cao Hơn VNI" if is_hl_divergence else ("✅ Nâng Đáy" if is_hl else "❌ Thủng Đáy")
+
                 vol_dryup = self.check_vol_dryup_on_pullback(sdf, down_dates)
 
                 # Mansfield RS
@@ -376,20 +422,23 @@ class ResilientMarketScanner:
                 # Đảm bảo chỉ những mã có thanh khoản thực tế và dòng tiền thật mới được phân loại là Siêu Dẫn Sóng
                 has_real_liquidity = bool(avg_vol_20 >= 150_000.0 and gtgd_tb_20p >= 2.0)
 
-                # Phân loại trạng thái Dòng Tiền
+                # Phân loại trạng thái Dòng Tiền & Điểm ưu tiên dẫn sóng
                 if (
                     resilience_ratio >= 75.0
                     and stock_cum_ret > 0.0
-                    and is_hl
+                    and is_higher_low
                     and is_vsa_buy
                     and has_real_liquidity
                 ):
                     tracking_status = "🔥 Siêu Dẫn Sóng (Leader)"
                     priority = 1
+                elif is_hl_divergence and has_real_liquidity:
+                    tracking_status = "🌟 TẠO ĐÁY 2 SỚM (HIGHER LOW)"
+                    priority = 1
                 elif resilience_ratio >= 60.0 and stock_cum_ret >= 0.0:
                     tracking_status = "💪 Khỏe Hơn Thị Trường"
                     priority = 2
-                elif stock_cum_ret < vni_cum_ret or not is_hl:
+                elif stock_cum_ret < vni_cum_ret or (not is_hl and not is_hl_divergence):
                     tracking_status = "⚠️ Yếu / Bán Bù (Eliminated)"
                     priority = 4
                 else:
@@ -401,6 +450,8 @@ class ResilientMarketScanner:
                         "Mã CP": sym,
                         "Sàn": sym_ex if sym_ex != "UNKNOWN" else "",
                         "Phân Loại Dòng Tiền": tracking_status,
+                        "🌟 Đáy 2 Sớm": hl_badge,
+                        "is_higher_low": is_higher_low,
                         "Giá Hiện Tại": round(end_p, 2),
                         "Khối Lượng (CP)": int(cur_vol),
                         "Tỷ Lệ Vol": round(vol_ratio, 2),
@@ -409,7 +460,7 @@ class ResilientMarketScanner:
                         "Số Phiên Kháng / Phiên VNI Đỏ": f"{resilient_sessions}/{valid_down_count} ({outperform_green_sessions} xanh)",
                         "% Biến Động Nhịp": f"{stock_cum_ret:+.2f}%",
                         "Hiệu Suất Vượt VNI (Alpha)": f"{alpha:+.2f}%",
-                        "Đáy Sau Cao Hơn": "✅ Có (HL)" if is_hl else "❌ Không",
+                        "Đáy Sau Cao Hơn": hl_badge,
                         "Mansfield RS": round(mansfield_val, 2),
                         "Tín Hiệu Nến VSA": latest_vsa,
                         "Cạn Cung Khi Chỉnh": "✅ Cạn" if vol_dryup else "⚡ Bình thường",
@@ -447,8 +498,7 @@ class ResilientMarketScanner:
 def _ensure_watchlist_dir():
     WATCHLIST_FILE.parent.mkdir(parents=True, exist_ok=True)
     if not WATCHLIST_FILE.exists():
-        with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
-            json.dump([], f, ensure_ascii=False, indent=2)
+        WATCHLIST_FILE.write_text("[]", encoding="utf-8")
 
 
 def _load_exchange_map(data_dir: Path) -> Dict[str, str]:
@@ -493,7 +543,7 @@ def get_resilient_watchlist() -> List[Dict[str, Any]]:
 
 def add_to_resilient_watchlist(
     symbol: str,
-    anchor_date: str,
+    anchor_date: Optional[str] = None,
     entry_ref_price: Optional[float] = None,
     mode: Optional[str] = None,
     notes: str = "",
@@ -504,26 +554,48 @@ def add_to_resilient_watchlist(
     """
     Lưu mã cổ phiếu vào Radar Thử Lửa với mốc T+0 là anchor_date.
     Tự động tính anchor_price, anchor_ma20 và swing_low_support tại mốc anchor_date.
+    Tự động fallback nếu thiếu anchor_date.
+    Nếu symbol đã có trong danh sách, cập nhật lại giá và ngày neo mới thay vì báo lỗi.
+    Trả về dict: {"success": True, "message": ..., **record} hoặc {"success": False, "message": str(e)}.
     """
-    _ensure_watchlist_dir()
-    wl = get_resilient_watchlist()
-    sym_upper = symbol.strip().upper()
-    p_dir = Path(data_dir)
-
-    target_anchor_date = str(anchor_date or added_date)
-
-    # Đọc dữ liệu để tính toán các tham số neo chuẩn xác tại ngày T+0
-    anchor_price = 0.0
-    anchor_ma20 = 0.0
-    swing_low_support = 0.0
-
     try:
-        sdf = load_stock_data(sym_upper, data_dir=p_dir)
-        if sdf is not None and not sdf.empty:
-            sdf["date_str"] = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
-            sdf = sdf.sort_values("date").reset_index(drop=True)
-            sdf["ma20"] = sdf["close"].rolling(20, min_periods=5).mean()
+        radar_file = Path("data/resilient_watchlist.json")
+        radar_file.parent.mkdir(parents=True, exist_ok=True)
+        if not radar_file.exists():
+            radar_file.write_text("[]", encoding="utf-8")
 
+        sym_upper = symbol.strip().upper()
+        p_dir = Path(data_dir)
+        wl = get_resilient_watchlist()
+
+        # Đọc dữ liệu cổ phiếu để xác định ngày và tính tham số kỹ thuật
+        sdf = None
+        try:
+            sdf = load_stock_data(sym_upper, data_dir=p_dir)
+            if sdf is not None and not sdf.empty:
+                sdf["date_str"] = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
+                sdf = sdf.sort_values("date").reset_index(drop=True)
+                sdf["ma20"] = sdf["close"].rolling(20, min_periods=5).mean()
+        except Exception:
+            sdf = None
+
+        # Fallback an toàn nếu thiếu anchor_date
+        raw_anchor = anchor_date or added_date
+        target_anchor_date = str(raw_anchor).strip() if raw_anchor is not None else ""
+        if not target_anchor_date or target_anchor_date.lower() == "none":
+            if sdf is not None and not sdf.empty:
+                target_anchor_date = str(sdf["date_str"].iloc[-1])
+            elif latest_market_date and str(latest_market_date).strip().lower() != "none":
+                target_anchor_date = str(latest_market_date).strip()
+            else:
+                target_anchor_date = pd.to_datetime("today").strftime("%Y-%m-%d")
+
+        # Đọc dữ liệu để tính toán các tham số neo chuẩn xác tại ngày T+0
+        anchor_price = 0.0
+        anchor_ma20 = 0.0
+        swing_low_support = 0.0
+
+        if sdf is not None and not sdf.empty:
             target_row = sdf[sdf["date_str"] == target_anchor_date]
             if not target_row.empty:
                 anchor_price = float(target_row["close"].values[0])
@@ -546,69 +618,77 @@ def add_to_resilient_watchlist(
                     )
                     swing_low_support = float(past_df["low"].tail(20).min())
                 else:
-                    anchor_price = float(sdf["close"].iloc[0])
-                    anchor_ma20 = anchor_price
-                    swing_low_support = anchor_price * 0.95
-    except Exception:
-        pass
+                    anchor_price = float(sdf["close"].iloc[-1])
+                    anchor_ma20 = (
+                        float(sdf["ma20"].iloc[-1])
+                        if "ma20" in sdf and not pd.isna(sdf["ma20"].iloc[-1])
+                        else anchor_price
+                    )
+                    swing_low_support = float(sdf["low"].tail(20).min())
 
-    if anchor_price <= 0:
-        anchor_price = (
-            float(entry_ref_price)
-            if entry_ref_price is not None and float(entry_ref_price) > 0
-            else 10.0
-        )
-    if anchor_ma20 <= 0:
-        anchor_ma20 = anchor_price
-    if swing_low_support <= 0:
-        swing_low_support = round(anchor_price * 0.95, 2)
+        if anchor_price <= 0:
+            anchor_price = (
+                float(entry_ref_price)
+                if entry_ref_price is not None and float(entry_ref_price) > 0
+                else 10.0
+            )
+        if anchor_ma20 <= 0:
+            anchor_ma20 = anchor_price
+        if swing_low_support <= 0:
+            swing_low_support = round(anchor_price * 0.95, 2)
 
-    # Chuẩn hóa định dạng so sánh ngày để xác định Mode: LIVE vs REPLAY
-    target_mode = "LIVE"
-    if latest_market_date:
-        try:
-            anchor_dt = pd.to_datetime(target_anchor_date)
-            latest_dt = pd.to_datetime(latest_market_date)
-            if anchor_dt < latest_dt:
-                target_mode = "REPLAY"
-            else:
-                target_mode = "LIVE"
-        except Exception:
-            target_mode = "REPLAY" if target_anchor_date < str(latest_market_date) else "LIVE"
-    elif mode in ["LIVE", "REPLAY"]:
-        target_mode = mode
+        # Chuẩn hóa định dạng so sánh ngày để xác định Mode: LIVE vs REPLAY
+        target_mode = "LIVE"
+        if latest_market_date:
+            try:
+                anchor_dt = pd.to_datetime(target_anchor_date)
+                latest_dt = pd.to_datetime(latest_market_date)
+                if anchor_dt < latest_dt:
+                    target_mode = "REPLAY"
+                else:
+                    target_mode = "LIVE"
+            except Exception:
+                target_mode = "REPLAY" if target_anchor_date < str(latest_market_date) else "LIVE"
+        elif mode in ["LIVE", "REPLAY"]:
+            target_mode = mode
 
-    record = {
-        "symbol": sym_upper,
-        "mode": target_mode,
-        "anchor_date": target_anchor_date,
-        "anchor_price": round(float(anchor_price), 2),
-        "anchor_ma20": round(float(anchor_ma20), 2),
-        "swing_low_support": round(float(swing_low_support), 2),
-        "entry_ref_price": round(float(anchor_price), 2),
-        "added_date": target_anchor_date,
-        "status": "⏳ ĐANG THỬ LỬA (T+0)",
-        "notes": notes,
-    }
+        record = {
+            "symbol": sym_upper,
+            "mode": target_mode,
+            "anchor_date": target_anchor_date,
+            "anchor_price": round(float(anchor_price), 2),
+            "anchor_ma20": round(float(anchor_ma20), 2),
+            "swing_low_support": round(float(swing_low_support), 2),
+            "entry_ref_price": round(float(anchor_price), 2),
+            "added_date": target_anchor_date,
+            "status": "⏳ ĐANG THỬ LỬA (T+0)",
+            "notes": notes,
+        }
 
-    # Cập nhật nếu trùng cả symbol lẫn anchor_date, hoặc thêm mới
-    found = False
-    for i, it in enumerate(wl):
-        if it.get("symbol") == sym_upper and (
-            it.get("anchor_date") == target_anchor_date
-            or it.get("added_date") == target_anchor_date
-        ):
-            wl[i] = {**it, **record}
-            found = True
-            break
+        # Cập nhật nếu mã đã tồn tại trong Radar (cho phép cập nhật lại giá và ngày neo mới), hoặc thêm mới
+        found = False
+        for i, it in enumerate(wl):
+            if it.get("symbol") == sym_upper:
+                wl[i] = {**it, **record}
+                found = True
+                break
 
-    if not found:
-        wl.append(record)
+        if not found:
+            wl.append(record)
 
-    with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
-        json.dump(wl, f, ensure_ascii=False, indent=2)
+        with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
+            json.dump(wl, f, ensure_ascii=False, indent=2)
 
-    return record
+        return {
+            "success": True,
+            "message": f"Đã lưu {sym_upper} vào Radar Thử Lửa!",
+            **record,
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "message": str(e),
+        }
 
 
 def remove_from_resilient_watchlist(

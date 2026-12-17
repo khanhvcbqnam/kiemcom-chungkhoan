@@ -50,8 +50,13 @@ from src.portfolio_tracker import (
     update_portfolio_pnl,
 )
 from src.relative_strength import calculate_mansfield_rs, load_benchmark_data
-from src.risk_manager import calculate_position_size, suggest_sl_from_vsa, generate_defensive_plan
 import importlib
+import src.risk_manager
+try:
+    importlib.reload(src.risk_manager)
+except Exception:
+    pass
+from src.risk_manager import calculate_position_size, suggest_sl_from_vsa, generate_defensive_plan
 import src.screener
 try:
     importlib.reload(src.screener)
@@ -70,9 +75,14 @@ from src.sector_rotation import (
     get_sector_top_stocks,
     get_top_leaders_across_leading_sectors,
 )
-from src.signal_generator import generate_stock_recommendation
+from src.signal_generator import (
+    generate_stock_recommendation,
+    generate_next_session_triggers,
+)
 from src.vsa_engine import analyze_vsa, detect_sos_lps_sequence, detect_vcp_multi_stage
 from src.watchlist_manager import add_to_watchlist, get_watchlist, remove_from_watchlist
+from src.batch_exporter import parse_symbol_list, run_batch_multi_agent_export
+from src.daily_autopilot import run_daily_autopilot
 
 # ==============================================================================
 # CẤU HÌNH TRANG STREAMLIT & CSS GIAO DIỆN CHUYÊN NGHIỆP (DARK FINTECH THEME)
@@ -1273,6 +1283,53 @@ def render_recommendation_card(
         st.markdown(container_html, unsafe_allow_html=True)
 
     st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
+
+    # Khối Kịch bản Hành Động Phiên Kế Tiếp (Next-Session Forward Triggers)
+    triggers = generate_next_session_triggers(
+        df_d1,
+        symbol=symbol,
+        current_rec=rec.get("action", "THEO DÕI"),
+        risk_metrics=rec,
+    )
+    if triggers and "breakout_trigger" in triggers:
+        bo = triggers["breakout_trigger"]
+        pb = triggers["pullback_trigger"]
+        cn = triggers["cancel_trigger"]
+        bo_desc = bo.get("desc", "").replace("$\\rightarrow$", "→")
+        pb_desc = pb.get("desc", "").replace("$\\rightarrow$", "→")
+        cn_desc = cn.get("desc", "").replace("$\\rightarrow$", "→")
+
+        # Chuyển **text** sang <b>text</b> cho HTML
+        import re as _re_trig
+        bo_desc = _re_trig.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", bo_desc)
+        pb_desc = _re_trig.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", pb_desc)
+        cn_desc = _re_trig.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", cn_desc)
+
+        st.markdown(
+            f"""
+            <div style="background: linear-gradient(135deg, #0F172A 0%, #131B2E 100%); border: 1px solid #1E293B; border-left: 4px solid #38BDF8; border-radius: 10px; padding: 14px 18px; margin-bottom: 14px;">
+                <div style="font-size: 0.92rem; font-weight: 800; color: #38BDF8; letter-spacing: 0.4px; margin-bottom: 10px;">
+                    🎯 KỊCH BẢN HÀNH ĐỘNG PHIÊN KẾ TIẾP (NEXT-SESSION ACTION TRIGGERS)
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+                    <div style="background-color: #111827; border: 1px solid #1E293B; border-top: 3px solid #10B981; border-radius: 8px; padding: 10px 12px;">
+                        <div style="font-size: 0.82rem; font-weight: 700; color: #34D399; margin-bottom: 6px;">{bo.get('title', '')}</div>
+                        <div style="font-size: 0.82rem; color: #CBD5E1; line-height: 1.45;">{bo_desc}</div>
+                    </div>
+                    <div style="background-color: #111827; border: 1px solid #1E293B; border-top: 3px solid #F59E0B; border-radius: 8px; padding: 10px 12px;">
+                        <div style="font-size: 0.82rem; font-weight: 700; color: #FBBF24; margin-bottom: 6px;">{pb.get('title', '')}</div>
+                        <div style="font-size: 0.82rem; color: #CBD5E1; line-height: 1.45;">{pb_desc}</div>
+                    </div>
+                    <div style="background-color: #111827; border: 1px solid #1E293B; border-top: 3px solid #EF4444; border-radius: 8px; padding: 10px 12px;">
+                        <div style="font-size: 0.82rem; font-weight: 700; color: #F87171; margin-bottom: 6px;">{cn.get('title', '')}</div>
+                        <div style="font-size: 0.82rem; color: #CBD5E1; line-height: 1.45;">{cn_desc}</div>
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
     return rec
 
 
@@ -1492,6 +1549,7 @@ def render_risk_management_tool(
                     help="Lưu mã, giá vào lệnh, khối lượng lô 100, Stop Loss và Take Profit vào data/portfolio_positions.csv",
                 )
                 if save_trade:
+                    rr_tp1_val = pos_res.get("rr_tp1", 2.0)
                     trade_res = add_position(
                         symbol=symbol,
                         entry_price=entry_input,
@@ -1499,10 +1557,15 @@ def render_risk_management_tool(
                         stop_loss=sl_input,
                         tp1=pos_res["tp1_price"],
                         tp2=pos_res["tp2_price"],
-                        notes=f"Lệnh tự động từ Tab 1 | R:R 1:{pos_res['rr_tp1']}",
+                        notes=f"Lệnh tự động từ Tab 1 | R:R 1:{rr_tp1_val}",
                     )
                     if trade_res.get("success"):
-                        st.success(f"✅ {trade_res['message']} Xem chi tiết tại Tab 8: Sổ Lệnh & Vị Thế Thực Tế.")
+                        st.session_state["pending_sop_mode"] = "💼 BƯỚC 5: Sổ Lệnh Thực Chiến"
+                        st.session_state["portfolio_saved_msg"] = (
+                            f"✅ Đã đồng ý & lưu thành công vị thế **{symbol}** "
+                            f"({pos_res['recommended_shares']:,} CP @ {entry_input:,.2f}) vào Sổ Giao Dịch Thực Chiến!"
+                        )
+                        st.rerun()
                     else:
                         st.error(f"❌ {trade_res.get('message')}")
         else:
@@ -1516,6 +1579,8 @@ def render_risk_management_tool(
 # CHƯƠNG TRÌNH CHÍNH (MAIN APPLICATION)
 # ==============================================================================
 def main() -> None:
+    latest_system_date_str = dt.date.today().strftime("%Y-%m-%d")
+    latest_system_date_ts = pd.to_datetime("today")
     if "selected_symbol" not in st.session_state:
         st.session_state["selected_symbol"] = "FPT"
 
@@ -1662,6 +1727,9 @@ def main() -> None:
         else:
             min_avail_date = dt.date(2015, 1, 1)
             max_avail_date = dt.date.today()
+
+        latest_system_date_str = max_avail_date.strftime("%Y-%m-%d")
+        latest_system_date_ts = pd.to_datetime(max_avail_date)
 
         st.markdown("---")
         st.markdown("### 📅 Khai Thác Dữ Liệu Lịch Sử")
@@ -1896,10 +1964,11 @@ def main() -> None:
         ])
 
     with step3_tab:
-        tab1, tab2, tab10 = st.tabs([
+        tab1, tab2, tab10, tab_batch = st.tabs([
             f"📊 Phân Tích Đa Tầng D1 ({selected_symbol})",
             f"⏱️ Đa Khung Thời Gian W1 vs D1 ({selected_symbol})",
             f"🔍 Soi Nến Bar-by-Bar & AI Multi-Agent ({selected_symbol})",
+            "⚡ Chạy Hàng Loạt Danh Mục (Batch Multi-Agent)",
         ])
 
     with step4_tab:
@@ -3454,6 +3523,9 @@ def main() -> None:
             "cảnh báo chạm ngưỡng Chốt Lời (TP1 / TP2) hoặc Cắt Lỗ (Stop Loss), và lưu lại lịch sử lệnh đã đóng."
         )
 
+        if "portfolio_saved_msg" in st.session_state and st.session_state["portfolio_saved_msg"]:
+            st.success(st.session_state.pop("portfolio_saved_msg"))
+
         pnl_summary = update_portfolio_pnl(data_dir=Path(data_dir_input), as_of_date=global_as_of_str)
 
         # 4 Thẻ Metric Tổng Quan Danh Mục
@@ -3932,7 +4004,22 @@ def main() -> None:
                     f_lows = df_fact_of["low"].values
                     f_low_rec = np.min(f_lows[-10:]) if len(f_lows) >= 10 else f_lows[-1]
                     f_low_prev = np.min(f_lows[-25:-10]) if len(f_lows) >= 25 else f_low_rec
-                    if f_low_rec > f_low_prev * 1.01:
+
+                    # Đối chiếu Phân kỳ Đáy với VN-Index
+                    vni_hl_div = False
+                    try:
+                        if vni_raw is not None and not vni_raw.empty and len(vni_raw) >= 20:
+                            v_lows = vni_raw["low"].values
+                            v_rec = np.min(v_lows[-10:])
+                            v_prev = np.min(v_lows[-25:-10])
+                            if f_low_rec >= f_low_prev * 0.99 and v_rec < v_prev * 0.995:
+                                vni_hl_div = True
+                    except Exception:
+                        vni_hl_div = False
+
+                    if vni_hl_div:
+                        fact_hl_status = "🌟 Đáy 2 Cao Hơn VNI (Higher Low)"
+                    elif f_low_rec > f_low_prev * 1.01:
                         fact_hl_status = "Đáy Sau Cao Hơn (Higher Low)"
                     elif f_low_rec >= f_low_prev * 0.98:
                         fact_hl_status = "Giữ Nền Đáy Bằng (Double Bottom)"
@@ -4034,27 +4121,28 @@ def main() -> None:
                             st.rerun()
 
                     with act_c2:
+                        curr_anchor_date = tab9_as_of_str if tab9_as_of_str else None
                         if st.button(
                             f"⭐ Thêm {cur_inspect_sym} Vào Radar Thử Lửa (BƯỚC 2)",
                             use_container_width=True,
                             key="btn_add_radar_from_sec",
                         ):
-                            anchor_d = tab9_as_of_str if tab9_as_of_str else latest_system_date_str
-                            is_rep = bool(tab9_as_of_str and tab9_as_of_str < latest_system_date_str)
-                            rad_mode = "REPLAY" if is_rep else "LIVE"
-                            rad_res = add_to_resilient_watchlist(
+                            res = add_to_resilient_watchlist(
                                 symbol=cur_inspect_sym,
-                                anchor_date=anchor_d,
+                                anchor_date=curr_anchor_date,
                                 entry_ref_price=fact_c_now,
-                                mode=rad_mode,
                                 notes=f"Từ Sub-tab Xoay Vòng Ngành ({cur_inspect_sector}) | RS {fact_rs:+.1f}",
                                 data_dir=Path(data_dir_input),
-                                latest_market_date=latest_system_date_str,
                             )
-                            if rad_res.get("success"):
+                            if isinstance(res, dict) and res.get("success"):
+                                st.success(f"✅ Đã thêm {cur_inspect_sym} vào Radar Thử Lửa T+5 thành công!")
                                 st.toast(f"Đã lưu {cur_inspect_sym} vào Radar Thử Lửa thành công!", icon="⭐")
+                                st.rerun()
+                            elif res:
+                                st.success(f"✅ Đã thêm {cur_inspect_sym} vào Radar Thử Lửa T+5 thành công!")
+                                st.rerun()
                             else:
-                                st.warning(f"{rad_res.get('message', 'Không thể lưu vào Radar.')}")
+                                st.error("Không thể lưu vào Radar. Vui lòng kiểm tra lại file data/resilient_watchlist.json.")
 
     with tab10:
         st.markdown(f"## 🔍 Đọc Nến Hằng Ngày & Soi Hành Động Giá (Bar-by-Bar Reader) - <span style='color:#00E5FF;'>{selected_symbol}</span>", unsafe_allow_html=True)
@@ -4100,7 +4188,7 @@ def main() -> None:
                 chosen_row = recent_candles_df[recent_candles_df["Ngày"] == chosen_date]
                 target_idx = int(chosen_row["_idx"].iloc[0]) if not chosen_row.empty else -1
 
-                candle_data = analyze_single_candle(df_bar_d1, target_idx=target_idx)
+                candle_data = analyze_single_candle(df_bar_d1, target_idx=target_idx, symbol=selected_symbol)
 
                 # =============================================================
                 # PHẦN 1: BẢNG ĐIỀU KHIỂN GIẢI MÃ CÂY NẾN (SELECTED CANDLE DECODER)
@@ -4253,6 +4341,230 @@ def main() -> None:
                     )
                 with exp_c3:
                     st.caption("✅ File xuất đầy đủ 18 trường định lượng: hình học nến, tỷ lệ Vol/MA20, khối ngoại ròng, CVD Delta và Mansfield RS.")
+
+    # =========================================================================
+    # TAB BATCH: CHẠY TỰ ĐỘNG PHÂN TÍCH ĐA TẦNG HÀNG LOẠT (BATCH MULTI-AGENT)
+    # =========================================================================
+    with tab_batch:
+        st.markdown("## ⚡ Chạy Tự Động Phân Tích Đa Tầng Hàng Loạt (Batch Multi-Agent & Fact Sheet Exporter)")
+        st.caption(
+            "Tự động chạy tuần tự Hệ thống Đa Tác Nhân (lookback=20 phiên) và trích xuất Bảng Nhật Ký Nến 30 phiên (18 cột UTF-8-SIG) "
+            "cho cả danh mục, đóng gói thành cặp file đối soát (.MD + .CSV) và nén .ZIP theo ngày."
+        )
+
+        batch_as_of_str = global_as_of_str if global_as_of_str else ""
+        st.info(
+            f"📅 **Mốc dữ liệu đồng bộ từ Sidebar:** `{batch_as_of_str if batch_as_of_str else 'Phiên mới nhất (' + max_avail_date.strftime('%Y-%m-%d') + ')'}` | "
+            f"**Chu kỳ Multi-Agent:** `20 phiên (1 Tháng)` | **Nhật ký nến:** `30 phiên`"
+        )
+
+        src_choice = st.radio(
+            "Chọn nguồn danh mục cổ phiếu cần chạy tự động:",
+            options=[
+                "⭐ Toàn bộ Quick Watchlist (data/watchlist.json)",
+                "🛡️ Toàn bộ Radar Đề Kháng (data/resilient_watchlist.json)",
+                "✍️ Nhập tay danh sách mã tùy chỉnh",
+            ],
+            horizontal=True,
+            key="batch_source_choice",
+        )
+
+        batch_symbols: List[str] = []
+        if src_choice.startswith("⭐"):
+            batch_symbols = [str(s).strip().upper() for s in get_watchlist() if str(s).strip()]
+            st.caption(f"Danh sách Quick Watchlist ({len(batch_symbols)} mã): `{', '.join(batch_symbols) if batch_symbols else 'Trống'}`")
+        elif src_choice.startswith("🛡️"):
+            radar_items = get_resilient_watchlist()
+            seen_r = set()
+            for it in radar_items:
+                rsym = str(it.get("symbol", "")).strip().upper()
+                if rsym and rsym not in seen_r:
+                    seen_r.add(rsym)
+                    batch_symbols.append(rsym)
+            st.caption(f"Danh sách Radar Đề Kháng ({len(batch_symbols)} mã): `{', '.join(batch_symbols) if batch_symbols else 'Trống'}`")
+        else:
+            if "batch_custom_text" not in st.session_state:
+                st.session_state["batch_custom_text"] = "VNINDEX, FPT, CTS, PVD, NVB"
+            cust_c1, cust_c2 = st.columns([3.5, 1.5])
+            with cust_c1:
+                raw_custom = st.text_input(
+                    "Nhập các mã phân cách bằng dấu phẩy:",
+                    value=st.session_state["batch_custom_text"],
+                    key="batch_custom_input",
+                )
+                st.session_state["batch_custom_text"] = raw_custom
+                batch_symbols = parse_symbol_list(raw_custom)
+            with cust_c2:
+                st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+                if st.button("💾 Lưu nhanh vào Watchlist", key="btn_save_batch_custom_wl", use_container_width=True):
+                    added_cnt = 0
+                    for s_add in batch_symbols:
+                        if s_add not in ("VNINDEX", "VN-INDEX", "^VNINDEX", "VN30", "HNXINDEX"):
+                            if add_to_watchlist(s_add):
+                                added_cnt += 1
+                    st.success(f"✅ Đã lưu {added_cnt} mã vào Quick Watchlist!")
+
+        b_act1, b_act2, b_act3 = st.columns([1.1, 0.9, 1.5])
+        with b_act1:
+            st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+            run_batch_btn = st.button(
+                "🚀 Khởi Chạy Phân Tích Hàng Loạt",
+                type="primary",
+                disabled=(len(batch_symbols) == 0),
+                use_container_width=True,
+                key="btn_run_batch_multi_agent",
+            )
+        with b_act2:
+            ap_top_n = st.number_input(
+                "Số lượng cổ phiếu Top lọc tự động",
+                min_value=3,
+                max_value=20,
+                value=10,
+                step=1,
+                key="autopilot_top_n_input",
+            )
+        with b_act3:
+            st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+            run_autopilot_btn = st.button(
+                "🤖 Chạy Auto-Pilot Toàn Diện (Lọc Top Mã + Kế Hoạch Danh Mục Ngày Mai)",
+                type="secondary",
+                use_container_width=True,
+                key="btn_run_daily_autopilot",
+            )
+
+        if run_autopilot_btn:
+            ap_prog = st.progress(0.0)
+            ap_status = st.empty()
+
+            def _ap_prog(stage: str, cur: int, total: int, sym: str) -> None:
+                if stage == "funnel":
+                    ap_prog.progress(min(0.45, (cur / max(1, total)) * 0.45))
+                    ap_status.caption(f"🔍 [Phễu 3 Tầng {cur}/{total}] Đang sàng lọc mã: **{sym}**...")
+                else:
+                    ap_prog.progress(min(1.0, 0.45 + (cur / max(1, total)) * 0.55))
+                    ap_status.caption(f"🤖 [Batch Multi-Agent {cur}/{total}] Đang phân tích & đóng gói: **{sym}**...")
+
+            with st.spinner("Đang chạy Daily Auto-Pilot (Lọc Phễu 3 Tầng -> Batch Multi-Agent -> Tờ Trình Ngày Mai)..."):
+                ap_res = run_daily_autopilot(
+                    data_dir=Path(data_dir_input),
+                    benchmark_symbol=benchmark_sym or DEFAULT_BENCHMARK,
+                    as_of_date=batch_as_of_str if batch_as_of_str else None,
+                    top_n=int(ap_top_n),
+                    progress_callback=_ap_prog,
+                )
+                st.session_state["autopilot_result"] = ap_res
+                st.session_state["batch_multi_agent_result"] = ap_res.get("batch_result")
+                ap_prog.empty()
+                ap_status.empty()
+
+        ap_out = st.session_state.get("autopilot_result")
+        if ap_out:
+            st.markdown("---")
+            st.markdown(f"### 🤖 Kết Quả Daily Auto-Pilot ({ap_out.get('date_tag')})")
+            d_sync = ap_out.get("drive_sync", {})
+            if d_sync.get("synced"):
+                st.info(f"☁️ Đã đồng bộ **{d_sync.get('files_copied', 0)}** file lên Google Drive: `{d_sync.get('drive_dir')}`")
+
+            top_cands = ap_out.get("top_candidates_df", pd.DataFrame())
+            if top_cands is not None and not top_cands.empty:
+                st.markdown(f"#### 🏆 Top {len(top_cands)} Cổ Phiếu Tinh Hoa Từ Phễu Lọc Tự Động 3 Tầng")
+                st.dataframe(top_cands, use_container_width=True, hide_index=True)
+
+            ap_dl_c1, ap_dl_c2 = st.columns(2)
+            with ap_dl_c1:
+                st.download_button(
+                    label=f"📋 Tải Tờ Trình Kế Hoạch Hành Động Ngày Mai ({ap_out.get('action_plan_filename')})",
+                    data=ap_out.get("action_plan_md", ""),
+                    file_name=ap_out.get("action_plan_filename", "Ke_Hoach_Hanh_Dong.md"),
+                    mime="text/markdown",
+                    type="primary",
+                    use_container_width=True,
+                    key="btn_dl_autopilot_plan",
+                )
+            with ap_dl_c2:
+                with st.expander("👁️ Xem Nhanh Tờ Trình Kế Hoạch Hành Động Ngày Mai", expanded=False):
+                    st.markdown(ap_out.get("action_plan_md", ""))
+
+        if run_batch_btn and batch_symbols:
+            prog_bar = st.progress(0.0)
+            status_txt = st.empty()
+
+            def _batch_prog(cur: int, total: int, sym: str) -> None:
+                prog_bar.progress(min(1.0, cur / max(1, total)))
+                status_txt.caption(f"⏳ Đang phân tích Đa Tác Nhân & xuất Fact Sheet ({cur}/{total}): **{sym}**...")
+
+            with st.spinner("Đang chạy Batch Multi-Agent & đóng gói file đối soát..."):
+                batch_res = run_batch_multi_agent_export(
+                    symbols=batch_symbols,
+                    data_dir=Path(data_dir_input),
+                    benchmark_symbol=benchmark_sym or DEFAULT_BENCHMARK,
+                    as_of_date=batch_as_of_str if batch_as_of_str else None,
+                    lookback_bars=20,
+                    candle_bars=30,
+                    progress_callback=_batch_prog,
+                )
+                st.session_state["batch_multi_agent_result"] = batch_res
+                prog_bar.empty()
+                status_txt.empty()
+
+        batch_out = st.session_state.get("batch_multi_agent_result")
+        if batch_out:
+            summary_df = batch_out.get("summary_df", pd.DataFrame())
+            err_list = batch_out.get("errors", [])
+            per_sym = batch_out.get("results", [])
+
+            st.success(
+                f"✅ Hoàn tất phân tích **{len(per_sym)}** mã (Thư mục lưu: `{batch_out.get('export_dir')}`)."
+            )
+            if err_list:
+                err_msg = " | ".join(f"{e['symbol']}: {e['reason']}" for e in err_list)
+                st.warning(f"⚠️ Bỏ qua {len(err_list)} mã lỗi/thiếu dữ liệu: {err_msg}")
+
+            if not summary_df.empty:
+                st.markdown("### 📋 Bảng Tóm Tắt Nhanh Kết Quả Danh Mục")
+                st.dataframe(
+                    summary_df.style.format({"Giá Hiện Tại": "{:,.2f}"}),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+            st.download_button(
+                label=f"📦 Tải Toàn Bộ Danh Mục (.ZIP) — {batch_out.get('zip_filename', 'Batch_Audit.zip')}",
+                data=batch_out.get("zip_bytes", b""),
+                file_name=batch_out.get("zip_filename", "Batch_Audit.zip"),
+                mime="application/zip",
+                type="primary",
+                use_container_width=True,
+                key="btn_download_batch_zip",
+            )
+
+            if per_sym:
+                st.markdown("### 📂 Tải Lẻ Từng Mã Phục Vụ Đối Soát (/audit)")
+                for item in per_sym:
+                    sym_i = item["symbol"]
+                    with st.expander(
+                        f"📌 {sym_i} — Giá: {item['close_now']:,.2f} | {item['recommendation']} (Confluence: {item['confluence_score']}/100)",
+                        expanded=False,
+                    ):
+                        dl_c1, dl_c2 = st.columns(2)
+                        with dl_c1:
+                            st.download_button(
+                                label=f"📄 Tải Báo Cáo (.MD) — {item['md_filename']}",
+                                data=item["md_text"],
+                                file_name=item["md_filename"],
+                                mime="text/markdown",
+                                use_container_width=True,
+                                key=f"batch_dl_md_{sym_i}",
+                            )
+                        with dl_c2:
+                            st.download_button(
+                                label=f"📊 Tải Nhật Ký Nến 30P (.CSV) — {item['csv_filename']}",
+                                data=item["csv_bytes"],
+                                file_name=item["csv_filename"],
+                                mime="text/csv",
+                                use_container_width=True,
+                                key=f"batch_dl_csv_{sym_i}",
+                            )
 
     # =========================================================================
     # TAB 11: TẦM SOÁT CỔ PHIẾU KHÁNG THỊ TRƯỜNG & DẪN SÓNG (RESILIENT LEADERS)
@@ -4439,6 +4751,26 @@ def main() -> None:
                 f"🎯 Tìm thấy **{len(res_df)}** mã cổ phiếu đạt tỷ lệ giữ nhịp >= {min_res_pct}% trong nhịp điều chỉnh!"
             )
 
+            # Hiển thị Huy Hiệu Xanh (Success Badge) nếu phát hiện cổ phiếu Tạo Đáy 2 Sớm Hơn VN-Index
+            if "🌟 Đáy 2 Sớm" in res_df.columns:
+                hl_divergence_stocks = res_df[res_df["🌟 Đáy 2 Sớm"].astype(str).str.contains("Đáy 2", na=False)]["Mã CP"].tolist()
+                if hl_divergence_stocks:
+                    st.markdown(
+                        f"""
+                        <div style="background: rgba(16, 185, 129, 0.12); border-left: 4px solid #10B981; padding: 12px 18px; border-radius: 8px; margin-bottom: 14px;">
+                            <div style="color: #10B981; font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: 8px;">
+                                <span>🌟 PHÁT HIỆN DÒNG TIỀN NÂNG ĐÁY 2 SỚM HƠN VN-INDEX (HIGHER LOW DIVERGENCE)</span>
+                            </div>
+                            <div style="color: #E2E8F0; font-size: 0.95rem; margin-top: 4px; line-height: 1.5;">
+                                Trong khi VN-Index tiếp tục thủng đáy dò mức thấp mới, các mã sau đã giữ vững đáy cũ và hình thành đáy sau cao hơn: 
+                                <b style="color: #34D399; font-size: 1.05rem;">{', '.join(hl_divergence_stocks)}</b>.
+                                <br/><span style="color: #94A3B8; font-size: 0.88rem;">👉 Đây là đặc trưng điển hình của nhóm Cổ phiếu Dẫn dắt (Leader) sẵn sàng bứt phá đầu tiên khi thị trường chung chững lại đà giảm.</span>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
             # Đảm bảo hiển thị sạch sẽ định dạng chuỗi nếu có dữ liệu float cũ
             if res_df["Tỷ Lệ Giữ Nhịp (%)"].dtype != object:
                 res_df["Tỷ Lệ Giữ Nhịp (%)"] = res_df["Tỷ Lệ Giữ Nhịp (%)"].apply(
@@ -4472,7 +4804,7 @@ def main() -> None:
                 editor_df.insert(0, "⭐ Chọn Radar", editor_df["Mã CP"].isin(existing_radar_symbols))
 
             desired_order = [
-                "⭐ Chọn Radar", "Mã CP", "Sàn", "Phân Loại Dòng Tiền", "Giá Hiện Tại",
+                "⭐ Chọn Radar", "Mã CP", "Sàn", "Phân Loại Dòng Tiền", "🌟 Đáy 2 Sớm", "Giá Hiện Tại",
                 "Khối Lượng (CP)", "Tỷ Lệ Vol", "GTGD TB 20P (Tỷ)", "Tỷ Lệ Giữ Nhịp (%)",
                 "Số Phiên Kháng / Phiên VNI Đỏ", "% Biến Động Nhịp", "Hiệu Suất Vượt VNI (Alpha)",
                 "Đáy Sau Cao Hơn", "Mansfield RS", "Tín Hiệu Nến VSA", "Cạn Cung Khi Chỉnh"
@@ -4495,6 +4827,11 @@ def main() -> None:
                 "Mã CP": st.column_config.TextColumn("Mã CP", width="small"),
                 "Sàn": st.column_config.TextColumn("Sàn", width="small"),
                 "Phân Loại Dòng Tiền": st.column_config.TextColumn("Phân Loại Dòng Tiền", width="medium"),
+                "🌟 Đáy 2 Sớm": st.column_config.TextColumn(
+                    "🌟 Đáy 2 Sớm",
+                    help="Đáy 2 cao hơn VN-Index: Cổ phiếu giữ đáy hoặc nâng đáy trong khi VN-Index thủng đáy mới",
+                    width="medium",
+                ),
                 "Giá Hiện Tại": st.column_config.NumberColumn("Giá Hiện Tại", format="%.2f"),
                 "Khối Lượng (CP)": st.column_config.NumberColumn("Khối Lượng (CP)", format="%d"),
                 "Tỷ Lệ Vol": st.column_config.NumberColumn("Vol / MA20", format="%.2fx"),

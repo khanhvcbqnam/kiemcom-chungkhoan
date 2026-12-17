@@ -14,6 +14,7 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 │   └── config.toml                 # Cấu hình Dark Theme chuẩn (tương phản cao, chữ sáng rõ nét)
 ├── config.py                       # Cấu hình hằng số định lượng, từ điển ánh xạ cột & chú giải 9 nhãn VSA
 ├── app.py                          # Giao diện WebApp Streamlit (Hành Trình Giao Dịch Tuần Tự 5 Bước SOP Chuẩn)
+├── run_daily_scan.py               # Script quét tín hiệu hàng ngày & tự động bắn cảnh báo Telegram / Email DOCX
 ├── requirements.txt                # Danh sách thư viện phụ thuộc (pandas, numpy, plotly, streamlit, openpyxl)
 ├── project_status.md               # Tài liệu tổng hợp hiện trạng kiến trúc, dữ liệu, tính năng & Hướng dẫn sử dụng
 ├── quy_trinh_khai_thac_co_phieu.md # Tài liệu Quy trình khai thác & Giao dịch định lượng SOP chuẩn hóa 5 Bước
@@ -43,7 +44,10 @@ d:\Antigravyti\Kiemcom_chungkhoan\
     ├── portfolio_tracker.py        # Quản lý Danh mục Vị thế Mở, Tính Lãi/Lỗ Tự Động & Cảnh Báo TP/SL
     ├── sector_rotation.py          # Bản Đồ Xoay Vòng Dòng Tiền Ngành & Ma Trận RRG (Relative Rotation Graph)
     ├── candle_reader.py            # Bóc Tách Cấu Trúc Nến Hằng Ngày, Đo Lường Nỗ Lực vs Kết Quả (Bar-by-Bar)
-    ├── ai_narrator.py              # Bộ điều phối Hybrid & Tích hợp Widget Streamlit
+    ├── ai_narrator.py              # Bộ điều phối Hybrid & Tích hợp Widget Streamlit + nút gửi Email DOCX
+    ├── notifier.py                 # Module gửi thông báo tự động đa kênh (Telegram Bot API & SMTP Gmail)
+    ├── batch_exporter.py           # Pipeline chạy tự động phân tích Đa Tác Nhân hàng loạt & xuất .MD/.CSV/.ZIP
+    ├── daily_autopilot.py          # Hệ thống Auto-Pilot cuối ngày: Phễu 3 tầng, Batch & Tờ Trình Ngày Mai
     ├── knowledge_base\             # Phân hệ Tri Thức Kế Thừa & Playbook Tự Động (Auto-Auditing Knowledge)
     │   ├── __init__.py             # Khởi tạo package knowledge_base
     │   ├── playbook_cases.json     # Kho lưu trữ ca mẫu chuẩn (5 ca Thành Công, 3 ca Bẫy Giá Thất Bại)
@@ -77,7 +81,8 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 🔬 BƯỚC 3: Phân Tích Đa Tầng & AI (Deep-Dive & AI Multi-Agent)
   ├── Sub-tab 1: 📊 Biểu Đồ 4 Tầng D1 & Điểm Confluence (Nến-VCP-VSA, Mansfield RS, Khối Ngoại, CVD)
   ├── Sub-tab 2: ⏱️ Đa Khung Thời Gian W1 vs D1 (Bảo vệ lưng W1, Điểm vào D1)
-  └── Sub-tab 3: 🔍 Soi Nến Bar-by-Bar & AI Wyckoff Multi-Agent (Hội đồng 4 Agent & Playbook T+10..T+20)
+  ├── Sub-tab 3: 🔍 Soi Nến Bar-by-Bar & AI Wyckoff Multi-Agent (Hội đồng 4 Agent & Playbook T+10..T+20)
+  └── Sub-tab 4: ⚡ Chạy Hàng Loạt Danh Mục (Batch Multi-Agent & Fact Sheet Exporter .MD/.CSV/.ZIP)
        │
        ▼
 🛡️ BƯỚC 4: Đi Tiền & Rủi Ro (Position Sizing & Risk Management)
@@ -177,6 +182,7 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | Tên Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Chi Tiết |
 | :--- | :--- | :--- | :--- |
 | `generate_stock_recommendation(df, symbol, vcp_info)` | `df: pd.DataFrame`, `symbol: str`, `vcp_info: Optional[Dict]` | `Dict[str, Any]` | Tổng hợp toàn bộ dữ liệu đa chiều (MA Trend, VSA Signals, Mansfield RS, Khối ngoại, CVD, Vol Slope, VCP Contraction, Vị thế đỉnh 52 tuần), chấm điểm **Confluence Score (0 - 100 điểm)** theo 6 tiêu chuẩn khắt khe (bao gồm tiêu chí thưởng tối đa 5 điểm cho **6. Vị Thế Đỉnh 52W / Blue Sky Expansion**), đưa ra Khuyến nghị dứt khoát (`MUA MẠNH`, `MUA THĂM DÒ`, `THEO DÕI`, `CẢNH BÁO HẠ TỶ TRỌNG`, `BÁN`), tính 3 mức giá hành động (`Entry`, `Stop Loss theo LPS`, `Take Profit TP1 1:2`) và tự động nhận diện bối cảnh **Vùng Bầu Trời Xanh (Blue Sky Expansion)** trong nhận định tiếng Việt. |
+| `generate_next_session_triggers(df, symbol, current_rec, risk_metrics)` | `df`, `symbol`, `current_rec`, `risk_metrics` | `Dict[str, Any]` | Sinh **Kịch Bản Hành Động Phiên Kế Tiếp (Next-Session Forward Triggers)** gồm 3 nhánh: Mua Vượt Đỉnh (Breakout kèm Vol cả ngày >= 1.35x & mốc trước 11h30 >= 0.60x), Mua Kiểm Định (Pullback Test đảm bảo `pullback_high <= close_now` kể cả khi dưới MA20), và Hủy Lệnh/Đứng Ngoài. Tự động phân nhánh riêng cho **Chỉ số (`VNINDEX`/`VN30`)** (lấy lại Pivot swing low, giằng co `< 0.75x` kèm độ rộng VN30, hủy nhịp hồi nếu thủng Pivot kèm Vol `>= 1.0x`) và trạng thái **Phòng Thủ**. |
 
 ---
 
@@ -239,8 +245,11 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | Tên Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Chi Tiết |
 | :--- | :--- | :--- | :--- |
 | `_generate_vsa_narrative(...)` | `row`, `prev_row`, `spread_ratio`, `vol_ratio`, `close_pos`, `upper_wick_pct`, `lower_wick_pct`, `pct_change`, `vsa_short_sig=""` | `str` | Cây quyết định (Decision Tree) 6 cấp ưu tiên phân định rạch ròi, loại bỏ hoàn toàn xung đột văn bản: **Ưu tiên 1:** Đồng bộ tuyệt đối với nhãn VSA đã nhận diện (`TEST`, `SOS`, `NS`, `UT`, `LPS`, `SV`, `ND`, `EVR`); **Ưu tiên 2:** Bắt nến Bùng nổ Tăng / Đẩy giá mạnh (`pct_change >= 2%`, `vol_ratio >= 1.5x`, `close_pos >= 0.70`); **Ưu tiên 3:** Nến Áp lực Bán tháo / Giảm sâu; **Ưu tiên 4:** Bất thường Nỗ lực vs Kết quả (Effort vs Result); **Ưu tiên 5:** Từ chối giá qua Râu nến (Wick Rejection); **Ưu tiên 6:** Cạn kiệt Khối lượng (Dry-up); **Mặc định:** Vận động giằng co bình thường. |
-| `analyze_single_candle(...)` | `df: pd.DataFrame`, `target_idx: int = -1` | `Dict[str, Any]` | Bóc tách chi tiết cấu trúc vi mô của một cây nến bất kỳ: Open, High, Low, Close, Thân nến, Râu trên, Râu dưới; Vị trí đóng cửa Close Position (0% - 100%); Đo lường Spread vs MA20 Spread (Rộng đột biến >1.3x, Bình thường, Nén siêu hẹp <0.8x); Đo lường Volume vs MA20 Vol (Cực đại >1.8x, Bùng nổ >1.4x, Bình thường, Cạn kiệt <0.75x); Tự động sinh đoạn văn bản tiếng Việt "Diễn giải hành vi cung cầu" (VSA Action Narrative) kết hợp chính xác nguyên lý Effort vs Result, Rejection và khuyến nghị tác chiến. |
+| `get_market_breadth_stats(as_of_date, data_dir)` | `as_of_date=None`, `data_dir=None` | `Dict[str, Any]` | Quét nhanh 30 mã rổ `VN30_SYMBOLS` (có cache theo ngày `_VN30_BREADTH_CACHE`) để thống kê độ rộng: `total`, `advancing`, `declining`, `unchanged`, `declining_ge_2pct`. |
+| `analyze_single_candle(...)` | `df: pd.DataFrame`, `target_idx: int = -1`, `symbol: str = ""`, `breadth_stats=None` | `Dict[str, Any]` | Bóc tách chi tiết cấu trúc vi mô của cây nến: Open, High, Low, Close, Thân, Râu, Close Position, Spread/Vol Ratio. Xử lý chuẩn xác nến **trần/sàn cứng (`High == Low`)**, tự động nhận diện cụm hấp thụ đa phiên **`ABS-CLUSTER`** sau Panic Bar và chẩn đoán **`TEST-PULLBACK`** (lùi kiểm tra cung kèm độ rộng VN30) cho mã chỉ số (`VNINDEX`, `VN30`). |
 | `get_recent_candles_table(...)` | `df: pd.DataFrame`, `num_bars: int = 25` | `pd.DataFrame` | Trích xuất bảng dữ liệu chi tiết cho 25-30 phiên gần nhất, sắp xếp phiên mới nhất lên đầu bảng với đầy đủ **18 trường thông số**: hình học nến (Open, High, Low, Close, Spread, Vol, Thân, Râu), tỷ lệ so với MA20, nhãn VSA, diễn giải hành vi và **5 trường dòng tiền mở rộng**: `NN Mua Ròng (Tỷ)`, `Cầu Chủ Động (CVD Delta)`, `Mansfield RS`, `Cảnh Báo CVD` và `Vị Thế MA`. |
+| `detect_failed_push_alert(...)` | `symbol, current_price, pct_change, current_vol, vol_ma20, is_morning_session=True` | `Optional[str]` | Phát hiện **Bẫy Kéo Giá / Râu Trên Trong Phiên (Failed Intraday Push Alert)**: khi phiên sáng kéo xanh (`>= +0.8%`) nhưng thanh khoản dưới `50%` định mức MA20 Vol, trả về cảnh báo không mua đuổi. |
+| `check_intraday_push_risk(...)` | `df, symbol, current_price=None, pct_change=None, current_vol=None, is_morning_session=True` | `Optional[str]` | Kiểm tra Bull Trap Risk trên bối cảnh D1: kéo xanh `>= +1.0%`, Vol sáng `< 0.45x MA20`, kèm `close < ma20` hoặc có lịch sử râu trên dài (`>= 50%`) trong 3 phiên gần nhất. |
 
 ---
 
@@ -257,9 +266,9 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | Tên Class / Tác Nhân | Vai Trò & Nghiệp Vụ Cốt Lõi | Đầu Vào / Đầu Ra |
 | :--- | :--- | :--- |
 | `BaseAgent` (`base_agent.py`) | Lớp cơ sở trừu tượng (Abstract Base Class) định nghĩa phương thức `run(input_data: dict) -> dict` cho toàn bộ các Agent trong hệ thống. | `input_data: dict` $\rightarrow$ `dict` |
-| `QuantDiagnostician` (`agent_quant_diagnostician.py`) | **Agent 1 (Thuần số học):** Bóc tách Fact Sheet vi mô 100% động theo bất kỳ `symbol` và mốc `as_of_date` nào: lọc các phiên Shock Vol (`vol_ratio >= 1.5x`), Dry-up Vol (`vol_ratio <= 0.75x & spread_ratio <= 0.85x`), nhãn VSA, MA20/50/200, Đỉnh Tháng (`high_20`), Đỉnh Quý (`high_60`), Đỉnh 52 Tuần (`high_52w`), khoảng cách % đỉnh (`dist_high_52w_pct`), cờ bứt phá (`is_breakout_52w`), Mansfield RS, CVD, Khối ngoại lũy kế và chuỗi dòng tiền 5 phiên gần nhất (`daily_flow_timeline`). Tuyệt đối không chứa câu từ cảm tính. | `df, symbol, lookback, as_of_date` $\rightarrow$ `fact_sheet: dict` |
-| `WyckoffStrategist` (`agent_wyckoff_strategist.py`) | **Agent 2 & 3 (Gemini Cognitive Engine):** Phân tích đa chiều gồm: **(1) Góc nhìn thuận:** Chỉ đích danh từng phiên nổ Vol, phiên cạn cung và bối cảnh tích lũy; nhận diện và tôn vinh **Vị thế Vùng Bầu Trời Xanh (Blue Sky Expansion)** khi vượt đỉnh 52 tuần; định vị chính xác cổ phiếu đang ở mắt xích nào trong **Chu trình Sức Mạnh Wyckoff (Bullish Lifecycle)**: Hấp thụ $\rightarrow$ Rũ cung (Spring) $\rightarrow$ Test cung (Test-SP) $\rightarrow$ Cạn cung (NS) $\rightarrow$ Cầu thắng (SOS) $\rightarrow$ Bứt phá (JAC) $\rightarrow$ Giữ hỗ trợ (LPS); **(2) Góc nhìn phản biện (Devil's Advocate):** Đối chiếu với Playbook các ca thành công và bẫy giá thất bại; tìm râu trên dài, cản đỉnh cũ, phân kỳ CVD; đối soát mắt xích trong **Chu trình Phân Phối Wyckoff (Bearish Lifecycle)**: Hưng phấn (BC) $\rightarrow$ Không tiến (EVR-D) $\rightarrow$ Phân phối ngầm $\rightarrow$ Vượt đỉnh thất bại (UT) $\rightarrow$ Cạn cầu (ND) $\rightarrow$ Gãy hỗ trợ $\rightarrow$ Đảo chiều đỉnh; bóc tách Volume Delta 2 phiên gần nhất so với phiên tăng trước đó để cảnh báo áp lực bán chủ động dâng cao sau nổ Vol ($\ge 50\%$ lực mua); và nêu rõ điểm vi phạm kịch bản (Invalidation Trigger). | `fact_sheet, api_key` $\rightarrow$ `bullish_analysis, risk_critique` |
-| `ExecutiveReporter` (`agent_executive_reporter.py`) | **Agent 4 (Điều hành & Xuất bản):** Phân tách rạch ròi `MUA BỨT PHÁ (SOS)` (nếu nổ tại phiên mới nhất bar 0) vs `CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)` (nếu SOS xuất hiện cách đây 1-3 phiên và đang thoái lui điều chỉnh). Tự động tối ưu hóa Buy Zone lùi về trục MA20/50% thân SOS để đảm bảo tỷ lệ R:R theo TP1 luôn đạt $\ge 1.5 : 1$. Khóa 4 tham số giao dịch và tự động kích hoạt tiến trình ngầm `AutoPlaybookAuditor.log_pending_analysis` lưu trữ vào `data/pending_evaluations.json`. Hỗ trợ xuất file `.md` và `.docx`. | `fact_sheet, strategist_output` $\rightarrow$ `plan, markdown_report, docx_bytes` |
+| `QuantDiagnostician` (`agent_quant_diagnostician.py`) | **Agent 1 (Thuần số học):** Bóc tách Fact Sheet vi mô 100% động theo bất kỳ `symbol` và mốc `as_of_date` nào: lọc các phiên Shock Vol (`vol_ratio >= 1.5x`), Dry-up Vol (`vol_ratio <= 0.75x & spread_ratio <= 0.85x`), nhãn VSA, MA20/50/200, Đỉnh Tháng (`high_20`), Đỉnh Quý (`high_60`), Đỉnh 52 Tuần (`high_52w`), khoảng cách % đỉnh (`dist_high_52w_pct`), cờ bứt phá (`is_breakout_52w`), Mansfield RS, CVD, Khối ngoại lũy kế, chuỗi dòng tiền 5 phiên gần nhất (`daily_flow_timeline`), và **Phân kỳ Tạo Đáy 2 Sớm (`is_higher_low`, `is_hl_divergence`)** đối chiếu trực tiếp với VN-Index. Tuyệt đối không chứa câu từ cảm tính. | `df, symbol, lookback, as_of_date` $\rightarrow$ `fact_sheet: dict` |
+| `WyckoffStrategist` (`agent_wyckoff_strategist.py`) | **Agent 2 & 3 (Gemini Cognitive Engine & Lõi Deterministic Offline):** Phân tích đa chiều gồm: **(1) Góc nhìn thuận:** Chỉ đích danh từng phiên nổ Vol, phiên cạn cung và bối cảnh tích lũy; nhận diện **Vị thế Vùng Bầu Trời Xanh (Blue Sky Expansion)** khi vượt đỉnh 52 tuần; tôn vinh **💎 Dấu ấn dòng tiền đỡ giá sớm (Higher Low Divergence)** khi giữ vững/nâng đáy trong lúc VN-Index thủng đáy; định vị chính xác mắt xích trong **Chu trình Sức Mạnh Wyckoff (Bullish Lifecycle)** (Hấp thụ $\rightarrow$ Spring $\rightarrow$ Test-SP $\rightarrow$ NS $\rightarrow$ SOS $\rightarrow$ JAC $\rightarrow$ LPS) kèm siết chặt điều kiện: chỉ gán SOS/LPS khi trong 1-3 phiên và giữ vững MA20, nhận diện sớm cảnh báo **Post-SOS Breakdown** (nếu SOS quá 5 phiên mà thủng MA20) hoặc **Failed Spring** (nếu đạp thủng đáy nến Spring); **(2) Góc nhìn phản biện (Devil's Advocate):** Đối chiếu Playbook; tìm râu trên dài, cản đỉnh cũ, phân kỳ CVD; đối soát mắt xích trong **Chu trình Phân Phối Wyckoff (Bearish Lifecycle)** (BC $\rightarrow$ EVR-D $\rightarrow$ Phân phối ngầm $\rightarrow$ UT $\rightarrow$ ND $\rightarrow$ Gãy hỗ trợ); bóc tách Volume Delta 2 phiên gần nhất để cảnh báo xả hàng $\ge 50\%$; chỉ ra điểm vi phạm kịch bản (Invalidation Trigger) và ngưỡng cắt lỗ. | `fact_sheet, api_key` $\rightarrow$ `bullish_analysis, risk_critique` |
+| `ExecutiveReporter` (`agent_executive_reporter.py`) | **Agent 4 (Điều hành & Xuất bản):** Phân tách rạch ròi `MUA BỨT PHÁ (SOS)` vs `CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)`. Tự động tối ưu hóa Buy Zone lùi về trục MA20/50% thân SOS để đảm bảo tỷ lệ R:R theo TP1 luôn đạt $\ge 1.5 : 1$. **Khóa cứng duy nhất 1 mức Stop Loss** giữa Bảng Tham Số Giao Dịch Mục 1 và Mục 3 Risk Critic (khớp 100% `invalidation_price = sl_price`). Chuẩn hóa Header Báo cáo DOCX & Markdown sang chế độ Phòng Thủ khi khuyến nghị rơi vào cảnh báo hạ tỷ trọng. Tự động kích hoạt `AutoPlaybookAuditor.log_pending_analysis` lưu trữ vào `data/pending_evaluations.json`. Hỗ trợ xuất file `.md` và `.docx`. | `fact_sheet, strategist_output` $\rightarrow$ `plan, markdown_report, docx_bytes` |
 
 ---
 
@@ -278,9 +287,10 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | Tên Class / Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Cốt Lõi |
 | :--- | :--- | :--- | :--- |
 | `ResilientMarketScanner.detect_recent_market_swings(...)` | `index_df, window=40, as_of_date=None` | `Dict[str, Any]` | Tự động nhận diện đỉnh Swing High gần nhất (ví dụ mốc 2026-10-23 quanh 1,774 điểm), đáy sâu nhất Swing Low (mốc 2026-11-03 quanh 1,699 điểm), trích xuất danh sách các phiên VNI giảm đỏ (`pct_change < 0`), % biến động ròng và mức rút lui tối đa (Max Drawdown). |
+| `ResilientMarketScanner.detect_higher_low_divergence(...)` | `stock_df, benchmark_df, lookback=20` | `Tuple[bool, bool, bool]` | Định lượng phân kỳ tạo đáy sớm (Higher Low Divergence) giữa Cổ phiếu và VN-Index: So sánh đáy gần nhất ($Low_t$) và đáy swing trước ($Low_{t-k}$). Cổ phiếu giữ/nâng đáy ($Low_t \ge 0.99 \times Low_{t-k}$) trong khi VN-Index thủng đáy ($Low_{vni, t} < 0.995 \times Low_{vni, t-k}$). Trả về `(is_hl_divergence, is_stock_higher_low, is_vni_lower_low)`. |
 | `ResilientMarketScanner.check_higher_low(...)` | `df, lookback=40` | `bool` | Kiểm tra cấu trúc 2 đáy gần nhất của cổ phiếu có nâng đáy không (`Swing Low 2 > Swing Low 1`), xác nhận tín hiệu tạo nền tích lũy trước thị trường chung. |
 | `ResilientMarketScanner.check_vol_dryup_on_pullback(...)` | `stock_df, down_dates` | `bool` | Kiểm tra thanh khoản ở các phiên VN-Index giảm có cạn kiệt (`vol_ratio < 0.85x MA20` hoặc hệ số góc khối lượng `slope < 0`). |
-| `ResilientMarketScanner.scan_resilient_stocks(...)` | `data_dir, benchmark_symbol, mode, custom_start_date, as_of_date, min_resilience_ratio, min_avg_volume=150_000, exchange_filter="Tất cả", progress_callback` | `pd.DataFrame` | Quét toàn bộ cổ phiếu trên thị trường, lọc sàn (HOSE, HNX, UPCOM), loại trừ mã tắt thanh khoản ($< 80\%$ phiên có lệnh), tính toán tỷ lệ giữ nhịp (`resilience_ratio`), số phiên xanh khi VNI đỏ, % biến động nhịp, Alpha, `GTGD TB 20P (Tỷ)`, Higher Low, Mansfield RS và VSA. Phân loại chuẩn: `🔥 Siêu Dẫn Sóng (Leader)` (kèm điều kiện thanh khoản thực tế $\ge 150k$ CP & $\ge 2.0$ tỷ VNĐ), `💪 Khỏe Hơn Thị Trường`, `⚠️ Yếu / Bán Bù (Eliminated)`. |
+| `ResilientMarketScanner.scan_resilient_stocks(...)` | `data_dir, benchmark_symbol, mode, custom_start_date, as_of_date, min_resilience_ratio, min_avg_volume=150_000, exchange_filter="Tất cả", progress_callback` | `pd.DataFrame` | Quét toàn bộ cổ phiếu trên thị trường, lọc sàn (HOSE, HNX, UPCOM), loại trừ mã tắt thanh khoản ($< 80\%$ phiên có lệnh), tính toán tỷ lệ giữ nhịp (`resilience_ratio`), số phiên xanh khi VNI đỏ, % biến động nhịp, Alpha, `GTGD TB 20P (Tỷ)`, Phân kỳ Higher Low Divergence (`🌟 Đáy 2 Sớm`, `is_higher_low`), Mansfield RS và VSA. Phân loại chuẩn: `🔥 Siêu Dẫn Sóng (Leader)` (kèm điều kiện thanh khoản thực tế $\ge 150k$ CP & $\ge 2.0$ tỷ VNĐ), `🌟 TẠO ĐÁY 2 SỚM (HIGHER LOW)`, `💪 Khỏe Hơn Thị Trường`, `⚠️ Yếu / Bán Bù (Eliminated)`. |
 | `add_to_resilient_watchlist(...)` | `symbol, anchor_date, entry_ref_price=None, mode=None, notes="", data_dir=DATA_DIR, latest_market_date=None` | `Dict[str, Any]` | Lưu mã vào Radar với mốc neo $T+0$ (`anchor_date`). Lọc chính xác ngày trong dữ liệu cổ phiếu để lấy giá đóng cửa (`anchor_price`), MA20 neo (`anchor_ma20`), đáy hỗ trợ (`swing_low_support`) và tự động gán `mode = "REPLAY"` nếu chọn ngày quá khứ hoặc `mode = "LIVE"` nếu ở thời gian thực. |
 | `sanitize_radar_records_mode(...)` | `data_dir=DATA_DIR, latest_market_date=None` | `int` | Rà soát toàn bộ các bản ghi trong `data/resilient_watchlist.json`, tự động chuẩn hóa các mã bị lưu sai `mode="LIVE"` sang `mode="REPLAY"` nếu `anchor_date < latest_market_date`. |
 | `recalibrate_radar_anchor_prices(...)` | `data_dir=DATA_DIR` | `int` | Tự động quét lại toàn bộ bản ghi `mode="REPLAY"` trong `data/resilient_watchlist.json`, đọc lại file dữ liệu tìm đúng giá đóng cửa tại `anchor_date` để ghi đè `anchor_price` chuẩn xác và tính lại % Lãi/Lỗ (`pnl_pct`). |
@@ -288,6 +298,36 @@ d:\Antigravyti\Kiemcom_chungkhoan\
 | `clean_violated_radar_records(...)` | `data_dir=DATA_DIR, current_view_date=None` | `int` | Tự động quét và dọn dẹp sạch toàn bộ các mã đã bị áp lực bán bù gãy nền khỏi Radar, trả về số lượng mã đã thanh lọc. |
 | `remove_from_resilient_watchlist(...)` | `symbol, anchor_date=None` | `bool` | Xóa mã cổ phiếu khỏi Radar theo dõi động (hỗ trợ xóa theo cả mốc ngày neo cụ thể). |
 | `update_and_audit_resilient_watchlist(...)` | `data_dir, as_of_date` | `List[Dict[str, Any]]` | Hàm wrapper tương thích ngược gọi trực tiếp `audit_radar_records`. |
+
+---
+
+### 2.20. `src/notifier.py` & `run_daily_scan.py` — Hệ Thống Thông Báo Tự Động Đa Kênh (Telegram & Email)
+| Tên Class / Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Cốt Lõi |
+| :--- | :--- | :--- | :--- |
+| `AlertNotifier.send_telegram_alert(...)` | `message_text: str`, `parse_mode="Markdown"` | `bool` | Gửi tin nhắn định dạng Markdown qua Telegram Bot API (`requests.post`), tự động fallback plain text nếu lỗi parse và chỉ ghi `logger.warning` khi thiếu `.env` hoặc lỗi mạng. |
+| `AlertNotifier.send_intraday_risk_alert(...)` | `symbol: str`, `alert_text: Optional[str]`, `session_date=None` | `bool` | Gửi cảnh báo Bẫy Kéo Giá / Râu Trên qua Telegram Bot kèm cơ chế chống spam **Debounce** (`_INTRADAY_ALERT_SENT_CACHE`), tối đa 1 lần/mã/phiên giao dịch. |
+| `AlertNotifier.send_email_report(...)` | `subject`, `html_body`, `attachment_path=None`, `attachment_bytes=None` | `bool` | Gửi email tổng kết HTML qua SMTP Gmail (STARTTLS port 587) đính kèm file báo cáo Word/PDF (`.docx`/`.pdf`). |
+| `AlertNotifier.format_next_session_triggers(...)` | `symbol`, `triggers_dict`, `price_now`, `pct_change` | `str` | Định dạng chuẩn tin nhắn `[VSA QUANT TRIGGER]` cho 3 nhánh kịch bản phiên kế tiếp kèm timestamp và nhắc kỷ luật phòng thủ. |
+| `run_daily_scan(...)` (`run_daily_scan.py`) | `symbols=None`, `export_docx=True`, `send_telegram=True`, `send_email=True` | `None` | Quy trình quét hàng ngày cho `VNINDEX` và Watchlist (`PVD`, `CTS`, `TCH`...): tính `Next-Session Triggers` bắn Telegram, chạy 4 Agent xuất `reports/Bao_Cao_Wyckoff_*.docx` và gửi Email tự động. |
+| `run_autopilot_mode(...)` (`run_daily_scan.py`) | `as_of_date=None`, `send_telegram=True`, `send_email=True` | `None` | Chế độ `--autopilot` cho Windows Task Scheduler sau 15h15: chạy `run_daily_autopilot` (`top_n=10`) và gửi tóm tắt Phần A & Phần B qua Telegram + Email đính kèm `Ke_Hoach_Hanh_Dong_*.md`. |
+
+---
+
+### 2.21. `src/batch_exporter.py` — Chạy Tự Động Phân Tích Đa Tầng Hàng Loạt (Batch Multi-Agent & Fact Sheet Exporter)
+| Tên Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Cốt Lõi |
+| :--- | :--- | :--- | :--- |
+| `parse_symbol_list(raw_text)` | `raw_text: str` | `List[str]` | Chuẩn hóa chuỗi danh sách mã cổ phiếu (phân tách bằng dấu phẩy/khoảng trắng/xuống dòng, viết hoa, loại trùng). |
+| `run_batch_multi_agent_export(...)` | `symbols`, `data_dir`, `benchmark_symbol`, `as_of_date=None`, `lookback_bars=20`, `candle_bars=30`, `export_root="exports"`, `progress_callback=None` | `Dict[str, Any]` | Chạy tuần tự pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\rightarrow$ `calculate_mansfield_rs` $\rightarrow$ `analyze_orderflow` $\rightarrow$ `detect_vcp_multi_stage`) và Hội đồng 4 Agent (`lookback=20`) đồng bộ theo `as_of_date`. Cô lập lỗi từng mã (`try...except`), xuất cặp file đối soát `Bao_Cao_Wyckoff_{SYMBOL}_{DATE}.md` + `{DATE}_export_{SYMBOL}.csv` (30 phiên, 18 cột `utf-8-sig`) vào `exports/batch_{DATE}/` và đóng gói `Batch_Audit_{DATE}.zip`. |
+
+---
+
+### 2.22. `src/daily_autopilot.py` — Hệ Thống Tự Động Hóa Khép Kín Cuối Ngày (Daily End-of-Day Auto-Pilot)
+| Tên Hàm | Tham Số Đầu Vào Chính | Đầu Ra | Nghiệp Vụ Cốt Lõi |
+| :--- | :--- | :--- | :--- |
+| `auto_select_top_candidates(...)` | `data_dir`, `benchmark_symbol`, `as_of_date=None`, `top_n=10`, `progress_callback=None` | `pd.DataFrame` | **Bộ Lọc Phễu Tự Động 3 Tầng:** (1) Ngành `Leading`/`Improving`, `Vol MA20 >= 150,000 CP`, `GTGD TB 20P >= 3.0 tỷ`; (2) `Mansfield RS > 0` VÀ (`Higher Low` hoặc `Close > MA50`); (3) Tín hiệu VSA tích cực trong 3P + **Veto Rule** loại bỏ mã xả `<= -2.5%`, `Close Pos <= 25%`, `Vol > 1.0x` trong 5P. Xếp hạng Confluence Score giảm dần lấy Top `top_n` (mặc định `10`). |
+| `sync_to_google_drive(...)` | `batch_res`, `action_plan_path`, `drive_root=None` | `Dict[str, Any]` | Đồng bộ `.md`/`.csv` vào `Du_Lieu_Chung_Khoan_Hang_Ngay/{MÃ_CP}/` và `Ke_Hoach_Hanh_Dong_*.md` vào thư mục gốc trên Google Drive (Graceful Fallback nếu chưa gắn Drive). |
+| `generate_action_plan_markdown(...)` | `date_tag`, `regime_info`, `vni_triggers`, `portfolio_rows`, `top_candidates_df` | `str` | Biên soạn **Tờ Trình Kế Hoạch Hành Động Ngày Mai** gồm 3 phần: Phần A (Bối cảnh VN-Index & tỷ trọng NAV tối đa), Phần B (Mệnh lệnh cho danh mục `OPEN`), Phần C (Top cơ hội giải ngân mới & ngưỡng Vol sáng `< 11h30`). |
+| `run_daily_autopilot(...)` | `data_dir`, `benchmark_symbol`, `as_of_date=None`, `top_n=10`, `export_root="exports"`, `drive_root=None`, `progress_callback=None` | `Dict[str, Any]` | Điều phối toàn bộ quy trình khép kín: Phễu 3 Tầng $\rightarrow$ Hợp nhất `VNINDEX` + Vị thế `OPEN` + Watchlist + Top `top_n` $\rightarrow$ Batch Multi-Agent $\rightarrow$ Xuất `Ke_Hoach_Hanh_Dong_{YYYY-MM-DD}.md` $\rightarrow$ Đồng bộ Google Drive. |
 
 ---
 
@@ -863,8 +903,101 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
      * Cung cấp các alias đồng bộ giữa backend và frontend: `dist_days` $\leftrightarrow$ `dist_days_count`, `above_ma50_pct` $\leftrightarrow$ `pct_above_ma50`, `above_ma20_pct` $\leftrightarrow$ `pct_above_ma20`.
      * Tại Sub-tab *'🚦 Sức Khỏe Thị Trường VN-Index (Market Regime)'*, hiển thị trọn vẹn Header Card Đèn Giao Thông kèm 4 thẻ metric thực tế (Số ngày PP, % CP > MA50, % CP > MA20, Mẫu khảo sát) và Bảng danh sách chi tiết các ngày phân phối kèm ngày, điểm số, độ sụt giảm và tỷ lệ Vol.
 
-17. **Hiện Trạng Hệ Thống:**
-   - Toàn bộ 5 Bước tác chiến SOP, 11 Tab nghiệp vụ, 16 module `src/`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, mượt mà, đồng bộ số liệu và logic 100%. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
+17. **Khắc Phục Lỗi Lưu Vị Thế & Tự Động Chuyển Sang Bước 5 Sổ Lệnh Thực Chiến (`src/risk_manager.py` & `app.py`):**
+   - **Triệt tiêu lỗi `KeyError: 'rr_tp1'`:**
+     * Bổ sung đầy đủ 2 trường `rr_tp1` và `rr_tp2` vào dictionary kết quả trả về của `calculate_position_size(...)` trong `src/risk_manager.py`.
+     * Sử dụng phương thức an toàn `pos_res.get('rr_tp1', 2.0)` trong `app.py`, ngăn ngừa hoàn toàn ngoại lệ truy cập key.
+     * Tích hợp cơ chế tự động nạp lại module `importlib.reload(src.risk_manager)` tại đầu `app.py` để Streamlit không bao giờ giữ hàm cũ trong RAM.
+   - **Tự động chuyển tiếp thông minh sang BƯỚC 5: Sổ Lệnh Thực Chiến:**
+     * Khi người dùng bấm *"📝 Lưu vị thế này vào Sổ Giao Dịch"* tại Bước 3 hoặc Bước 4, hệ thống lưu ngay vị thế vào `portfolio_positions.csv` và tự động kích hoạt `st.session_state["pending_sop_mode"] = "💼 BƯỚC 5: Sổ Lệnh Thực Chiến"` kèm `st.rerun()`.
+     * Giao diện lập tức chuyển thẳng sang Bước 5 để người dùng duyệt và quản lý vị thế vừa mở với thông báo xác nhận thành công rõ ràng.
+   - **Khắc phục lỗi UnboundLocalError tại nút Thêm vào Radar Thử Lửa:**
+     * Khởi tạo sớm biến `latest_system_date_str` và `latest_system_date_ts` ngay từ đầu hàm `main()` để toàn bộ 11 Tab đều truy cập an toàn, triệt tiêu lỗi `UnboundLocalError` khi người dùng bấm *"⭐ Thêm vào Radar Thử Lửa (BƯỚC 2)"* tại Sub-tab Xoay Vòng Dòng Tiền Ngành.
+     * Bổ sung thông báo `st.success` trực quan xác nhận đã lưu cổ phiếu vào Radar thành công.
+
+18. **Nâng Cấp Nhận Diện Nến Kéo Trần & Chuẩn Hóa Phân Hệ Đa Tác Nhân (Multi-Agent System):**
+   - **Nâng cấp nhận diện nến Bùng Nổ Kéo Trần / Hấp Thụ Mở Rộng (`src/candle_reader.py`):**
+     * Phiên tăng trần biên độ rộng (>= +5.0%), đóng cửa sát đỉnh (>= 85% biên độ) và khối lượng đột biến (>= 1.2x MA20) được định tuyến sang nhãn `ABS-EXP` ("Bùng nổ kéo trần / Đẩy giá quyết đoán - Absorption Expansion"), giải phóng khỏi nhánh giằng co bình thường.
+   - **Khóa cứng duy nhất 1 mức Stop Loss giữa Mục 1 và Mục 3 Báo Cáo Điều Hành (`src/agents/agent_executive_reporter.py`):**
+     * Đồng bộ biến `invalidation_price = fact_sheet.get('sl_price', default_sl)`. Loại bỏ hoàn toàn sự sai lệch giữa Bảng Tham Số Giao Dịch Mục 1 và Mục 3 Risk Critic (khớp 100%).
+     * Chuẩn hóa Header Báo cáo DOCX & Markdown sang chế độ Phòng Thủ (`is_defensive = True`) khi khuyến nghị là Cảnh Báo Hạ Tỷ Trọng.
+   - **Sửa lỗi ngữ nghĩa Downtrend & Nhận diện Khối ngoại đảo chiều mua gom (`src/agents/agent_wyckoff_strategist.py`):**
+     * Nếu `close_now < ma20` và `close_now < ma50`: Cảnh báo dứt khoát *"⚠️ Cấu trúc kỹ thuật suy yếu (Kênh dưới MA)"*, triệt tiêu lỗi ghi "cấu trúc vững chắc" khi cổ phiếu đang gãy trend.
+     * Tự động phát hiện và biểu dương tín hiệu Khối ngoại đảo chiều mua gom tích cực ngắn hạn (> 10 tỷ/phiên ở 2-3 phiên gần nhất) dù chu kỳ 20 phiên vẫn ghi nhận bán ròng.
+   - **Siết chặt logic định vị Chu trình Wyckoff & Ưu tiên Nổ nến SOS / ABS-EXP:**
+     * **Ưu tiên nổ nến bứt phá gần nhất:** Nếu trong 2 phiên gần nhất có nến `SOS` / `ABS-EXP` hoặc tăng >= +3.5% kèm Vol >= 1.3x MA20 và giá giữ trên MA20, hệ thống ưu tiên định vị ngay *"🎯 **Định vị Chu trình Sức Mạnh Wyckoff: Cầu thắng / Bứt phá khỏi nền rũ (SOS / Jump Across the Creek - JAC)**"*, triệt tiêu hiện tượng cổ phiếu đã nổ 2 cây nến đẩy giá cực mạnh (như PVD) nhưng lại bị rơi vào nhánh Test Spring cũ.
+     * Nến SOS xuất hiện cách đây > 5 phiên VÀ giá hiện tại < MA20: Định vị chuẩn xác *"🎯 Định vị Chu trình: Nhịp thoái lui kiểm định thất bại / Gãy kênh hỗ trợ ngắn hạn (Post-SOS Breakdown)"*.
+     * Xuất hiện Spring hoặc Test Spring trước đó nhưng giá bị bán thủng đáy nến Spring (`close_now < spring_low` hoặc thủng MA ngắn hạn): Cảnh báo nghiêm khắc *"⚠️ Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown)"*.
+   - **Chuẩn hóa chuỗi câu từ Khối ngoại & Triệt tiêu lồng lặp:**
+     * Loại bỏ hoàn toàn hiện tượng lồng ghép chuỗi `*(Lưu ý: Dù chu kỳ bán ròng, Khối ngoại...)*` nhiều lần bên trong nhau.
+     * Tách riêng chuỗi giá trị giao dịch định lượng sạch và chỉ xuất dòng ghi chú đảo chiều mua gom ngắn hạn một lần duy nhất dưới dạng bullet point độc lập trong cả Fact Sheet, Báo cáo Markdown và Báo cáo DOCX.
+
+19. **Tích Hợp Tính Năng Định Lượng "Tạo Đáy 2 Sớm Hơn VN-Index (Higher Low / Double Bottom)":**
+   - **Lõi định lượng phân kỳ đáy (`src/resilient_scanner.py`):**
+     * Xây dựng hàm `detect_higher_low_divergence`: Phân tách 10-20 phiên gần nhất thành 2 phân đoạn đáy: Đáy swing trước (Low_{t-k}) và Đáy gần nhất (Low_t).
+     * Công thức phân kỳ: Cổ phiếu giữ đáy hoặc nâng đáy (Low_t >= 0.99 * Low_{t-k}) trong khi VN-Index thủng đáy mới (Low_{vni, t} < 0.995 * Low_{vni, t-k}).
+     * Tự động gắn nhãn `tracking_status = "🌟 TẠO ĐÁY 2 SỚM (HIGHER LOW)"`, cấp `priority = 1`, bổ sung cột `is_higher_low` và cột huy hiệu `"🌟 Đáy 2 Sớm"` (`"🌟 Đáy 2 Cao Hơn VNI"`).
+   - **Tự động truyền Fact Sheet & Phân tích Đa Tác Nhân (`src/agents/`):**
+     * `QuantDiagnostician`: Tự động nạp benchmark VN-Index và truyền `is_higher_low`, `is_hl_divergence` vào `trend_metrics` và `fact_sheet`.
+     * `WyckoffStrategist`: Tại Mục 2 (Góc nhìn Thuận Cung Cầu - Bullish View), tự động xuất gạch đầu dòng phân tích:
+       > • 💎 **Dấu ấn dòng tiền đỡ giá sớm (Higher Low Divergence):** Trong khi chỉ số VN-Index tiếp tục thủng đáy thiết lập mức thấp mới, cổ phiếu đã giữ vững thành công vùng hỗ trợ đáy cũ và hình thành đáy sau cao hơn (Higher Low). Đây là đặc trưng điển hình của nhóm Cổ phiếu Dẫn dắt (Leader) sẵn sàng bứt phá đầu tiên khi thị trường chung chững lại đà giảm.
+   - **Đồng bộ giao diện UI trực quan (`app.py`):**
+     * **Bước 2 (Radar Đề Kháng / Tab 11):** Bổ sung cột `🌟 Đáy 2 Sớm` vào bảng dữ liệu tương tác; tự động hiển thị **Khung Banner Màu Xanh Lục (Success Badge Callout)** nổi bật trên đầu bảng khi quét được các mã tạo đáy 2 sớm.
+     * **Bước 1 (Sector Leaders / Soi nhanh Dòng Dẫn):** Thẻ Metric 3 đồng bộ hiển thị `🌟 Đáy 2 Cao Hơn VNI (Higher Low)`.
+
+20. **Thuật Toán Vùng Hấp Thụ Nền Giá Đa Phiên (`ABS-CLUSTER`) & Vá Lỗi Nến Trần/Sàn Cứng (`src/vsa_engine.py`, `src/candle_reader.py`):**
+   - **Phát hiện Cụm Hấp Thụ sau Bán Tháo (`detect_multi_bar_absorption_cluster`):**
+     * Sau phiên bán tháo mạnh (Panic Bar $T_0$: `pct_change <= -2.0%` và `vol_ratio >= 1.2x` trong 5 phiên), theo dõi cửa sổ hồi 1–4 phiên giữ vững đáy (`min(low) >= low_T0 * 0.995`) kèm lũy kế Cầu Chủ Động dương (`cum_cvd_delta > 0`).
+     * Khi phiên hiện tại tăng điểm đóng cửa cao nhưng thanh khoản thấp (`vol_ratio < 0.85x`), tự động gán nhãn **`ABS-CLUSTER (Hấp thụ nền đa phiên)`** kèm diễn giải chi tiết số phiên giữ đáy và lượng CP hấp thụ.
+   - **Sửa lỗi `Spread = 0` khi nến Trần/Sàn cứng (`High == Low == Close`):**
+     * Khi `raw_spread == 0` nhưng `abs(pct_change) >= 1.5%`, tự động tính `spread = abs(close - prev_close)`, `close_pos = 100%` (trần) hoặc `0%` (sàn), `upper_wick = lower_wick = 0.0`, và bổ sung nhánh **Tăng kịch trần / Tiết cung dư mua (Locked Ceiling Drive)** khi `vol_ratio < 1.2x`.
+
+21. **Kịch Bản Hành Động Phiên Kế Tiếp (`Next-Session Forward Triggers`), Chẩn Đoán Chỉ Số & Vá Nhất Quán Số Liệu (`src/signal_generator.py`, `src/candle_reader.py`, `src/agents/`):**
+   - **Next-Session Forward Triggers (`generate_next_session_triggers`):**
+     * Tự động tính 3 nhánh kịch bản hành động phiên kế tiếp (Breakout kèm ngưỡng Vol cả ngày `1.35x` & trước 11h30 `0.60x`, Pullback Test `<= 0.70x`, Cancel/Stop Loss) đồng bộ trên `Fact Sheet`, Báo cáo Markdown/DOCX của Agent 4 và giao diện Card 3 cột tại Tab 1 `app.py`.
+     * Khắc phục triệt để lỗi biên trên Vùng Pullback khi `close_now < ma20`: khóa bất biến `pullback_high <= close_now` (không kéo lên MA20 nằm phía trên).
+   - **Chẩn đoán Chỉ số Thị trường (`VNINDEX`/`VN30`) & Độ rộng rổ VN30:**
+     * Bổ sung `get_market_breadth_stats()` thống kê số mã tăng/giảm/giảm >= 2% của 30 mã VN30 (có cache theo ngày).
+     * Khi chỉ số giảm nhẹ (`-2.0% < pct_change < 0%`) với `volume < prev_volume` và `vol_ratio < 0.85x`: gán nhãn **`TEST-PULLBACK (Lùi kiểm tra cung)`** kèm thống kê VN30 và kịch bản lấy lại Pivot swing low.
+   - **Lọc nhiễu `dump_shocks` & Vá Nhất Quán R:R / Buy Zone (`agent_wyckoff_strategist.py`, `agent_quant_diagnostician.py`, `agent_executive_reporter.py`):**
+     * Bỏ qua các phiên `EVR-A` hoặc `abs(pct_change) < 1.0%` khỏi cảnh báo `Panic Selling`, đếm đúng `len(dump_desc)`.
+     * Chuẩn hóa tỷ lệ R:R tính trực tiếp từ giá trị tuyệt đối (`round(abs(tp - entry) / max(abs(entry - sl), 0.01), 1)`) định dạng `"{rr_tp1} : 1"`, khóa bất biến `stop_loss < buy_zone_low <= buy_zone_high <= entry`.
+
+22. **Hệ Thống Gửi Thông Báo Tự Động Đa Kênh Telegram & Email (`src/notifier.py`, `run_daily_scan.py`, `src/ai_narrator.py`):**
+   - Xây dựng `AlertNotifier` đọc cấu hình `.env` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SMTP_SERVER`, `SENDER_EMAIL`, `SENDER_PASSWORD`, `RECEIVER_EMAIL`) với cơ chế **Graceful Fallback** (thiếu token hoặc lỗi mạng chỉ ghi `logger.warning`, không làm gián đoạn luồng chính).
+   - Triển khai script `run_daily_scan.py` tự động quét `VNINDEX` + Watchlist, bắn kịch bản phiên kế tiếp qua Telegram và xuất báo cáo `reports/Bao_Cao_Wyckoff_*.docx` gửi kèm qua Email; tích hợp thêm nút gửi Email trực tiếp trên giao diện `src/ai_narrator.py`.
+
+23. **Lightweight Hotfix Chuẩn Hóa Kịch Bản Phiên Kế Tiếp & Cảnh Báo Bẫy Kéo Giá Trong Phiên (`src/signal_generator.py`, `src/candle_reader.py`, `src/notifier.py`):**
+   - **Chuẩn hóa Kịch bản 1 & Kịch bản 2 khi `close_now < ma20` (`src/signal_generator.py`):**
+     * Kịch bản 1 (`breakout_trigger`): Khi giá dưới MA20, tách riêng tiêu đề **`1. Điều Kiện Xem Xét Lại Vị Thế (Reversal SOS)`**, diễn giải rõ *"Giá vượt dứt khoát mốc cản ngắn hạn `{breakout_price}` để hướng về kiểm định trục MA20 (`{ma20}`)..."* (loại bỏ hoàn toàn lỗi ghép câu lặp). Khi `close_now >= ma20`, dùng **`1. Kịch Bản Mua Bứt Phá (SOS Continuation)`**.
+     * Kịch bản 2 Phòng thủ (`pullback_trigger`): Khi `close_now < ma20`, tính vùng hồi kỹ thuật hướng lên cản MA20 với `rebound_low = round(min(rebound_high, close_now * 1.01), 2)` và `rebound_high = round(min(ma20, close_now * 1.035), 2)`, khắc phục triệt để lỗi hiển thị vùng hồi thấp hơn giá hiện tại.
+   - **Cảnh Báo Bẫy Kéo Râu Trên Trong Phiên (`detect_failed_push_alert`, `check_intraday_push_risk`):**
+     * Tự động phát hiện khi cổ phiếu kéo xanh trong phiên (`>= +0.8%` / `+1.0%`) nhưng thanh khoản sáng tụt áp (`< 45%–50%` định mức MA20 Vol) ở bối cảnh dưới MA20 hoặc có râu trên dài (`>= 50%`) trong 3 phiên gần nhất.
+   - **Gửi cảnh báo Telegram kèm Debounce (`AlertNotifier.send_intraday_risk_alert`):**
+     * Tự động bắn tin nhắn cảnh báo `[CẢNH BÁO BẪY KÉO GIÁ / RÂU TRÊN]` qua Telegram và chống spam tối đa 1 lần cho mỗi mã trong cùng 1 phiên giao dịch.
+
+24. **Hotfix Biên Giá Chỉ Số (`VNINDEX`/`VN30`) & Thứ Tự Mốc Kháng Cự Kịch Bản 1 (`src/signal_generator.py`):**
+   - **Sửa nghịch lý biên giá Chỉ số (`is_index_symbol`):**
+     * Kịch bản 1: Tách rõ `close_now >= ma20` (giữ MA20 và vượt `recent_swing_high`) vs `close_now < ma20` (vượt cản ngắn hạn hướng về MA20), loại bỏ hoàn toàn câu *"lấy lại mốc Pivot swing low"* khi giá hiện tại đã nằm trên Pivot.
+     * Kịch bản 2 (Cân bằng giằng co): Tính `c2_low = round(max(pivot_swing_low + 1.0, close_now * 0.99), 2)` và `c2_high = round(max(close_now * 1.005, c2_low + close_now * 0.01), 2)`, đảm bảo dải giá bao trùm `close_now` và biên dưới luôn lớn hơn `pivot_swing_low`.
+   - **Sắp xếp thứ tự kháng cự tăng dần khi `close_now < ma20`:**
+     * Trên cả 3 nhánh (`is_index_symbol`, `is_defensive`, cổ phiếu thường), tính `near_res = round(min(cản, ma20), 2)` và `far_res = round(max(cản, ma20), 2)` để câu diễn giải luôn đi từ mốc thấp lên mốc cao (ví dụ: vượt trục MA20 `1,678.04` hướng về cản đỉnh gần `1,689.23`).
+
+25. **Tính Năng Chạy Tự Động Phân Tích Đa Tầng Hàng Loạt (`src/batch_exporter.py` & `app.py`):**
+   - Bổ sung Sub-tab **`⚡ Chạy Hàng Loạt Danh Mục (Batch Multi-Agent)`** ngay trong **Bước 3: Phân Tích Đa Tầng & AI**.
+   - Hỗ trợ chọn danh mục từ 3 nguồn: **Quick Watchlist (`data/watchlist.json`)**, **Radar Đề Kháng (`data/resilient_watchlist.json`)**, hoặc **Nhập tay danh mục tùy chỉnh** (kèm nút lưu nhanh vào Watchlist), đồng bộ mốc **`as_of_date`** từ Sidebar (hỗ trợ cả Replay quá khứ).
+   - Tự động chạy tuần tự (cô lập lỗi từng mã bằng `try...except`) với `lookback=20` và bảng nến `30 phiên` (18 cột chuẩn `utf-8-sig`), lưu cặp file `Bao_Cao_Wyckoff_{SYMBOL}_{DATE}.md` + `{DATE}_export_{SYMBOL}.csv` vào `exports/batch_{DATE}/`, đóng gói **`Batch_Audit_{DATE}.zip`** kèm bảng tóm tắt nhanh, nút tải `.ZIP` và nút tải lẻ `.MD`/`.CSV` từng mã.
+
+26. **Hệ Thống Tự Động Hóa Khép Kín Cuối Ngày — Daily End-of-Day Auto-Pilot (`src/daily_autopilot.py`, `app.py`, `run_daily_scan.py`):**
+   - **Bộ Lọc Phễu Tự Động 3 Tầng (`auto_select_top_candidates`, mặc định `top_n=10`):**
+     * Tầng 1: Ngành `Leading`/`Improving`, `Vol MA20 >= 150,000 CP`, `GTGD TB 20P >= 3.0 tỷ VNĐ`.
+     * Tầng 2: `Mansfield RS > 0` VÀ (`Higher Low == True` hoặc `Close > MA50`).
+     * Tầng 3: Tín hiệu VSA tích cực trong 3 phiên gần nhất (`LPS`, `SOS`, `Test Cung`, `No Supply`, `Spring`, `Test-SP`, `EVR-A`, `ABS-EXP`, `ABS-CLUSTER`) và **Veto Rule** loại ngay mã có phiên giảm `<= -2.5%`, `Close Pos <= 25%`, `Vol > 1.0x MA20` trong 5 phiên gần nhất.
+   - **Hợp nhất Batch & Đồng bộ Google Drive:** Tự động gom `VNINDEX` + Vị thế `OPEN` (`portfolio_positions.csv`) + `watchlist.json` + Top `top_n` Phễu Tự Động $\rightarrow$ chạy `run_batch_multi_agent_export` $\rightarrow$ đồng bộ sang `Du_Lieu_Chung_Khoan_Hang_Ngay/{MÃ_CP}/` và lưu **Tờ Trình Kế Hoạch Hành Động Ngày Mai (`Ke_Hoach_Hanh_Dong_{YYYY-MM-DD}.md`)** gồm 3 phần A (VN-Index & NAV tối đa), B (Mệnh lệnh từng vị thế đang cầm), C (Top cơ hội giải ngân mới & Vol sáng `< 11h30`).
+   - **Giao diện & Lịch chạy tự động:** Tại Bước 3 $\rightarrow$ Sub-tab 4 (`app.py`), bổ sung ô `st.number_input("Số lượng cổ phiếu Top lọc tự động", 3..20, value=10)` và nút **`🤖 Chạy Auto-Pilot Toàn Diện`**; cập nhật `run_daily_scan.py --autopilot` chạy qua Windows Task Scheduler sau 15h15 và gửi tóm tắt Phần A & B qua Telegram/Email.
+
+27. **Hiện Trạng Hệ Thống & Trạng Thái Sẵn Sàng (System Readiness):**
+   - Toàn bộ 5 Bước tác chiến SOP, 12 Tab/Sub-tab nghiệp vụ, 19 module `src/`, script `run_daily_scan.py` (kèm `--autopilot`), phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, mượt mà, đồng bộ số liệu và logic 100%. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
 
 ---
 

@@ -9,6 +9,7 @@ Vai trò: Tiếp nhận Fact Sheet từ Agent 1, phân tích đa chiều gồm:
 """
 
 import os
+import re
 import json
 import warnings
 from typing import Any, Dict, List, Optional
@@ -82,6 +83,21 @@ class WyckoffStrategist(BaseAgent):
         foreign_billion = float(trend.get("foreign_net_val_billion", 0.0))
         fn_shares = float(trend.get("foreign_net_vol_shares", 0.0))
         foreign_str = trend.get("foreign_net_val_str", "")
+
+        # Kiểm tra nhận diện dòng tiền ngoại đảo chiều ngắn hạn:
+        # Nếu lũy kế 20 phiên Khối ngoại bán ròng, NHƯNG 2-3 phiên gần nhất mua ròng > 10 tỷ/phiên
+        is_foreign_recent_buy = bool(trend.get("foreign_recent_buy_reversal", False))
+        daily_timeline = facts.get("daily_flow_timeline", [])
+        if not is_foreign_recent_buy and foreign_billion < 0 and daily_timeline:
+            recent_f = [float(b.get("foreign_net_val_ty", 0.0) or 0.0) for b in daily_timeline[-3:]]
+            if len(recent_f) >= 2:
+                last_2 = recent_f[-2:]
+                if (all(x > 0 for x in last_2) and any(x >= 10.0 for x in last_2)) or all(x >= 10.0 for x in last_2) or (len(recent_f) == 3 and all(x > 0 for x in recent_f) and any(x >= 10.0 for x in recent_f)):
+                    is_foreign_recent_buy = True
+
+        # Làm sạch chuỗi foreign_str (loại bỏ hoàn toàn bất kỳ ghi chú lồng cũ nếu có)
+        foreign_str = re.sub(r"\s*\*?\(Lưu ý:.*?\)\*?", "", foreign_str).strip()
+
         if not foreign_str:
             if abs(foreign_billion) < 2.0:
                 foreign_str = f"Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể ({foreign_billion:+.2f} tỷ VNĐ), tác động không lớn đến xu hướng giá."
@@ -122,8 +138,13 @@ class WyckoffStrategist(BaseAgent):
             shock_desc = []
             for s in bull_shocks[-3:]:
                 tag = f" [{s['vsa_short']}]" if s.get("vsa_short") else ""
+                s_vol = int(s.get("volume", 0) or 0)
+                s_cls = float(s.get("close", 0.0) or 0.0)
+                s_pct = float(s.get("pct_change", 0.0) or 0.0)
+                s_cpos = float(s.get("close_pos", 0.5) or 0.5)
+                s_vrat = float(s.get("vol_ratio", 1.0) or 1.0)
                 shock_desc.append(
-                    f"ngày **{s['date']}** (Khối lượng: **{s['volume']:,} CP**, gấp **{s['vol_ratio']:.2f}x MA20**, đóng cửa {s['close']:,.2f} {s['pct_change']:+.2f}%, vị trí {s['close_pos']*100:.0f}%{tag})"
+                    f"ngày **{s.get('date', 'N/A')}** (Khối lượng: **{s_vol:,} CP**, gấp **{s_vrat:.2f}x MA20**, đóng cửa {s_cls:,.2f} {s_pct:+.2f}%, vị trí {s_cpos*100:.0f}%{tag})"
                 )
             bullish_points.append(
                 f"**Dòng tiền lớn chủ động hấp thụ và kéo giá (Smart Money Drive):** Xuất hiện {len(bull_shocks)} phiên bùng nổ thanh khoản đẩy giá quyết đoán: "
@@ -149,31 +170,45 @@ class WyckoffStrategist(BaseAgent):
                 + " Lượng cung trôi nổi giá thấp đã được thu gom chặt chẽ."
             )
 
-        # Xu hướng MA
-        ma_status = []
-        if trend.get("above_ma20"):
-            ma_status.append(f"nằm trên MA20 ({ma20:,.2f})")
-        if trend.get("above_ma50"):
-            ma_status.append(f"MA50 ({ma50:,.2f})")
-        if trend.get("above_ma200"):
-            ma_status.append(f"MA200 ({ma200:,.2f})")
+        # Xu hướng MA & Cấu trúc kỹ thuật
+        close_now = c_price
+        if close_now < ma20 and close_now < ma50:
+            structure_desc = (
+                f"⚠️ **Cấu trúc kỹ thuật suy yếu (Kênh dưới MA):** Giá hiện tại ({close_now:.2f}) "
+                f"đang nằm dưới các đường trung bình ngắn và trung hạn MA20 ({ma20:.2f}) và MA50 ({ma50:.2f}), "
+                f"tiềm ẩn rủi ro giảm quán tính hoặc chỉ là các nhịp hồi phục kỹ thuật ngắn hạn."
+            )
+        elif close_now >= ma20 and close_now >= ma50:
+            structure_desc = (
+                f"✅ **Cấu trúc kỹ thuật vững chắc:** Giá hiện tại ({close_now:.2f}) "
+                f"đang giữ vững trên MA20 ({ma20:.2f}) và MA50 ({ma50:.2f}), duy trì kênh tăng trưởng tích cực."
+            )
+        else:
+            structure_desc = (
+                f"🔄 **Cấu trúc kỹ thuật giằng co (Kiểm định MA):** Giá hiện tại ({close_now:.2f}) "
+                f"đang đan xen giữa MA20 ({ma20:.2f}) và MA50 ({ma50:.2f}), cần thêm phiên xác nhận bứt phá rõ nét."
+            )
 
         if foreign_billion >= 5.0:
-            foreign_bull_desc = f". {foreign_str} trong chu kỳ, tạo xung lực tích lũy vững chắc."
+            foreign_bull_desc = f" {foreign_str} trong chu kỳ, tạo xung lực tích lũy vững chắc."
         elif 2.0 <= foreign_billion < 5.0:
-            foreign_bull_desc = f". {foreign_str} trong chu kỳ."
+            foreign_bull_desc = f" {foreign_str} trong chu kỳ."
         elif abs(foreign_billion) < 2.0:
-            foreign_bull_desc = f". {foreign_str}"
+            foreign_bull_desc = f" {foreign_str}"
         elif foreign_billion <= -5.0:
-            foreign_bull_desc = f". (Lưu ý: {foreign_str} trong chu kỳ)."
+            foreign_bull_desc = f" ({foreign_str} trong chu kỳ)."
         else:
-            foreign_bull_desc = f". (Lưu ý: {foreign_str} trong chu kỳ)."
+            foreign_bull_desc = f" ({foreign_str} trong chu kỳ)."
 
         bullish_points.append(
-            f"**Cấu trúc kỹ thuật vững chắc:** Giá hiện tại ({c_price:,.2f}) đang "
-            + (" và ".join(ma_status) if ma_status else f"tiệm cận vùng MA20 ({ma20:,.2f})")
-            + foreign_bull_desc
+            f"{structure_desc}{foreign_bull_desc}".strip()
         )
+
+        if is_foreign_recent_buy:
+            bullish_points.append(
+                "⭐ **Dòng tiền Khối ngoại đảo chiều mua gom ngắn hạn:** Dù chu kỳ bán ròng, "
+                "Khối ngoại đã có tín hiệu đảo chiều mua gom tích cực trở lại trong các phiên gần nhất (> 10 tỷ/phiên)."
+            )
 
         dist_h52w = float(trend.get("dist_high_52w_pct", -99.0))
         is_bo52w = bool(trend.get("is_breakout_52w", False))
@@ -184,31 +219,189 @@ class WyckoffStrategist(BaseAgent):
                 "xác nhận bước vào pha dẫn sóng mạnh nhất theo quy chuẩn O'Neil & Minervini."
             )
 
+        # Dấu ấn Tạo Đáy 2 Sớm hơn VN-Index (Higher Low Divergence)
+        is_higher_low = bool(trend.get("is_higher_low", False) or facts.get("is_higher_low", False))
+        if is_higher_low:
+            bullish_points.append(
+                "💎 **Dấu ấn dòng tiền đỡ giá sớm (Higher Low Divergence):** "
+                "Trong khi chỉ số VN-Index tiếp tục thủng đáy thiết lập mức thấp mới, "
+                "cổ phiếu đã giữ vững thành công vùng hỗ trợ đáy cũ và hình thành đáy sau cao hơn (Higher Low). "
+                "Đây là đặc trưng điển hình của nhóm Cổ phiếu Dẫn dắt (Leader) sẵn sàng bứt phá đầu tiên khi thị trường chung chững lại đà giảm."
+            )
+
         # Định vị mắt xích trong Chu trình Sức Mạnh Wyckoff (Bullish Lifecycle)
         # Chuỗi: Hấp thụ (EVR-A) -> Rũ cung (Spring/Shakeout) -> Test cung -> Cạn cung (NS) -> Cầu thắng (SOS) -> Bứt phá (JAC) -> Giữ hỗ trợ (LPS)
+        sos_signals = [
+            v for v in vsa_sigs
+            if v.get("code") in ("SOS", "ABS-EXP") or "SOS" in str(v.get("signal_name", "")).upper()
+        ]
+
+        latest_sos = sos_signals[-1] if sos_signals else None
+        sos_bars_ago = -1
+        sos_mid = 0.0
+
+        if latest_sos:
+            if "bars_ago" in latest_sos and latest_sos["bars_ago"] is not None:
+                sos_bars_ago = int(latest_sos["bars_ago"])
+            elif daily_timeline:
+                t_dates = [b.get("date") for b in daily_timeline]
+                if latest_sos.get("date") in t_dates:
+                    sos_bars_ago = len(t_dates) - 1 - t_dates.index(latest_sos.get("date"))
+                elif latest_sos.get("date") == struct.get("end_date"):
+                    sos_bars_ago = 0
+
+            # Fallback xác định bars_ago
+            if sos_bars_ago == -1:
+                shocks_sos = [
+                    s for s in shocks
+                    if s.get("vsa_short") in ("SOS", "ABS-EXP") or s.get("date") == latest_sos.get("date")
+                ]
+                if shocks_sos and "bars_ago" in shocks_sos[-1]:
+                    sos_bars_ago = int(shocks_sos[-1]["bars_ago"])
+                elif latest_sos.get("date") == struct.get("end_date"):
+                    sos_bars_ago = 0
+                else:
+                    try:
+                        d_sos = pd.to_datetime(latest_sos.get("date"))
+                        d_end = pd.to_datetime(struct.get("end_date", d_sos))
+                        sos_bars_ago = max(int(np.busday_count(d_sos.strftime("%Y-%m-%d"), d_end.strftime("%Y-%m-%d"))), 0)
+                    except Exception:
+                        sos_bars_ago = 10
+
+            # Tính điểm 50% thân nến SOS
+            sos_c = float(latest_sos.get("close", c_price))
+            sos_o = float(latest_sos.get("open", sos_c * 0.96))
+            if sos_o == sos_c:
+                for s in shocks:
+                    if s.get("date") == latest_sos.get("date"):
+                        s_c = float(s.get("close", sos_c))
+                        s_pct = float(s.get("pct_change", 4.0))
+                        sos_o = s_c / (1.0 + s_pct / 100.0)
+                        sos_c = s_c
+                        break
+            sos_mid = (sos_o + sos_c) / 2.0 if sos_c > sos_o else sos_c * 0.98
+
         recent_codes_3 = [v.get("code", "") for v in vsa_sigs[-3:]] if vsa_sigs else []
         recent_sigs_3 = [v.get("signal", "") for v in vsa_sigs[-3:]] if vsa_sigs else []
 
-        if "LPS" in recent_codes_3 or any("LPS" in s for s in recent_sigs_3):
-            bullish_points.append(
-                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích then chốt **Giữ hỗ trợ (LPS sau SOS)** "
-                "- nhịp rũ bỏ cạn cung cuối cùng kiểm định thân nến SOS thành công, chuẩn bị kích hoạt sóng đẩy giá Markup mạnh nhất."
+        # Tìm nến Spring / Test Spring gần nhất trong chu kỳ
+        spring_signals = [
+            v for v in vsa_sigs
+            if v.get("code") in ("SPRING", "TEST-SP") or "SPRING" in str(v.get("signal_name", "")).upper()
+        ]
+        latest_spring = spring_signals[-1] if spring_signals else None
+        spring_low = 0.0
+        spring_bars_ago = -1
+        if latest_spring:
+            spring_low = float(latest_spring.get("low", 0.0))
+            if spring_low <= 0:
+                spring_low = float(latest_spring.get("close", c_price) * 0.97)
+            if "bars_ago" in latest_spring and latest_spring["bars_ago"] is not None:
+                spring_bars_ago = int(latest_spring["bars_ago"])
+            elif daily_timeline:
+                t_dates = [b.get("date") for b in daily_timeline]
+                if latest_spring.get("date") in t_dates:
+                    spring_bars_ago = len(t_dates) - 1 - t_dates.index(latest_spring.get("date"))
+
+        # Kiểm tra nến nổ SOS / ABS-EXP hoặc nến tăng quyết đoán trong 2 phiên gần nhất
+        last_bar = facts.get("last_bar", {})
+        lb_code = str(last_bar.get("vsa_short", "") or "")
+        lb_pct = float(last_bar.get("pct_change", 0.0) or 0.0)
+        lb_vol = float(last_bar.get("vol_ratio", 1.0) or 1.0)
+
+        recent_shocks_sos_exp = [
+            s for s in shocks
+            if int(s.get("bars_ago", 99)) <= 2
+            and (
+                s.get("vsa_short") in ("SOS", "ABS-EXP")
+                or (float(s.get("pct_change", 0.0)) >= 3.5 and float(s.get("vol_ratio", 0.0)) >= 1.3)
             )
-        elif "SOS" in recent_codes_3 or any("SOS" in s for s in recent_sigs_3):
+        ]
+        recent_vsa_sos_exp = [
+            v for v in vsa_sigs
+            if int(v.get("bars_ago", 99)) <= 2
+            and (
+                v.get("code") in ("SOS", "ABS-EXP")
+                or any(k in str(v.get("signal_name", "")).upper() for k in ["SOS", "ABSORPTION", "BÙNG NỔ", "EXPANSION"])
+                or (float(v.get("spread_ratio", 1.0)) >= 1.3 and float(v.get("vol_ratio", 1.0)) >= 1.3)
+            )
+        ]
+        has_recent_sos_or_exp = bool(
+            (lb_code in ("SOS", "ABS-EXP") or (lb_pct >= 3.5 and lb_vol >= 1.3))
+            or recent_shocks_sos_exp
+            or recent_vsa_sos_exp
+            or (latest_sos and 0 <= sos_bars_ago <= 2)
+        )
+
+        # RÀNG BUỘC ĐỊNH VỊ CHU TRÌNH WYCKOFF CHUẨN XÁC:
+        # 1. Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown)
+        if latest_spring and (close_now < spring_low or (close_now < ma20 and close_now < ma50)):
+            bullish_points.append(
+                "⚠️ **Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown):** "
+                "Cổ phiếu xuất hiện nhịp nhúng Spring nhưng lực cầu đỡ giá không duy trì được, "
+                "giá đã bị bán xuyên thủng vùng đáy hỗ trợ và đánh mất toàn bộ các mốc MA ngắn hạn. "
+                "Cấu trúc tích lũy bị phá vỡ, chuyển sang pha thoái lui tìm đáy cân bằng mới."
+            )
+        # 2. Cảnh báo Nhịp thoái lui kiểm định thất bại (Post-SOS Breakdown)
+        elif latest_sos and sos_bars_ago > 5 and close_now < ma20:
+            bullish_points.append(
+                "🎯 **Định vị Chu trình:** Nhịp thoái lui kiểm định thất bại / Gãy kênh hỗ trợ ngắn hạn (Post-SOS Breakdown). "
+                "Cổ phiếu đã đánh mất xung lực của nến SOS trước đó và cần tái tích lũy lại nền giá mới."
+            )
+        # 3. ƯU TIÊN CAO: VỪA NỔ NẾN SOS / ABS-EXP HOẶC TĂNG QUYẾT ĐOÁN TRONG 2 PHIÊN GẦN NHẤT VÀ VƯỢT MA20:
+        elif has_recent_sos_or_exp and close_now >= ma20:
+            bullish_points.append(
+                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff: Cầu thắng / Bứt phá khỏi nền rũ (SOS / Jump Across the Creek - JAC):** "
+                "Sau chuỗi rũ bỏ và kiểm định cạn cung, dòng tiền lớn đã chính thức nhập cuộc đẩy giá quyết đoán vượt qua đường trung bình ngắn hạn MA20. "
+                "Cổ phiếu chuyển sang pha tăng tốc ngắn hạn, canh các nhịp thoái lui kiểm định (LPS) để tối ưu điểm vào lệnh."
+            )
+        elif "LPS" in recent_codes_3 or any("LPS" in s for s in recent_sigs_3):
+            if close_now >= ma20:
+                bullish_points.append(
+                    "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích then chốt **Giữ hỗ trợ (LPS sau SOS)** "
+                    "- nhịp rũ bỏ cạn cung cuối cùng kiểm định thân nến SOS thành công, chuẩn bị kích hoạt sóng đẩy giá Markup mạnh nhất."
+                )
+            else:
+                bullish_points.append(
+                    "🎯 **Định vị Chu trình:** Nhịp thoái lui kiểm định thất bại / Gãy kênh hỗ trợ ngắn hạn (Post-SOS Breakdown). "
+                    "Cổ phiếu đã đánh mất xung lực của nến SOS trước đó và cần tái tích lũy lại nền giá mới."
+                )
+        elif latest_sos and (0 <= sos_bars_ago <= 3) and close_now >= ma20 and close_now >= sos_mid:
             bullish_points.append(
                 "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Cầu thắng / Bứt phá (SOS / JAC)** "
                 "- nến tăng bùng nổ biên độ rộng đi kèm khối lượng vượt trội, xác nhận Smart Money chính thức làm chủ trận địa."
             )
+        elif latest_sos and close_now < ma20:
+            bullish_points.append(
+                "🎯 **Định vị Chu trình:** Nhịp thoái lui kiểm định thất bại / Gãy kênh hỗ trợ ngắn hạn (Post-SOS Breakdown). "
+                "Cổ phiếu đã đánh mất xung lực của nến SOS trước đó và cần tái tích lũy lại nền giá mới."
+            )
         elif "TEST-SP" in recent_codes_3 or any("Test Spring" in s for s in recent_sigs_3):
-            bullish_points.append(
-                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Kiểm định sau Spring (Test Spring)** "
-                "- nến nén biên độ hẹp với thanh khoản cạn kiệt kiểm tra lại vùng rũ đáy, xác nhận áp lực cung trôi nổi đã được triệt tiêu hoàn toàn."
-            )
+            if (spring_low <= 0 or close_now >= spring_low) and not (close_now < ma20 and close_now < ma50):
+                bullish_points.append(
+                    "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Kiểm định sau Spring (Test Spring)** "
+                    "- nến nén biên độ hẹp với thanh khoản cạn kiệt kiểm tra lại vùng rũ đáy, xác nhận áp lực cung trôi nổi đã được triệt tiêu hoàn toàn."
+                )
+            else:
+                bullish_points.append(
+                    "⚠️ **Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown):** "
+                    "Cổ phiếu xuất hiện nhịp nhúng Spring nhưng lực cầu đỡ giá không duy trì được, "
+                    "giá đã bị bán xuyên thủng vùng đáy hỗ trợ và đánh mất toàn bộ các mốc MA ngắn hạn. "
+                    "Cấu trúc tích lũy bị phá vỡ, chuyển sang pha thoái lui tìm đáy cân bằng mới."
+                )
         elif "SPRING" in recent_codes_3 or any("Spring" in s for s in recent_sigs_3):
-            bullish_points.append(
-                "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Rũ cung đáy (Spring / Shakeout)** "
-                "- hành động nhúng thủng hỗ trợ bẫy phe bán rồi rút chân quyết liệt, báo hiệu giai đoạn gom hàng cuối cùng của Smart Money."
-            )
+            if (spring_low <= 0 or close_now >= spring_low) and not (close_now < ma20 and close_now < ma50):
+                bullish_points.append(
+                    "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Rũ cung đáy (Spring / Shakeout)** "
+                    "- hành động nhúng thủng hỗ trợ bẫy phe bán rồi rút chân quyết liệt, báo hiệu giai đoạn gom hàng cuối cùng của Smart Money."
+                )
+            else:
+                bullish_points.append(
+                    "⚠️ **Cảnh báo Bẫy Rũ Bỏ Thất Bại (Failed Spring / Structural Breakdown):** "
+                    "Cổ phiếu xuất hiện nhịp nhúng Spring nhưng lực cầu đỡ giá không duy trì được, "
+                    "giá đã bị bán xuyên thủng vùng đáy hỗ trợ và đánh mất toàn bộ các mốc MA ngắn hạn. "
+                    "Cấu trúc tích lũy bị phá vỡ, chuyển sang pha thoái lui tìm đáy cân bằng mới."
+                )
         elif any(c in ("TEST", "NS") for c in recent_codes_3):
             bullish_points.append(
                 "🎯 **Định vị Chu trình Sức Mạnh Wyckoff:** Cổ phiếu đang ở mắt xích **Cạn cung (No Supply / Test Cung)** "
@@ -231,14 +424,21 @@ class WyckoffStrategist(BaseAgent):
         if dump_shocks:
             dump_desc = []
             for s in dump_shocks[-3:]:
+                if (
+                    s.get("vsa_short") == "EVR-A"
+                    or s.get("signal_code") == "EVR-A"
+                    or abs(float(s.get("pct_change", 0.0) or 0.0)) < 1.0
+                ):
+                    continue
                 tag = f" [{s['vsa_short']}]" if s.get("vsa_short") else ""
                 dump_desc.append(
                     f"phiên ngày **{s['date']}** (Khối lượng gấp **{s['vol_ratio']:.2f}x MA20**, giá sụt giảm sâu **{s['pct_change']:+.2f}%**, đóng cửa sát đáy {s['close_pos']*100:.0f}%{tag})"
                 )
-            risk_points.append(
-                f"**Áp lực Bán tháo quyết liệt (Panic Selling / Heavy Dumping):** Ghi nhận {len(dump_shocks)} phiên nổ thanh khoản xả hàng ồ ạt: "
-                f"{'; '.join(dump_desc)}. Phe Bán hoàn toàn áp đảo đẩy giá rơi tự do, dòng tiền lớn thoát vị thế quyết liệt."
-            )
+            if dump_desc:
+                risk_points.append(
+                    f"**Áp lực Bán tháo quyết liệt (Panic Selling / Heavy Dumping):** Ghi nhận {len(dump_desc)} phiên nổ thanh khoản xả hàng ồ ạt: "
+                    f"{'; '.join(dump_desc)}. Phe Bán hoàn toàn áp đảo đẩy giá rơi tự do, dòng tiền lớn thoát vị thế quyết liệt."
+                )
         elif other_shocks:
             other_bear = [s for s in other_shocks if float(s.get("pct_change", 0.0)) < 0]
             if other_bear:
@@ -368,18 +568,23 @@ class WyckoffStrategist(BaseAgent):
                 "giá tăng thân hẹp với thanh khoản cạn kiệt cho thấy dòng tiền lớn từ chối mua đẩy giá ở vùng cao, tiềm ẩn bẫy hồi phục kỹ thuật."
             )
 
-        # 4. Điểm vi phạm kịch bản (Invalidation Trigger)
-        lowest_swing_low = round(float(struct.get("low_min", c_price * 0.95)), 2)
-        raw_sl = max(ma20 * 0.955 if ma20 > 0 else c_price * 0.94, lowest_swing_low * 0.99)
-        sl_pct = round(((c_price - raw_sl) / max(c_price, 1e-4)) * 100.0, 1)
-        if sl_pct < 4.0:
-            stop_loss = round(c_price * 0.955, 2)
-            sl_pct = 4.5
-        elif sl_pct > 7.5:
-            stop_loss = round(c_price * 0.93, 2)
-            sl_pct = 7.0
-        else:
-            stop_loss = round(raw_sl, 2)
+        # 4. Điểm vi phạm kịch bản (Invalidation Trigger) - Đồng bộ 100% với Fact Sheet và Risk Manager
+        default_sl = round(c_price * 0.95, 2)
+        rm = facts.get("risk_metrics", {})
+        invalidation_price = float(
+            facts.get("sl_price")
+            or rm.get("suggested_sl", 0.0)
+            or default_sl
+        )
+        sl_pct = float(
+            rm.get("sl_pct", 0.0)
+            or round(abs((c_price - invalidation_price) / max(c_price, 1e-4)) * 100.0, 1)
+        )
+        lowest_swing_low = float(
+            rm.get("reference_low", 0.0)
+            or struct.get("low_min", invalidation_price)
+        )
+        stop_loss = invalidation_price
 
         risk_points.append(
             f"**ĐIỂM VI PHẠM KỊCH BẢN (STRUCTURAL INVALIDATION):** Ngưỡng kích hoạt Stop Loss: **{stop_loss:,.2f}** (-{sl_pct:.1f}%). "
@@ -420,7 +625,10 @@ class WyckoffStrategist(BaseAgent):
             "- Trích dẫn đích danh phiên rũ cạn cung (Test Cung, No Supply) và bối cảnh tích lũy/tái hấp thụ của Smart Money.\n"
             "- Đánh giá cấu trúc giá so với MA20, MA50, MA200 và Mansfield RS.\n"
             "- ĐỊNH VỊ CHU TRÌNH SỨC MẠNH (BULLISH LIFECYCLE): Chuỗi mắt xích chuẩn: Hấp thụ (EVR-A) -> Rũ cung (Spring/Shakeout) -> Test cung (Test Cung / Test-SP) -> Cạn cung (NS) -> Cầu thắng (SOS) -> Bứt phá (JAC) -> Giữ hỗ trợ (LPS). BẮT BUỘC xác định rõ: Cổ phiếu hiện tại đang nằm ở mắt xích nào trong chu trình sức mạnh này?\n"
+            "  * NẾU VỪA NỔ NẾN SOS / ABS-EXP: Nếu cổ phiếu vừa nổ nến SOS hoặc ABS-EXP trong 2 phiên gần nhất (hoặc tăng >= +3.5% kèm Vol >= 1.3x MA20) và giá vượt trên MA20, BẮT BUỘC định vị: '🎯 Định vị Chu trình Sức Mạnh Wyckoff: Cầu thắng / Bứt phá khỏi nền rũ (SOS / Jump Across the Creek - JAC): Sau chuỗi rũ bỏ và kiểm định cạn cung, dòng tiền lớn đã chính thức nhập cuộc đẩy giá quyết đoán vượt qua đường trung bình ngắn hạn MA20. Cổ phiếu chuyển sang pha tăng tốc ngắn hạn, canh các nhịp thoái lui kiểm định (LPS) để tối ưu điểm vào lệnh.'\n"
             "- VÙNG BẦU TRỜI XANH (BLUE SKY EXPANSION): Nếu cổ phiếu vượt đỉnh 52 tuần (`is_breakout_52w` là True) hoặc tiệm cận đỉnh 52 tuần (`dist_high_52w_pct >= -3.0%`), BẮT BUỘC tôn vinh: '🌟 Cổ Phiếu Vượt Đỉnh 52 Tuần / Vùng Bầu Trời Xanh (Blue Sky Expansion): Giá chính thức vượt đỉnh cao nhất 1 năm qua. Cổ phiếu không còn nguồn cung kẹp hàng lơ lửng, xác nhận bước vào pha dẫn sóng mạnh nhất theo quy chuẩn O\\'Neil & Minervini.'\n"
+            "- DẤU ẤN TẠO ĐÁY 2 SỚM (HIGHER LOW DIVERGENCE): Nếu `is_higher_low` hoặc `is_hl_divergence` là True, BẮT BUỘC có gạch đầu dòng:\n"
+            "  '• 💎 Dấu ấn dòng tiền đỡ giá sớm (Higher Low Divergence): Trong khi chỉ số VN-Index tiếp tục thủng đáy thiết lập mức thấp mới, cổ phiếu đã giữ vững thành công vùng hỗ trợ đáy cũ và hình thành đáy sau cao hơn (Higher Low). Đây là đặc trưng điển hình của nhóm Cổ phiếu Dẫn dắt (Leader) sẵn sàng bứt phá đầu tiên khi thị trường chung chững lại đà giảm.'\n"
             "- Phân tích tương quan dòng tiền 5 phiên gần nhất từ `daily_flow_timeline` (NN mua ròng, cầu chủ động Volume Delta, phân kỳ CVD).\n"
             "- Về dòng tiền khối ngoại: Kiểm tra độ lớn giá trị Nước ngoài mua/bán ròng (`foreign_net_val_billion`):\n"
             "  * Nếu abs(val) < 2.0 (dưới 2 tỷ VNĐ): Ghi rõ 'Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể ({val:.2f} tỷ VNĐ), tác động không lớn đến xu hướng giá.'\n"

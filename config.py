@@ -181,6 +181,17 @@ VSA_SIGNAL_CONFIG = {
             "Thể hiện Smart Money đang nỗ lực hấp thụ toàn bộ lượng cung trôi nổi."
         ),
     },
+    "ABS-CLUSTER (Hấp thụ nền đa phiên)": {
+        "short": "ABS-CLUSTER",
+        "color": "#06b6d4",       # Cyan ngọc (Hấp thụ nền đa phiên)
+        "position": "below",
+        "type": "bullish",
+        "desc": (
+            "ABS-CLUSTER - Multi-Bar Absorption Cluster (Hấp thụ nền giá đa phiên): "
+            "Sau phiên bán tháo mạnh, giá giữ vững vùng đáy hoảng loạn qua 1-4 phiên kèm lũy kế "
+            "Cầu Chủ Động (CVD Delta) dương và thanh khoản cạn dần, phản ánh nguồn cung giá thấp đã cạn kiệt."
+        ),
+    },
     "Absorption / Effort vs Result": {
         "short": "EVR",
         "color": "#FF9100",       # Cam sáng (Tương thích ngược)

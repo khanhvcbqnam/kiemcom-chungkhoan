@@ -405,11 +405,13 @@ def render_ai_wyckoff_assistant_widget(
             st.json(fact_sheet)
 
         # =====================================================================
-        # 2 NÚT TẢI FILE BÁO CÁO (MARKDOWN & WORD DOCX)
+        # 2 NÚT TẢI FILE BÁO CÁO (MARKDOWN & WORD DOCX) & GỬI EMAIL
         # =====================================================================
         st.markdown("---")
-        st.markdown("##### 📥 Xuất Bản Báo Cáo Ra Tập Tin:")
-        d_c1, d_c2, d_c3 = st.columns([1.5, 1.5, 2.0])
+        st.markdown("##### 📥 Xuất Bản Báo Cáo Ra Tập Tin & Gửi Tự Động:")
+        d_c1, d_c2, d_c3 = st.columns([1.4, 1.4, 1.4])
+
+        docx_fname = f"Bao_Cao_Wyckoff_{symbol}_{timeframe_choice.split()[2]}.docx"
 
         with d_c1:
             st.download_button(
@@ -424,10 +426,30 @@ def render_ai_wyckoff_assistant_widget(
             st.download_button(
                 label="📘 Tải Báo Cáo Word (.docx)",
                 data=executive["docx_bytes"],
-                file_name=f"Bao_Cao_Wyckoff_{symbol}_{timeframe_choice.split()[2]}.docx",
+                file_name=docx_fname,
                 mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 use_container_width=True,
             )
 
         with d_c3:
-            st.caption("File tải về được định dạng chuẩn mực, sẵn sàng đính kèm tài liệu phân tích hoặc chia sẻ cho đối tác đầu tư.")
+            if st.button(
+                "📧 Gửi Báo Cáo Word qua Email",
+                key=f"{key_prefix}_btn_send_email_{symbol}",
+                use_container_width=True,
+            ):
+                from src.notifier import AlertNotifier
+                notifier = AlertNotifier()
+                ok_mail = notifier.send_email_report(
+                    subject=f"[VSA-WYCKOFF] Báo cáo Phân Tích {symbol} - {plan.get('recommendation', '')}",
+                    html_body=(
+                        f"<h3>Báo cáo Định lượng VSA-Wyckoff: {symbol}</h3>"
+                        f"<p><b>Khuyến nghị:</b> {plan.get('recommendation', 'N/A')}</p>"
+                        f"<p>File báo cáo Word chi tiết <b>{docx_fname}</b> được đính kèm.</p>"
+                    ),
+                    attachment_bytes=executive["docx_bytes"],
+                    attachment_filename=docx_fname,
+                )
+                if ok_mail:
+                    st.success("✅ Đã gửi báo cáo Word qua Email thành công!")
+                else:
+                    st.warning("⚠️ Không thể gửi Email (kiểm tra cấu hình SENDER_EMAIL/SENDER_PASSWORD/RECEIVER_EMAIL trong .env).")

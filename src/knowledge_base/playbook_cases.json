@@ -3,78 +3,123 @@
   "max_failed_cases": 3,
   "successful_cases": [
     {
-      "case_id": "CASE_PASSIVE_BID_ABSORPTION",
+      "case_id": "AUTO_FPT_2026-12-02",
       "type": "SUCCESSFUL_EXPANSION",
-      "symbol": "TCB",
-      "title": "Hấp Thụ Cung Thụ Động Qua Bước Giá (Bluechips Banking)",
-      "date": "2026-10-15",
-      "entry_price": 24.5,
-      "tp_reached": "TP1 (+7.8%)",
-      "max_gain_pct": 11.2,
-      "pattern_summary": "Hấp Thụ Cung Thụ Động Qua Bước Giá (Bluechips Banking): CVD âm liên tục nhưng Khối ngoại mua ròng lớn, giá điều chỉnh nén hẹp với Vol cạn dần (< 0.7x MA20) giữ vững trên MA20.",
-      "features": "CVD âm liên tục nhưng Khối ngoại mua ròng lớn, giá điều chỉnh nén hẹp với Vol cạn dần (< 0.7x MA20) giữ vững trên MA20.",
+      "symbol": "FPT",
+      "date": "2026-12-02",
+      "entry_price": 45.1,
+      "tp_reached": "TP1 (+7.8%) tại T+4",
+      "max_gain_pct": 9.31,
+      "pattern_summary": "Cổ phiếu FPT bứt phá thành công từ nền giá 45.10, nổ SOS giữ được nền MA20 và chạm mục tiêu TP1 48.64 tại T+4.",
       "key_criteria": [
-        "Khối ngoại mua ròng liên tục (> 50 tỷ VNĐ) kê lệnh gom thụ động tại các bước giá dưới",
-        "Giá điều chỉnh nén biên độ hẹp và giữ vững trên đường trung bình MA20",
-        "Khối lượng các phiên điều chỉnh cạn kiệt sâu (< 0.7x MA20)"
+        "Nổ SOS giữ được nền MA20 (47.35) và bứt phá thành công",
+        "Mansfield RS đạt -12.23 thể hiện sức mạnh vượt trội",
+        "Khối ngoại mua ròng Khối ngoại bán ròng gây sức ép: 1631.57 tỷ VNĐ (33,242,825 CP) hỗ trợ xu hướng"
       ],
-      "lesson_learned": "Không bán tháo theo CVD âm khi có lực đỡ thụ động của tổ chức; kiên nhẫn canh nhịp rũ cạn cung LPS để gom hàng cùng Smart Money."
+      "lesson_learned": "Nổ SOS giữ được nền MA20 và bứt phá thành công. Giải ngân quanh vùng giá an toàn và kiên nhẫn nắm giữ theo chu kỳ T+ giúp hiện thực hóa lợi nhuận tối ưu."
     },
     {
-      "case_id": "CASE_SOS_LPS_EXPANSION_01",
+      "case_id": "AUTO_NVB_2026-12-03",
       "type": "SUCCESSFUL_EXPANSION",
-      "symbol": "CTD",
-      "date": "2026-10-20",
-      "entry_price": 66.0,
-      "tp_reached": "TP1 (+8.0%)",
-      "max_gain_pct": 12.08,
-      "pattern_summary": "Bùng nổ vượt nền tích lũy VCP (SOS) với Vol 3.3x MA20, sau đó test cung cạn kiệt (TEST 0.72x MA20) giữ vững thân nến SOS.",
+      "symbol": "NVB",
+      "date": "2026-12-03",
+      "entry_price": 15.8,
+      "tp_reached": "TP1 (+15.9%) tại T+10",
+      "max_gain_pct": 17.72,
+      "pattern_summary": "Cổ phiếu NVB bứt phá thành công từ nền giá 15.80, nổ SOS giữ được nền MA20 và chạm mục tiêu TP1 18.32 tại T+10.",
       "key_criteria": [
-        "Khối lượng nổ lớn vượt 2.5x MA20 đóng cửa sát đỉnh phiên (>90%)",
-        "Mansfield RS dương mạnh (+16.7) và dốc lên thuộc nhóm Leader",
-        "Khối ngoại mua ròng liên tục (+55.8 tỷ VNĐ) làm bệ đỡ thanh khoản vững chắc"
+        "Nổ SOS giữ được nền MA20 (15.16) và bứt phá thành công",
+        "Mansfield RS đạt +11.38 thể hiện sức mạnh vượt trội",
+        "Khối ngoại mua ròng Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể (-1.17 tỷ VNĐ), tác động không lớn đến xu hướng giá. hỗ trợ xu hướng"
       ],
-      "lesson_learned": "Giải ngân gia tăng tại nhịp rũ cạn cung (LPS/TEST) sau cây nến SOS bùng nổ mang lại tỷ lệ R:R tối ưu và xác suất thắng cao nhất."
+      "lesson_learned": "Nổ SOS giữ được nền MA20 và bứt phá thành công. Giải ngân quanh vùng giá an toàn và kiên nhẫn nắm giữ theo chu kỳ T+ giúp hiện thực hóa lợi nhuận tối ưu."
+    },
+    {
+      "case_id": "AUTO_NVB_2026-12-14",
+      "type": "SUCCESSFUL_EXPANSION",
+      "symbol": "NVB",
+      "date": "2026-12-14",
+      "entry_price": 15.7,
+      "tp_reached": "TP1 (+8.4%) tại T+3",
+      "max_gain_pct": 18.47,
+      "pattern_summary": "Cổ phiếu NVB bứt phá thành công từ nền giá 15.70, nổ SOS giữ được nền MA20 và chạm mục tiêu TP1 17.02 tại T+3.",
+      "key_criteria": [
+        "Nổ SOS giữ được nền MA20 (15.20) và bứt phá thành công",
+        "Mansfield RS đạt +6.90 thể hiện sức mạnh vượt trội",
+        "Khối ngoại mua ròng Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể (-0.79 tỷ VNĐ), tác động không lớn đến xu hướng giá. hỗ trợ xu hướng"
+      ],
+      "lesson_learned": "Nổ SOS giữ được nền MA20 và bứt phá thành công. Giải ngân quanh vùng giá an toàn và kiên nhẫn nắm giữ theo chu kỳ T+ giúp hiện thực hóa lợi nhuận tối ưu."
+    },
+    {
+      "case_id": "AUTO_VGS_2026-12-15",
+      "type": "SUCCESSFUL_EXPANSION",
+      "symbol": "VGS",
+      "date": "2026-12-15",
+      "entry_price": 18.4,
+      "tp_reached": "TP1 (+7.0%) tại T+1",
+      "max_gain_pct": 8.15,
+      "pattern_summary": "Cổ phiếu VGS bứt phá thành công từ nền giá 18.40, nổ SOS giữ được nền MA20 và chạm mục tiêu TP1 19.68 tại T+1.",
+      "key_criteria": [
+        "Nổ SOS giữ được nền MA20 (18.77) và bứt phá thành công",
+        "Mansfield RS đạt +3.62 thể hiện sức mạnh vượt trội",
+        "Khối ngoại mua ròng Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể (+1.42 tỷ VNĐ), tác động không lớn đến xu hướng giá. hỗ trợ xu hướng"
+      ],
+      "lesson_learned": "Nổ SOS giữ được nền MA20 và bứt phá thành công. Giải ngân quanh vùng giá an toàn và kiên nhẫn nắm giữ theo chu kỳ T+ giúp hiện thực hóa lợi nhuận tối ưu."
+    },
+    {
+      "case_id": "AUTO_NVB_2026-12-15",
+      "type": "SUCCESSFUL_EXPANSION",
+      "symbol": "NVB",
+      "date": "2026-12-15",
+      "entry_price": 15.5,
+      "tp_reached": "TP1 (+5.9%) tại T+1",
+      "max_gain_pct": 9.68,
+      "pattern_summary": "Cổ phiếu NVB bứt phá thành công từ nền giá 15.50, nổ SOS giữ được nền MA20 và chạm mục tiêu TP1 16.42 tại T+1.",
+      "key_criteria": [
+        "Nổ SOS giữ được nền MA20 (15.20) và bứt phá thành công",
+        "Mansfield RS đạt +5.74 thể hiện sức mạnh vượt trội",
+        "Khối ngoại mua ròng Dòng tiền Khối ngoại giao dịch trung tính / không đáng kể (-0.83 tỷ VNĐ), tác động không lớn đến xu hướng giá. hỗ trợ xu hướng"
+      ],
+      "lesson_learned": "Nổ SOS giữ được nền MA20 và bứt phá thành công. Giải ngân quanh vùng giá an toàn và kiên nhẫn nắm giữ theo chu kỳ T+ giúp hiện thực hóa lợi nhuận tối ưu."
     }
   ],
   "failed_cases": [
     {
-      "case_id": "AUTO_DIG_2026-10-21",
+      "case_id": "AUTO_SZC_2026-12-11",
       "type": "FAILED_BREAKOUT_TRAP",
-      "symbol": "DIG",
-      "date": "2026-10-21",
-      "entry_price": 10.2,
-      "sl_hit": "Stop Loss (-6.9%) tại T+8",
-      "pattern_summary": "Cổ phiếu DIG sau nhịp đẩy giá quanh 10.20 đã gặp áp lực cung dội ngược làm thủng mốc SL 9.50.",
+      "symbol": "SZC",
+      "date": "2026-12-11",
+      "entry_price": 18.8,
+      "sl_hit": "Stop Loss (-4.1%) tại T+2",
+      "pattern_summary": "Cổ phiếu SZC sau nhịp đẩy giá quanh 18.80 đã gặp áp lực xả hàng làm thủng mốc SL 18.03.",
       "failure_triggers": [
-        "Giá bị bán thủng mốc hỗ trợ Stop Loss 9.50 tại phiên T+8"
+        "Giá bị bán thủng mốc hỗ trợ Stop Loss 18.03 tại phiên T+2"
       ],
       "lesson_learned": "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ."
     },
     {
-      "case_id": "AUTO_PNJ_2026-11-09",
+      "case_id": "AUTO_CTD_2026-12-11",
       "type": "FAILED_BREAKOUT_TRAP",
-      "symbol": "PNJ",
-      "date": "2026-11-09",
-      "entry_price": 14.2,
-      "sl_hit": "Stop Loss (0.0%) tại T+1",
-      "pattern_summary": "Cổ phiếu PNJ sau nhịp đẩy giá quanh 14.20 đã gặp áp lực cung dội ngược làm thủng mốc SL 14.20.",
+      "symbol": "CTD",
+      "date": "2026-12-11",
+      "entry_price": 67.1,
+      "sl_hit": "Stop Loss (-1.6%) tại T+2",
+      "pattern_summary": "Cổ phiếu CTD sau nhịp đẩy giá quanh 67.10 đã gặp áp lực xả hàng làm thủng mốc SL 66.03.",
       "failure_triggers": [
-        "Giá bị bán thủng mốc hỗ trợ Stop Loss 14.20 tại phiên T+1"
+        "Giá bị bán thủng mốc hỗ trợ Stop Loss 66.03 tại phiên T+2"
       ],
       "lesson_learned": "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ."
     },
     {
-      "case_id": "AUTO_FPT_2026-11-11",
+      "case_id": "AUTO_DGC_2026-12-11",
       "type": "FAILED_BREAKOUT_TRAP",
-      "symbol": "FPT",
-      "date": "2026-11-11",
-      "entry_price": 50.9,
-      "sl_hit": "Stop Loss (-2.7%) tại T+1",
-      "pattern_summary": "Cổ phiếu FPT sau nhịp đẩy giá quanh 50.90 đã gặp áp lực cung dội ngược làm thủng mốc SL 49.55.",
+      "symbol": "DGC",
+      "date": "2026-12-11",
+      "entry_price": 34.1,
+      "sl_hit": "Stop Loss (-2.1%) tại T+2",
+      "pattern_summary": "Cổ phiếu DGC sau nhịp đẩy giá quanh 34.10 đã gặp áp lực xả hàng làm thủng mốc SL 33.37.",
       "failure_triggers": [
-        "Giá bị bán thủng mốc hỗ trợ Stop Loss 49.55 tại phiên T+1",
-        "Râu trên nến trước đó dài báo hiệu lực cung cản chốt lời mạnh"
+        "Giá bị bán thủng mốc hỗ trợ Stop Loss 33.37 tại phiên T+2"
       ],
       "lesson_learned": "Tuân thủ kỷ luật cắt lỗ tuyệt đối khi giá vi phạm mốc hỗ trợ; không bao giờ gồng lỗ khi cấu trúc bị phá vỡ."
     }

@@ -1,6 +1,69 @@
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
+from src.vsa_engine import detect_multi_bar_absorption_cluster
+
+VN30_SYMBOLS = [
+    "ACB", "BCM", "BID", "BVH", "CTG", "FPT", "GAS", "GVR", "HDB", "HPG",
+    "MBB", "MSN", "MWG", "PLX", "POW", "SAB", "SHB", "SSB", "SSI", "STB",
+    "TCB", "TPB", "VCB", "VHM", "VIB", "VIC", "VJC", "VNM", "VPB", "VRE",
+]
+_VN30_BREADTH_CACHE: Dict[str, Dict[str, Any]] = {}
+
+
+def get_market_breadth_stats(
+    as_of_date: Optional[str] = None,
+    data_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    Tính độ rộng rổ VN30 an toàn (số mã tăng, giảm, giảm >= 2%).
+    Sử dụng cache theo ngày để không ảnh hưởng hiệu năng khi quét bảng nến.
+    """
+    cache_key = str(as_of_date or "latest")
+    if cache_key in _VN30_BREADTH_CACHE:
+        return _VN30_BREADTH_CACHE[cache_key]
+
+    stats: Dict[str, Any] = {
+        "total": 0,
+        "advancing": 0,
+        "declining": 0,
+        "unchanged": 0,
+        "declining_ge_2pct": 0,
+    }
+    try:
+        from config import DATA_DIR
+        from src.data_loader import load_stock_data
+
+        target_dir = data_dir or DATA_DIR
+        for sym in VN30_SYMBOLS:
+            sdf = load_stock_data(sym, data_dir=target_dir, max_bars=10, include_orderflow=False)
+            if sdf is None or len(sdf) < 2:
+                continue
+            if as_of_date and "date" in sdf.columns:
+                d_col = pd.to_datetime(sdf["date"]).dt.strftime("%Y-%m-%d")
+                sdf = sdf[d_col <= str(as_of_date)]
+                if len(sdf) < 2:
+                    continue
+            c_now = float(sdf["close"].iloc[-1])
+            c_prev = float(sdf["close"].iloc[-2])
+            if c_prev <= 0:
+                continue
+            pct = ((c_now - c_prev) / c_prev) * 100.0
+            stats["total"] += 1
+            if pct > 0.05:
+                stats["advancing"] += 1
+            elif pct < -0.05:
+                stats["declining"] += 1
+                if pct <= -2.0:
+                    stats["declining_ge_2pct"] += 1
+            else:
+                stats["unchanged"] += 1
+    except Exception:
+        pass
+
+    _VN30_BREADTH_CACHE[cache_key] = stats
+    return stats
 
 
 def _generate_vsa_narrative(
@@ -13,6 +76,8 @@ def _generate_vsa_narrative(
     lower_wick_pct: float,
     pct_change: float,
     vsa_short_sig: str = "",
+    cluster_info: Optional[Dict[str, Any]] = None,
+    index_pullback_ctx: Optional[Dict[str, Any]] = None,
 ) -> str:
     """
     Cây quyết định (Decision Tree) phân cấp ưu tiên nghiêm ngặt từ trên xuống dưới
@@ -84,9 +149,65 @@ def _generate_vsa_narrative(
             f"🔵 **Nỗ lực Hấp Thụ Cung (Absorption):** Khối lượng giao dịch rất lớn ({vol_ratio:.2f}x) nhưng giá chưa thể bứt xa "
             f"do gặp lực bán cản trên; tuy nhiên phe mua vẫn bền bỉ hấp thụ toàn bộ lượng hàng đối ứng."
         )
+    elif vsa_tag in ("ABS-EXP", "EXP"):
+        return (
+            f"🔥 **Bùng nổ kéo trần / Đẩy giá quyết đoán (Absorption Expansion):** "
+            f"Phe Mua hoàn toàn áp đảo quét sạch lượng bán ra, đẩy giá đóng cửa kịch trần "
+            f"đi kèm thanh khoản bùng nổ ({vol_ratio:.2f}x MA20). Dòng tiền lớn xác nhận nhập cuộc "
+            f"hấp thụ toàn bộ nguồn cung cản trở."
+        )
+    elif vsa_tag == "TEST-PULLBACK":
+        idx_ctx = index_pullback_ctx or {}
+        piv_low = float(idx_ctx.get("pivot_low", 0.0) or 0.0)
+        b_stats = idx_ctx.get("breadth", {})
+        dec_cnt = int(b_stats.get("declining", 0) or 0)
+        dec_2pct = int(b_stats.get("declining_ge_2pct", 0) or 0)
+        adv_cnt = int(b_stats.get("advancing", 0) or 0)
+        tot_cnt = int(b_stats.get("total", 0) or 0)
+        breadth_note = (
+            f"Thống kê rổ VN30 ({tot_cnt} mã): **{adv_cnt} mã tăng**, **{dec_cnt} mã giảm** "
+            f"(trong đó **{dec_2pct} mã giảm >= 2%**)"
+            if tot_cnt > 0
+            else "Độ rộng rổ VN30 phân hóa nhẹ, chưa có áp lực bán tháo diện rộng"
+        )
+        return (
+            f"🧪 **Lùi kiểm tra cung chỉ số (TEST-PULLBACK):** Chỉ số lùi nhẹ ({pct_change:+.2f}%) "
+            f"quanh/dưới mốc Pivot đáy gần nhất ({piv_low:,.2f}), nhưng thanh khoản suy giảm so với phiên trước "
+            f"và thấp hơn MA20 ({vol_ratio:.2f}x MA20) cho thấy áp lực bán không dâng cao. "
+            f"{breadth_note}, **chưa xác nhận bẫy gãy nền**."
+        )
+    elif vsa_tag == "ABS-CLUSTER" or (cluster_info and cluster_info.get("is_abs_cluster", False)):
+        c_info = cluster_info or {}
+        panic_date = c_info.get("panic_date", "gần đây") or "gần đây"
+        post_cnt = int(c_info.get("post_panic_bars_count", 1) or 1)
+        cum_cvd = float(c_info.get("cum_cvd_delta", 0.0) or 0.0)
+        return (
+            f"🧲 **Hấp thụ nền giá đa phiên (Multi-Bar Absorption):** Sau phiên bán tháo (ngày {panic_date}), "
+            f"thị trường đã duy trì giữ vững vùng đáy hỗ trợ qua {post_cnt} phiên. "
+            f"Lực cầu chủ động tích lũy (CVD Delta) ghi nhận sự hấp thụ trở lại ({cum_cvd:,.0f} CP). "
+            f"Phiên hôm nay tăng mạnh nhưng thanh khoản thấp ({vol_ratio:.2f}x MA20) phản ánh nguồn cung giá thấp "
+            f"tạm thời cạn kiệt, cần thêm 1 phiên SOS bùng nổ thanh khoản vượt cản để xác nhận hoàn tất vùng đáy."
+        )
 
     # -------------------------------------------------------------------------
-    # ƯU TIÊN 2: BẮT NẾN BÙNG NỔ TĂNG / ĐẨY GIÁ MẠNH (DÙ CHƯA GÁN NHÃN SOS)
+    # ƯU TIÊN 2: BÙNG NỔ KÉO TRẦN / ĐẨY GIÁ QUYẾT ĐOÁN (ABSORPTION EXPANSION)
+    # -------------------------------------------------------------------------
+    if pct_change >= 5.0 and c_pos >= 0.85 and vol_ratio >= 1.2:
+        return (
+            f"🔥 **Bùng nổ kéo trần / Đẩy giá quyết đoán (Absorption Expansion):** "
+            f"Phe Mua hoàn toàn áp đảo quét sạch lượng bán ra, đẩy giá đóng cửa kịch trần "
+            f"đi kèm thanh khoản bùng nổ ({vol_ratio:.2f}x MA20). Dòng tiền lớn xác nhận nhập cuộc "
+            f"hấp thụ toàn bộ nguồn cung cản trở."
+        )
+    if pct_change >= 5.0 and c_pos >= 0.85:
+        return (
+            f"🔥 **Tăng kịch trần / Tiết cung dư mua (Locked Ceiling Drive):** "
+            f"Cổ phiếu tăng mạnh {pct_change:+.2f}% và đóng cửa kịch trần ({c_pos * 100:.0f}%), "
+            f"phe Bán gần như tiết cung không nhả hàng khiến thanh khoản ở mức {vol_ratio:.2f}x MA20."
+        )
+
+    # -------------------------------------------------------------------------
+    # ƯU TIÊN 3: BẮT NẾN BÙNG NỔ TĂNG / ĐẨY GIÁ MẠNH (DÙ CHƯA GÁN NHÃN SOS)
     # -------------------------------------------------------------------------
     if pct_change >= 2.0 and vol_ratio >= 1.5 and c_pos >= 0.70:
         return (
@@ -96,7 +217,7 @@ def _generate_vsa_narrative(
         )
 
     # -------------------------------------------------------------------------
-    # ƯU TIÊN 3: BẮT NẾN ÁP LỰC BÁN THÁO / GIẢM SÂU
+    # ƯU TIÊN 4: BẮT NẾN ÁP LỰC BÁN THÁO / GIẢM SÂU
     # -------------------------------------------------------------------------
     if pct_change <= -1.5 and c_pos <= 0.35 and spread_ratio >= 1.2:
         return (
@@ -176,6 +297,17 @@ def _generate_vsa_narrative(
             )
 
     # -------------------------------------------------------------------------
+    # ƯU TIÊN CUỐI TRƯỚC KHI RƠI VÀO MẶC ĐỊNH: BÙNG NỔ KÉO TRẦN / ĐẨY GIÁ MẠNH
+    # -------------------------------------------------------------------------
+    if pct_change >= 5.0 and c_pos >= 0.85 and vol_ratio >= 1.2:
+        return (
+            f"🔥 **Bùng nổ kéo trần / Đẩy giá quyết đoán (Absorption Expansion):** "
+            f"Phe Mua hoàn toàn áp đảo quét sạch lượng bán ra, đẩy giá đóng cửa kịch trần "
+            f"đi kèm thanh khoản bùng nổ ({vol_ratio:.2f}x MA20). Dòng tiền lớn xác nhận nhập cuộc "
+            f"hấp thụ toàn bộ nguồn cung cản trở."
+        )
+
+    # -------------------------------------------------------------------------
     # MẶC ĐỊNH (ƯU TIÊN CUỐI CÙNG)
     # -------------------------------------------------------------------------
     return (
@@ -184,7 +316,12 @@ def _generate_vsa_narrative(
     )
 
 
-def analyze_single_candle(df: pd.DataFrame, target_idx: int = -1) -> Dict[str, Any]:
+def analyze_single_candle(
+    df: pd.DataFrame,
+    target_idx: int = -1,
+    symbol: str = "",
+    breadth_stats: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """
     Bóc tách và giải mã chuyên sâu hành động giá (Price Action) và khối lượng (Volume)
     của một cây nến cụ thể theo chuẩn VSA Tom Williams / Richard Wyckoff:
@@ -224,28 +361,45 @@ def analyze_single_candle(df: pd.DataFrame, target_idx: int = -1) -> Dict[str, A
     v = float(row["volume"])
     c_prev = float(prev_row["close"])
     v_prev = float(prev_row["volume"]) if actual_idx > 0 else v
+    pct_change = ((c - c_prev) / max(c_prev, 1e-4)) * 100.0
 
-    spread = max(h - l, 1e-4)
-    body = abs(c - o)
-    body_pct = (body / spread) * 100.0
-
-    # Tính râu trên và râu dưới
-    if c >= o:
-        upper_wick = max(0.0, h - c)
-        lower_wick = max(0.0, o - l)
-        candle_type = "Nến Tăng (Bullish)"
-        candle_color = "#10B981"
+    raw_spread = float(h - l)
+    # Nếu trần/sàn cứng (High == Low == Close) nhưng giá biến động mạnh so với phiên trước:
+    if raw_spread == 0 and abs(pct_change) >= 1.5:
+        spread = max(abs(c - c_prev), 1e-4)
+        body = spread
+        body_pct = 100.0
+        close_pos = 1.0 if pct_change > 0 else 0.0
+        upper_wick = 0.0
+        lower_wick = 0.0
+        if pct_change > 0:
+            candle_type = "Nến Tăng (Bullish)"
+            candle_color = "#10B981"
+        else:
+            candle_type = "Nến Giảm (Bearish)"
+            candle_color = "#EF4444"
     else:
-        upper_wick = max(0.0, h - o)
-        lower_wick = max(0.0, c - l)
-        candle_type = "Nến Giảm (Bearish)"
-        candle_color = "#EF4444"
+        spread = max(raw_spread, 1e-4)
+        body = abs(c - o)
+        body_pct = (body / spread) * 100.0
+
+        # Tính râu trên và râu dưới
+        if c >= o:
+            upper_wick = max(0.0, h - c)
+            lower_wick = max(0.0, o - l)
+            candle_type = "Nến Tăng (Bullish)"
+            candle_color = "#10B981"
+        else:
+            upper_wick = max(0.0, h - o)
+            lower_wick = max(0.0, c - l)
+            candle_type = "Nến Giảm (Bearish)"
+            candle_color = "#EF4444"
+
+        # Vị trí đóng cửa Close Position (0.0 -> 1.0)
+        close_pos = max(0.0, min(1.0, (c - l) / spread))
 
     upper_wick_pct = (upper_wick / spread) * 100.0
     lower_wick_pct = (lower_wick / spread) * 100.0
-
-    # Vị trí đóng cửa Close Position (0.0 -> 1.0)
-    close_pos = max(0.0, min(1.0, (c - l) / spread))
     close_pos_pct = close_pos * 100.0
 
     # Phân loại vùng đóng cửa
@@ -300,6 +454,39 @@ def analyze_single_candle(df: pd.DataFrame, target_idx: int = -1) -> Dict[str, A
 
     pct_change = ((c - c_prev) / max(c_prev, 1e-4)) * 100.0
 
+    # Gán nhãn VSA bổ trợ nếu nến tăng kịch trần biên độ rộng
+    c_pos_val = close_pos / 100.0 if close_pos > 1.0 else close_pos
+    if pct_change >= 5.0 and c_pos_val >= 0.85 and vol_ratio >= 1.2:
+        if not vsa_short or vsa_short in ("", "—"):
+            vsa_short = "ABS-EXP"
+            vsa_signal = "Bùng nổ kéo giá (Absorption Expansion)"
+            vsa_desc = "Phe Mua hoàn toàn áp đảo quét sạch cung, đẩy giá kịch trần kèm thanh khoản bùng nổ"
+
+    # Kiểm tra Cụm Hấp Thụ Nền Giá Đa Phiên (Multi-Bar Absorption Cluster) sau Bán Tháo
+    cluster_info = detect_multi_bar_absorption_cluster(df, target_idx=actual_idx)
+    if cluster_info.get("is_abs_cluster", False):
+        if not vsa_short or vsa_short in ("", "—", "ND"):
+            vsa_short = "ABS-CLUSTER"
+            vsa_signal = "ABS-CLUSTER (Hấp thụ nền đa phiên)"
+            vsa_desc = "Cụm hấp thụ nền giá đa phiên sau bán tháo: giữ vững đáy, CVD Delta tích lũy dương và cung giá thấp cạn kiệt"
+
+    # Kiểm tra chẩn đoán Chỉ số Thị trường (VNINDEX / VN30) lùi kiểm tra cung (TEST-PULLBACK)
+    eff_sym = str(symbol or row.get("symbol", "") or df.attrs.get("symbol", "")).strip().upper()
+    index_pullback_ctx: Optional[Dict[str, Any]] = None
+    if eff_sym in ("VNINDEX", "VN-INDEX", "VN30", "^VNINDEX"):
+        if -2.0 < pct_change < 0.0 and v < v_prev and vol_ratio < 0.85:
+            date_str_cur = pd.to_datetime(row["date"]).strftime("%Y-%m-%d") if "date" in row else ""
+            b_stats = breadth_stats if breadth_stats is not None else get_market_breadth_stats(as_of_date=date_str_cur or None)
+            piv_low = (
+                float(df["low"].iloc[max(0, actual_idx - 10):actual_idx].min())
+                if actual_idx > 0
+                else l
+            )
+            vsa_short = "TEST-PULLBACK"
+            vsa_signal = "TEST-PULLBACK (Lùi kiểm tra cung)"
+            vsa_desc = "Chỉ số lùi nhẹ với thanh khoản suy giảm, chưa xác nhận bẫy gãy nền"
+            index_pullback_ctx = {"pivot_low": piv_low, "breadth": b_stats}
+
     # =========================================================================
     # SINH ĐOẠN VĂN BẢN DIỄN GIẢI HÀNH VI CUNG CẦU (VSA ACTION NARRATIVE)
     # =========================================================================
@@ -313,6 +500,8 @@ def analyze_single_candle(df: pd.DataFrame, target_idx: int = -1) -> Dict[str, A
         lower_wick_pct=lower_wick_pct,
         pct_change=pct_change,
         vsa_short_sig=vsa_short,
+        cluster_info=cluster_info,
+        index_pullback_ctx=index_pullback_ctx,
     )
 
     return {
@@ -351,6 +540,7 @@ def analyze_single_candle(df: pd.DataFrame, target_idx: int = -1) -> Dict[str, A
         "vsa_short": vsa_short,
         "vsa_desc": vsa_desc,
         "action_narrative": action_narrative,
+        "absorption_cluster": cluster_info,
     }
 
 
@@ -451,4 +641,93 @@ def get_recent_candles_table(df: pd.DataFrame, num_bars: int = 25) -> pd.DataFra
     # Sắp xếp ngày mới nhất lên đầu bảng
     out_df = out_df.sort_values(by="_idx", ascending=False).reset_index(drop=True)
     return out_df
+
+
+def detect_failed_push_alert(
+    symbol: str,
+    current_price: float,
+    pct_change: float,
+    current_vol: float,
+    vol_ma20: float,
+    is_morning_session: bool = True,
+) -> Optional[str]:
+    """
+    Phát hiện Bẫy Kéo Giá / Râu Trên Trong Phiên (Failed Intraday Push Alert):
+    Khi giá kéo xanh (>= +0.8%) trong phiên sáng nhưng thanh khoản tụt áp dưới định mức
+    (< 50% MA20 Vol), cảnh báo rủi ro bị bán dội râu nến về cuối phiên.
+    """
+    if is_morning_session and pct_change >= 0.8:
+        morning_vol_target = max(float(vol_ma20) * 0.50, 1.0)
+        if float(current_vol) < morning_vol_target:
+            vol_pct = (float(current_vol) / morning_vol_target) * 100.0
+            return (
+                f"⚠️ **[CẢNH BÁO BẪY KÉO GIÁ / RÂU TRÊN - {symbol}]**\n"
+                f"Giá đang kéo xanh **{current_price:,.2f} ({pct_change:+.2f}%)** nhưng thanh khoản sáng "
+                f"rất yếu, chỉ đạt **{current_vol:,.0f} CP** ({vol_pct:.1f}% định mức tối thiểu).\n"
+                f"👉 **Hành động:** Tuyệt đối KHÔNG mua đuổi. Áp lực cung chặn trên rất dễ ép tạo râu nến "
+                f"dội ngược về cuối phiên. Canh vùng giá xanh để cơ cấu hạ tỷ trọng nếu đang kẹp hàng."
+            )
+    return None
+
+
+def check_intraday_push_risk(
+    df: pd.DataFrame,
+    symbol: str,
+    current_price: Optional[float] = None,
+    pct_change: Optional[float] = None,
+    current_vol: Optional[float] = None,
+    is_morning_session: bool = True,
+) -> Optional[str]:
+    """
+    Kiểm tra rủi ro Bẫy Kéo Râu Trên Trong Phiên (Bull Trap Risk) dựa trên bối cảnh D1:
+    1. Giá kéo xanh (pct_change >= +1.0% hoặc >= +0.8%).
+    2. Thanh khoản phiên sáng tụt áp: current_vol < vol_ma20 * 0.45 (hoặc < 0.50).
+    3. Cổ phiếu nằm dưới MA20 (close < ma20) HOẶC có râu trên dài >= 50% trong 3 phiên gần nhất.
+    """
+    if df is None or df.empty:
+        return None
+
+    last = df.iloc[-1]
+    prev = df.iloc[-2] if len(df) >= 2 else last
+    c_now = float(current_price if current_price is not None else last["close"])
+    c_prev = float(prev["close"])
+    pct = float(pct_change if pct_change is not None else ((c_now - c_prev) / max(c_prev, 1e-4)) * 100.0)
+    vol_now = float(current_vol if current_vol is not None else last.get("volume", 0.0) or 0.0)
+
+    if "vol_ma20" in df.columns and pd.notna(last.get("vol_ma20")) and float(last.get("vol_ma20", 0.0)) > 0:
+        vol_ma20 = float(last["vol_ma20"])
+    else:
+        vol_ma20 = float(df["volume"].tail(20).mean())
+
+    if "ma20" in df.columns and pd.notna(last.get("ma20")) and float(last.get("ma20", 0.0)) > 0:
+        ma20 = float(last["ma20"])
+    else:
+        ma20 = float(df["close"].tail(20).mean())
+
+    below_ma20 = c_now < ma20
+
+    # Kiểm tra lịch sử râu trên dài >= 50% trong 3 phiên gần nhất
+    has_long_upper_wick = False
+    for _, r in df.tail(3).iterrows():
+        h_r = float(r["high"])
+        l_r = float(r["low"])
+        o_r = float(r["open"])
+        c_r = float(r["close"])
+        sp = max(h_r - l_r, 1e-4)
+        u_wick = max(0.0, h_r - max(o_r, c_r))
+        if (u_wick / sp) >= 0.50:
+            has_long_upper_wick = True
+            break
+
+    if pct >= 1.0 and vol_now < (vol_ma20 * 0.45) and (below_ma20 or has_long_upper_wick):
+        return detect_failed_push_alert(
+            symbol=symbol,
+            current_price=c_now,
+            pct_change=pct,
+            current_vol=vol_now,
+            vol_ma20=vol_ma20,
+            is_morning_session=is_morning_session,
+        )
+    return None
+
 
