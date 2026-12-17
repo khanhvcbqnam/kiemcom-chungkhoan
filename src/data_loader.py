@@ -402,7 +402,8 @@ def scan_available_symbols(data_dir: Path = DATA_DIR, use_cache: bool = True) ->
                         symbol_map[sym] = dat_file
 
     sorted_map = dict(sorted(symbol_map.items()))
-    _SYMBOLS_CACHE[cache_key] = sorted_map
+    if sorted_map:
+        _SYMBOLS_CACHE[cache_key] = sorted_map
     return sorted_map
 
 

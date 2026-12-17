@@ -119,10 +119,26 @@ def _download_and_extract_eod(target_dir_str: str, file_id: str) -> Dict[str, An
 
 
 @st.cache_resource(show_spinner="☁️ Đang đồng bộ dữ liệu FireAnt EOD từ Google Drive...")
+def _cached_ensure_cloud_eod(data_dir_str: str, file_id: str) -> Dict[str, Any]:
+    return _download_and_extract_eod(data_dir_str, file_id)
+
+
 def ensure_cloud_eod(data_dir: Union[str, Path], file_id: str) -> Dict[str, Any]:
     """
     Tự động tải và giải nén eod_latest.zip từ Google Drive vào `data_dir`
     khi không tìm thấy ổ D:\\Du lieu FireAnt.
-    Dùng @st.cache_resource để chỉ tải 1 lần trong vòng đời server.
+    Dùng @st.cache_resource để chỉ tải 1 lần trong vòng đời server,
+    nhưng tự tải lại nếu thư mục dữ liệu bị xóa mất.
     """
-    return _download_and_extract_eod(str(data_dir), str(file_id or ""))
+    target_dir = Path(data_dir)
+    res = _cached_ensure_cloud_eod(str(target_dir), str(file_id or ""))
+    if (
+        res.get("status") == "synced"
+        and not (target_dir / "AmiBroker" / "EOD" / "stock").exists()
+    ):
+        _cached_ensure_cloud_eod.clear()
+        res = _cached_ensure_cloud_eod(str(target_dir), str(file_id or ""))
+    return res
+
+
+ensure_cloud_eod.clear = _cached_ensure_cloud_eod.clear

@@ -284,7 +284,7 @@ st.markdown(
 # ==============================================================================
 @st.cache_data(ttl=600, show_spinner=False)
 def cached_scan_symbols(data_dir_str: str) -> Dict[str, str]:
-    sym_map = scan_available_symbols(Path(data_dir_str))
+    sym_map = scan_available_symbols(Path(data_dir_str), use_cache=False)
     return {k: str(v) for k, v in sym_map.items()}
 
 
@@ -1585,6 +1585,8 @@ def main() -> None:
     if not IS_LOCAL_DATA:
         cloud_file_id = get_gdrive_eod_file_id()
         cloud_res = ensure_cloud_eod(DATA_DIR, cloud_file_id)
+        if cloud_res.get("extracted"):
+            cached_scan_symbols.clear()
         if cloud_res.get("status") in ("missing_file_id", "error"):
             st.warning(f"☁️ Chế độ Cloud: {cloud_res.get('error', 'Không thể đồng bộ dữ liệu EOD từ Google Drive.')}")
 
@@ -1641,6 +1643,9 @@ def main() -> None:
                 st.rerun()
 
         symbols_map = cached_scan_symbols(data_dir_input)
+        if not symbols_map and not IS_LOCAL_DATA:
+            cached_scan_symbols.clear()
+            symbols_map = cached_scan_symbols(data_dir_input)
         all_symbols = list(symbols_map.keys())
 
         if not all_symbols:
