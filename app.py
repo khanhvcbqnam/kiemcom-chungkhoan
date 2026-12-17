@@ -94,7 +94,7 @@ st.set_page_config(
     page_title="VSA - VCP - Mansfield RS - Orderflow Pro Terminal",
     page_icon="📈",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 st.markdown(
@@ -272,6 +272,69 @@ st.markdown(
             padding: 12px 18px;
             border-radius: 8px;
             margin-bottom: 14px;
+        }
+        /* =====================================================================
+           RESPONSIVE MOBILE / IPHONE OPTIMIZATION (<= 768px)
+           ===================================================================== */
+        @media (max-width: 768px) {
+            .stApp {
+                overflow-x: hidden !important;
+            }
+            .main .block-container,
+            section.main > div.block-container {
+                padding: 0.75rem 0.65rem 2.5rem 0.65rem !important;
+                max-width: 100% !important;
+            }
+            div[data-testid="stHorizontalBlock"] {
+                flex-wrap: wrap !important;
+                gap: 0.5rem !important;
+            }
+            div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+                min-width: min(100%, 160px) !important;
+                flex: 1 1 100% !important;
+            }
+            .stTabs [data-baseweb="tab-list"] {
+                overflow-x: auto !important;
+                overflow-y: hidden !important;
+                -webkit-overflow-scrolling: touch !important;
+                flex-wrap: nowrap !important;
+                gap: 4px !important;
+                scrollbar-width: none !important;
+            }
+            .stTabs [data-baseweb="tab-list"]::-webkit-scrollbar {
+                display: none !important;
+            }
+            .stTabs [data-baseweb="tab"] {
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+                padding: 8px 12px !important;
+                font-size: 0.85rem !important;
+            }
+            .metric-card {
+                padding: 10px 12px !important;
+                margin-bottom: 6px !important;
+            }
+            .metric-value {
+                font-size: 1.05rem !important;
+            }
+            .header-banner {
+                padding: 10px 12px !important;
+                font-size: 0.88rem !important;
+                word-break: break-word !important;
+            }
+            .stButton > button {
+                min-height: 42px !important;
+                font-size: 0.9rem !important;
+            }
+            input, textarea, select {
+                font-size: 16px !important;
+            }
+            div[data-testid="stDataFrame"],
+            div[data-testid="stPlotlyChart"] {
+                max-width: 100% !important;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+            }
         }
     </style>
     """,
