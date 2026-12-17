@@ -4,6 +4,7 @@ Khi tồn tại ổ local D:\\Du lieu FireAnt, bỏ qua hoàn toàn bước tả
 """
 
 import logging
+import re
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, Union
@@ -13,6 +14,25 @@ import streamlit as st
 logger = logging.getLogger(__name__)
 
 LOCAL_FIREANT_DIR = Path(r"D:\Du lieu FireAnt")
+PLACEHOLDER_IDS = {
+    "1aBcDeFgHiJkLmNoPqRsTuVwXyZ012345",
+    "your_file_id_here",
+    "YOUR_FILE_ID",
+}
+
+
+def _extract_drive_file_id(raw_value: str) -> str:
+    """Trích xuất Google Drive FILE_ID từ chuỗi ID thuần hoặc URL chia sẻ Google Drive."""
+    val = str(raw_value or "").strip()
+    if not val:
+        return ""
+    m = re.search(r"/file/d/([a-zA-Z0-9_-]+)", val)
+    if m:
+        return m.group(1)
+    m = re.search(r"[?&]id=([a-zA-Z0-9_-]+)", val)
+    if m:
+        return m.group(1)
+    return val
 
 
 def _download_and_extract_eod(target_dir_str: str, file_id: str) -> Dict[str, Any]:
@@ -25,13 +45,19 @@ def _download_and_extract_eod(target_dir_str: str, file_id: str) -> Dict[str, An
             "files_count": 0,
         }
 
-    clean_id = str(file_id or "").strip()
-    if not clean_id:
+    clean_id = _extract_drive_file_id(file_id)
+    if not clean_id or clean_id in PLACEHOLDER_IDS:
         return {
             "status": "missing_file_id",
             "data_dir": target_dir_str,
             "extracted": False,
-            "error": "Chưa cấu hình GDRIVE_EOD_FILE_ID trong st.secrets hoặc biến môi trường.",
+            "error": (
+                "GDRIVE_EOD_FILE_ID chưa hợp lệ hoặc đang dùng ID mẫu "
+                f"('{clean_id or 'trống'}'). Vui lòng mở Google Drive -> chuột phải vào "
+                "`Du_Lieu_Chung_Khoan_Hang_Ngay/cloud_eod/eod_latest.zip` -> Chia sẻ "
+                "(Anyone with the link) -> copy FILE_ID từ URL `.../file/d/<FILE_ID>/view` "
+                "và cập nhật vào Streamlit Cloud Secrets."
+            ),
         }
 
     try:
@@ -49,8 +75,8 @@ def _download_and_extract_eod(target_dir_str: str, file_id: str) -> Dict[str, An
     zip_path = target_dir / "eod_latest.zip"
 
     try:
-        url = f"https://drive.google.com/uc?id={clean_id}"
-        downloaded = gdown.download(id=file_id, output=str(zip_path), quiet=False)
+        url = clean_id if "drive.google.com" in clean_id else f"https://drive.google.com/uc?id={clean_id}"
+        downloaded = gdown.download(url, str(zip_path), quiet=False)
         if not downloaded or not zip_path.exists() or zip_path.stat().st_size == 0:
             return {
                 "status": "error",
