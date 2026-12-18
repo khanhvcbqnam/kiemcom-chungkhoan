@@ -102,11 +102,13 @@ def _download_and_extract_eod(target_dir_str: str, file_id: str) -> Dict[str, An
         except Exception:
             pass
 
+        import datetime as _dt
         return {
             "status": "synced",
             "data_dir": str(target_dir),
             "extracted": True,
             "files_count": len(members),
+            "synced_at": _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
     except Exception as exc:
         logger.warning("Lỗi đồng bộ Cloud EOD: %s", exc)
@@ -118,7 +120,7 @@ def _download_and_extract_eod(target_dir_str: str, file_id: str) -> Dict[str, An
         }
 
 
-@st.cache_resource(show_spinner="☁️ Đang đồng bộ dữ liệu FireAnt EOD từ Google Drive...")
+@st.cache_resource(ttl=1800, show_spinner="☁️ Đang đồng bộ dữ liệu FireAnt EOD từ Google Drive...")
 def _cached_ensure_cloud_eod(data_dir_str: str, file_id: str) -> Dict[str, Any]:
     return _download_and_extract_eod(data_dir_str, file_id)
 

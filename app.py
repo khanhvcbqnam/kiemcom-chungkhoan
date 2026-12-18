@@ -1645,6 +1645,7 @@ def render_risk_management_tool(
 # CHƯƠNG TRÌNH CHÍNH (MAIN APPLICATION)
 # ==============================================================================
 def main() -> None:
+    cloud_res: Dict[str, Any] = {}
     if not IS_LOCAL_DATA:
         cloud_file_id = get_gdrive_eod_file_id()
         cloud_res = ensure_cloud_eod(DATA_DIR, cloud_file_id)
@@ -1704,6 +1705,8 @@ def main() -> None:
                 st.cache_data.clear()
                 st.toast("Đang tải lại dữ liệu EOD từ Google Drive...", icon="☁️")
                 st.rerun()
+            if cloud_res.get("synced_at"):
+                st.caption(f"☁️ Đã đồng bộ Drive lúc: {cloud_res['synced_at']}")
 
         symbols_map = cached_scan_symbols(data_dir_input)
         if not symbols_map and not IS_LOCAL_DATA:

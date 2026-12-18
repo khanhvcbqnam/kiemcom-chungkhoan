@@ -62,7 +62,10 @@ def sync_eod_to_drive(
         dest_zip = resolved_drive / "Du_Lieu_Chung_Khoan_Hang_Ngay" / "cloud_eod" / "eod_latest.zip"
 
     dest_zip.parent.mkdir(parents=True, exist_ok=True)
-    tmp_zip = dest_zip.with_suffix(".zip.tmp")
+    import shutil
+    import tempfile
+
+    tmp_zip = Path(tempfile.gettempdir()) / f"eod_latest_{os.getpid()}.zip.tmp"
 
     files_to_pack: List[Path] = []
     for rel_dir in INCLUDE_REL_DIRS:
@@ -90,7 +93,12 @@ def sync_eod_to_drive(
             arcname = f.relative_to(src_root).as_posix()
             zf.write(f, arcname=arcname)
 
-    os.replace(tmp_zip, dest_zip)
+    # Ghi đè trực tiếp (in-place) nếu dest_zip đã tồn tại để Google Drive Desktop giữ nguyên FILE_ID
+    try:
+        with open(tmp_zip, "rb") as src_f, open(dest_zip, "wb") as dst_f:
+            shutil.copyfileobj(src_f, dst_f, length=1024 * 1024)
+    finally:
+        tmp_zip.unlink(missing_ok=True)
     size_mb = dest_zip.stat().st_size / (1024 * 1024)
     print(f"[OK] Đã đồng bộ xong: {dest_zip} ({size_mb:.2f} MB, {len(files_to_pack)} files)")
     return dest_zip
