@@ -75,22 +75,46 @@ def _download_and_extract_eod(target_dir_str: str, file_id: str) -> Dict[str, An
     zip_path = target_dir / "eod_latest.zip"
 
     try:
-        url = clean_id if "drive.google.com" in clean_id else f"https://drive.google.com/uc?id={clean_id}"
-        downloaded = gdown.download(url, str(zip_path), quiet=False)
-        if not downloaded or not zip_path.exists() or zip_path.stat().st_size == 0:
-            return {
-                "status": "error",
-                "data_dir": str(target_dir),
-                "extracted": False,
-                "error": "Không thể tải eod_latest.zip từ Google Drive (kiểm tra lại GDRIVE_EOD_FILE_ID hoặc quyền chia sẻ file).",
-            }
+        url = f"https://drive.google.com/uc?id={clean_id}"
+        downloaded = None
+        gdown_err = ""
+        try:
+            downloaded = gdown.download(url, str(zip_path), quiet=True)
+        except Exception as ge:
+            gdown_err = str(ge)
 
-        if not zipfile.is_zipfile(zip_path):
+        # Fallback: tải trực tiếp qua drive.usercontent.google.com (vượt cảnh báo file >100MB)
+        if not downloaded or not zip_path.exists() or not zipfile.is_zipfile(zip_path):
+            try:
+                import requests
+                dl_url = "https://drive.usercontent.google.com/download"
+                with requests.get(
+                    dl_url,
+                    params={"id": clean_id, "export": "download", "confirm": "t"},
+                    stream=True,
+                    timeout=60,
+                ) as resp:
+                    if resp.status_code == 200:
+                        with open(zip_path, "wb") as f_out:
+                            for chunk in resp.iter_content(chunk_size=1024 * 1024):
+                                if chunk:
+                                    f_out.write(chunk)
+                    else:
+                        gdown_err = gdown_err or f"HTTP {resp.status_code}"
+            except Exception as re_exc:
+                gdown_err = gdown_err or str(re_exc)
+
+        if not zip_path.exists() or zip_path.stat().st_size == 0 or not zipfile.is_zipfile(zip_path):
+            zip_path.unlink(missing_ok=True)
             return {
                 "status": "error",
                 "data_dir": str(target_dir),
                 "extracted": False,
-                "error": "File tải về không phải định dạng ZIP hợp lệ.",
+                "error": (
+                    f"Không thể tải `eod_latest.zip` (FILE_ID: `{clean_id}`). "
+                    "Hãy kiểm tra lại trên Google Drive xem file đã bật quyền **Bất kỳ ai có đường liên kết (Anyone with the link)** chưa "
+                    f"(chi tiết: {gdown_err or 'File không công khai hoặc sai FILE_ID'})."
+                ),
             }
 
         with zipfile.ZipFile(zip_path, "r") as zf:
