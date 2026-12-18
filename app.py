@@ -4859,19 +4859,26 @@ def main() -> None:
                         unsafe_allow_html=True,
                     )
 
-            # Đảm bảo hiển thị sạch sẽ định dạng chuỗi nếu có dữ liệu float cũ
-            if res_df["Tỷ Lệ Giữ Nhịp (%)"].dtype != object:
-                res_df["Tỷ Lệ Giữ Nhịp (%)"] = res_df["Tỷ Lệ Giữ Nhịp (%)"].apply(
-                    lambda v: f"{float(v):.1f}%" if pd.notna(v) else ""
-                )
-            if "% Biến Động Nhịp" in res_df.columns and res_df["% Biến Động Nhịp"].dtype != object:
-                res_df["% Biến Động Nhịp"] = res_df["% Biến Động Nhịp"].apply(
-                    lambda v: f"{float(v):+.2f}%" if pd.notna(v) else ""
-                )
-            if "Hiệu Suất Vượt VNI (Alpha)" in res_df.columns and res_df["Hiệu Suất Vượt VNI (Alpha)"].dtype != object:
-                res_df["Hiệu Suất Vượt VNI (Alpha)"] = res_df["Hiệu Suất Vượt VNI (Alpha)"].apply(
-                    lambda v: f"{float(v):+.2f}%" if pd.notna(v) else ""
-                )
+            # Đảm bảo hiển thị sạch sẽ định dạng chuỗi nếu cột đang ở kiểu số (tương thích mọi phiên bản pandas)
+            def _fmt_pct_col(series: pd.Series, fmt: str) -> pd.Series:
+                if pd.api.types.is_numeric_dtype(series):
+                    return series.apply(lambda v: fmt.format(float(v)) if pd.notna(v) else "")
+                def _safe_fmt(v):
+                    if pd.isna(v) or v == "":
+                        return ""
+                    if isinstance(v, str) and "%" in v:
+                        return v
+                    try:
+                        return fmt.format(float(v))
+                    except (ValueError, TypeError):
+                        return str(v)
+                return series.apply(_safe_fmt)
+
+            res_df["Tỷ Lệ Giữ Nhịp (%)"] = _fmt_pct_col(res_df["Tỷ Lệ Giữ Nhịp (%)"], "{:.1f}%")
+            if "% Biến Động Nhịp" in res_df.columns:
+                res_df["% Biến Động Nhịp"] = _fmt_pct_col(res_df["% Biến Động Nhịp"], "{:+.2f}%")
+            if "Hiệu Suất Vượt VNI (Alpha)" in res_df.columns:
+                res_df["Hiệu Suất Vượt VNI (Alpha)"] = _fmt_pct_col(res_df["Hiệu Suất Vượt VNI (Alpha)"], "{:+.2f}%")
 
             # Đảm bảo có đủ cột khối lượng & GTGD nếu dữ liệu từ lần quét cũ
             if "Khối Lượng (CP)" not in res_df.columns:
