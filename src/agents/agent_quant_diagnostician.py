@@ -370,9 +370,15 @@ class QuantDiagnostician(BaseAgent):
         low_min = round(float(sub_df["low"].min()), 2)
         amp_pct = round(((high_max - low_min) / max(low_min, 1e-4)) * 100.0, 2)
 
-        is_up = sub_df["close"] >= sub_df["open"]
-        up_bars = int(is_up.sum())
-        down_bars = int((~is_up).sum())
+        prev_close_series = sub_df["close"].shift(1)
+        if len(work_df) > actual_lookback:
+            prev_close_series.iloc[0] = float(work_df.iloc[-(actual_lookback + 1)]["close"])
+        else:
+            prev_close_series.iloc[0] = float(sub_df.iloc[0]["open"])
+        daily_diff = sub_df["close"] - prev_close_series
+        up_bars = int((daily_diff > 1e-6).sum())
+        down_bars = int((daily_diff < -1e-6).sum())
+        flat_bars = int((daily_diff.abs() <= 1e-6).sum())
         avg_vol_ratio = round(float(sub_df.get("vol_ratio", pd.Series([1.0])).mean()), 2)
 
         structure_metrics = {
@@ -388,6 +394,7 @@ class QuantDiagnostician(BaseAgent):
             "amplitude_pct": amp_pct,
             "up_bars_count": up_bars,
             "down_bars_count": down_bars,
+            "flat_bars_count": flat_bars,
             "avg_vol_ratio": avg_vol_ratio,
         }
 

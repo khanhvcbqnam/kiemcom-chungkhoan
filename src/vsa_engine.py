@@ -137,7 +137,7 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     # Gắn cờ logic Vượt Đỉnh
     out["is_breakout_20"] = (c_arr >= safe_h20) | (out["dist_high_20_pct"] >= -1.0)
     out["is_breakout_60"] = (c_arr >= safe_h60)
-    out["is_breakout_52w"] = (c_arr >= safe_h250)
+    out["is_breakout_52w"] = (c_arr >= safe_h250) & (c_arr >= safe_h60)
 
     ma20_price = out["close"].rolling(window=20, min_periods=5).mean()
     out["ma20"] = ma20_price
@@ -166,13 +166,22 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     # ĐIỀU KIỆN GẮN NHÃN NẾN VSA (TOM WILLIAMS & WYCKOFF CONTEXT)
     # --------------------------------------------------------------------------
     # a) No Supply (NS): Nến giảm nhẹ hoặc chỉnh (close < open hoặc close < prev_close),
-    #    biên độ hẹp (<= SPREAD_NARROW), Vol cạn kiệt (< VOL_DRYUP), đóng cửa nửa dưới/giữa, Vol < prev_vol
+    #    biên độ hẹp (<= SPREAD_NARROW), Vol cạn kiệt (< VOL_DRYUP), đóng cửa >= 0.35 (tránh đóng sát đáy), Vol < prev_vol
     cond_no_supply = (
         ((out["close"] < out["open"]) | (out["close"] < prev_close))
         & (out["spread_ratio"] <= SPREAD_NARROW)
         & (out["vol_ratio"] < VOL_DRYUP)
+        & (out["close_pos"] >= 0.35)
         & (out["close_pos"] <= 0.65)
         & (out["volume"] < prev_vol)
+    )
+    cond_low_close_weak_demand = (
+        ((out["close"] < out["open"]) | (out["close"] < prev_close))
+        & (out["spread_ratio"] <= SPREAD_NARROW)
+        & (out["vol_ratio"] < VOL_DRYUP)
+        & (out["close_pos"] <= 0.30)
+        & (out["volume"] < prev_vol)
+        & (out["volume_delta"] < 0 if "volume_delta" in out.columns else True)
     )
 
     # b) Test Cung (Test for Supply): Nến hẹp (hoặc vừa), Vol cạn kiệt (< 0.75),
@@ -264,6 +273,7 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
     # Ưu tiên gán nhãn theo mức độ quan trọng của hành động giá
     signals = np.full(len(out), "", dtype=object)
     signals = np.where(cond_no_demand, "No Demand (Tăng thiếu cầu)", signals)
+    signals = np.where(cond_low_close_weak_demand, "No Demand / Giằng co thiếu cầu", signals)
     signals = np.where(cond_no_supply, "No Supply", signals)
     signals = np.where(cond_test_supply, "Test Cung", signals)
     signals = np.where(cond_evr_absorption, "EVR - Hấp thụ cung (Absorption)", signals)
@@ -380,15 +390,15 @@ def analyze_vsa(df: pd.DataFrame, lookback: int = VSA_LOOKBACK) -> pd.DataFrame:
 
             tail_vr = pb_vol_ratios[-min(3, len(pb_vol_ratios)) :]
             # Siết chặt chất lượng nến LPS (Sau SOS):
-            # - close_pos >= 0.45 và upper_wick_pct < 0.40
+            # - close_pos >= 0.50 và upper_wick_pct < 0.40
             # - Không gắn cho nến đóng sát đáy hoặc râu trên >= 50% kèm volume_delta < 0
-            # - Giá đóng cửa giữ trục MA20 (close >= ma20 * 0.99) hoặc nửa trên vùng nền sau SOS
-            candle_quality_ok = (close_pos_arr[t] >= 0.45) and (upper_wick_arr[t] < 0.40)
+            # - Giá đóng cửa bắt buộc giữ trục MA20 (close >= ma20)
+            candle_quality_ok = (close_pos_arr[t] >= 0.50) and (upper_wick_arr[t] < 0.40)
             if vol_delta_arr is not None and upper_wick_arr[t] >= 0.50 and vol_delta_arr[t] < 0:
                 candle_quality_ok = False
             holds_ma20_or_upper_sos = (
-                (ma20_arr[t] > 0 and closes_arr[t] >= ma20_arr[t] * 0.99)
-                or (closes_arr[t] >= sos_low_eff + 0.50 * sos_range)
+                (ma20_arr[t] > 0 and closes_arr[t] >= ma20_arr[t])
+                or (ma20_arr[t] <= 0 and closes_arr[t] >= sos_low_eff + 0.50 * sos_range)
             )
             if (
                 candle_quality_ok

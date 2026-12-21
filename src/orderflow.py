@@ -80,10 +80,16 @@ def analyze_orderflow(
             # 1. Phân kỳ Dương (Bullish Absorption):
             #    Giá đi ngang hoặc giảm (p2_low <= p1_low * 1.015 hoặc price_chg_pct <= 1.0%)
             #    nhưng CVD tạo đáy sau cao hơn đáy trước (c2_low > c1_low) và CVD đang dốc lên
+            #    VÀ nến hiện tại phải có lực đỡ (Close Pos >= 50% hoặc Lower Wick >= 50%)
+            bar_open = float(out["open"].iloc[i]) if "open" in out.columns else prices[i]
+            bar_spread = max(highs[i] - lows[i], 1e-6)
+            bar_cpos = (prices[i] - lows[i]) / bar_spread
+            bar_lwick = (min(prices[i], bar_open) - lows[i]) / bar_spread
             if (
                 ((p2_low <= p1_low * 1.015) or (price_chg_pct <= 1.0))
                 and (c2_low > c1_low)
                 and (cvd_chg > 0)
+                and (bar_cpos >= 0.50 or bar_lwick >= 0.50)
             ):
                 div_bullish[i] = True
                 div_labels[i] = "Phân kỳ Dương (Hấp thụ Cầu)"

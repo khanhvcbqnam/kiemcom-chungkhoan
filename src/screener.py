@@ -330,11 +330,52 @@ def run_market_screener(
             dist_high_20, dist_high_60, dist_high_52w, is_bo_20, is_bo_60, is_bo_52w
         )
 
+        # 5. Đánh dấu 3 cột chất lượng nền giá (không lọc ẩn mã)
+        # 5a. MA200 Dốc Lên
+        ma200_slope_label = "—"
+        if "ma200_slope" in df_vsa.columns and pd.notna(df_vsa["ma200_slope"].iloc[-1]):
+            ma200_slope_label = "✅ Dốc lên" if float(df_vsa["ma200_slope"].iloc[-1]) > 0 else "⚠️ Ngang/Giảm"
+        elif "ma200" in df_vsa.columns and len(df_vsa) >= 21 and pd.notna(df_vsa["ma200"].iloc[-1]) and pd.notna(df_vsa["ma200"].iloc[-21]):
+            ma200_slope_label = "✅ Dốc lên" if float(df_vsa["ma200"].iloc[-1]) > float(df_vsa["ma200"].iloc[-21]) else "⚠️ Ngang/Giảm"
+
+        # 5b. VCP Chuẩn Sách (>= 3 nhịp thu hẹp VÀ độ sâu nhịp cuối <= 5.0%)
+        vcp_contractions = vcp_info.get("contractions", [])
+        vcp_depths = vcp_info.get("depths", [])
+        num_c = len(vcp_contractions)
+        last_depth = float(vcp_depths[-1]) if vcp_depths else None
+        if num_c >= 3 and last_depth is not None and last_depth <= 5.0:
+            vcp_book_label = "⭐ Đạt (>=3V & <=5%)"
+        elif num_c == 0:
+            vcp_book_label = "—"
+        elif num_c < 3 and last_depth is not None and last_depth > 5.0:
+            vcp_book_label = f"{num_c} nhịp & Cuối >5%"
+        elif num_c < 3:
+            vcp_book_label = f"{num_c} nhịp"
+        else:
+            vcp_book_label = "Cuối >5%"
+
+        # 5c. Nền Phẳng (Flat Base): 30 phiên gần nhất biên độ <= 15%, cách đỉnh 52W >= -10%, close >= MA50
+        flat_base_label = "—"
+        if len(df_vsa) >= 30:
+            recent_30 = df_vsa.iloc[-30:]
+            high_30 = float(recent_30["high"].max())
+            low_30 = float(recent_30["low"].min())
+            range_30 = (high_30 - low_30) / max(low_30, 1e-6)
+            ma50_val = (
+                float(df_vsa["ma50"].iloc[-1])
+                if "ma50" in df_vsa.columns and pd.notna(df_vsa["ma50"].iloc[-1])
+                else float(df_vsa["close"].iloc[-50:].mean())
+            )
+            if range_30 <= 0.15 and dist_high_52w >= -10.0 and close_now >= ma50_val:
+                flat_base_label = "✅ Nền phẳng"
+
+        gtgd_20p = round((avg_vol_20 * close_now * 1000.0) / 1e9, 2)
         results.append({
             "Mã CK": sym,
             "Ngày GD": pd.to_datetime(last_row["date"]).strftime("%Y-%m-%d"),
             "Giá Đóng Cửa": round(float(last_row["close"]), 2),
             "% Thay Đổi": round(pct_change, 2),
+            "GTGD TB 20P (Tỷ)": gtgd_20p,
             "Vị Thế Đỉnh": peak_tag,
             "% Cách Đỉnh 52W": round(dist_high_52w, 2),
             "% Cách Đỉnh Quý (60P)": round(dist_high_60, 2),
@@ -351,6 +392,9 @@ def run_market_screener(
             "Xếp Hạng RS": rs_status,
             "Trạng Thái VCP": vcp_info["status"],
             "Biên Độ Co Hẹp": vcp_info["depths_str"],
+            "VCP Chuẩn Sách": vcp_book_label,
+            "Nền Phẳng (Flat Base)": flat_base_label,
+            "MA200 Dốc Lên": ma200_slope_label,
             "Giá Pivot": vcp_info["pivot_price"],
             "Cách Pivot (%)": vcp_info["distance_to_pivot_pct"],
             "Vol Nhịp Cuối / MA50": vcp_info["final_vol_ratio"],
@@ -585,11 +629,20 @@ def run_weekly_foreign_and_demand_screener(
         flow_score += (fn_buy_days / max(n_sessions, 1)) * 5.0
         flow_score += (demand_win_days / max(n_sessions, 1)) * 5.0
 
+        gtgd_20p_w = round((float(df["volume"].iloc[-20:].mean()) * last_close * 1000.0) / 1e9, 2)
+        vol_ratio_w = round(float(df_vsa["vol_ratio"].iloc[-1]), 2) if "vol_ratio" in df_vsa.columns else 1.0
+        dist_52w_w = round(float(df_vsa["dist_high_52w_pct"].iloc[-1]), 2) if "dist_high_52w_pct" in df_vsa.columns else None
+        cvd_div_w = str(df_of["cvd_divergence"].iloc[-1]) if "cvd_divergence" in df_of.columns else "—"
+
         results.append({
             "Mã CK": sym,
             "Ngày GD": pd.to_datetime(w_slice["date"].iloc[-1]).strftime("%Y-%m-%d"),
             "Giá Đóng Cửa": round(last_close, 2),
             "% Giá Tuần": round(weekly_return_pct, 2),
+            "GTGD TB 20P (Tỷ)": gtgd_20p_w,
+            "Vol Ratio (D1)": vol_ratio_w,
+            "% Cách Đỉnh 52W": dist_52w_w,
+            "Phân Kỳ CVD": cvd_div_w,
             "Tín Hiệu VSA (1-3P)": vsa_label,
             "Tổng KLGD Tuần (CP)": round(total_vol_w, 0),
             "NN Mua Ròng Tuần (Tỷ VNĐ)": round(fn_net_val_bn, 2),
@@ -727,10 +780,14 @@ def run_early_reversal_screener(
             sig_prio = 99
             b_ago = 99
 
+        gtgd_20p_er = round((float(df["volume"].iloc[-20:].mean()) * float(last_row["close"]) * 1000.0) / 1e9, 2)
+        dist_52w_er = round(float(last_row["dist_high_52w_pct"]), 2) if "dist_high_52w_pct" in df_vsa.columns else None
         results.append({
             "Mã CP": sym,
             "Ngày GD": pd.to_datetime(last_row["date"]).strftime("%Y-%m-%d"),
             "Giá Đóng Cửa": round(float(last_row["close"]), 2),
+            "GTGD TB 20P (Tỷ)": gtgd_20p_er,
+            "% Cách Đỉnh 52W": dist_52w_er,
             "Ngày tạo đáy": metrics["stock_bottom_date"],
             "Ngày Đáy VNI": metrics["index_bottom_date"],
             "Tạo đáy trước (Phiên)": metrics["lead_sessions"],
@@ -925,11 +982,13 @@ def run_ma100_ma200_screener(
         else:
             trend_structure = "🔵 Vượt MA100 & MA200 (MA100 đang hướng lên)"
 
+        gtgd_20p_ma = round((float(df["volume"].iloc[-20:].mean()) * close_now * 1000.0) / 1e9, 2)
         results.append({
             "Mã CK": sym,
             "Ngày GD": pd.to_datetime(last_vsa_row["date"]).strftime("%Y-%m-%d"),
             "Giá Đóng Cửa": round(close_now, 2),
             "% Thay Đổi": round(pct_change, 2),
+            "GTGD TB 20P (Tỷ)": gtgd_20p_ma,
             "MA20": round(ma20_val, 2),
             "MA50": round(ma50_val, 2),
             "MA100": round(ma100_val, 2),

@@ -58,9 +58,9 @@ class ExecutiveReporter(BaseAgent):
 
         # Trích xuất cây nến mới nhất (last_bar)
         last_bar = fact_sheet.get("last_bar", {})
+        last_date = last_bar.get("date") or struct.get("end_date", "")
         if not last_bar:
             shocks = fact_sheet.get("shock_vol_bars", [])
-            last_date = struct.get("end_date")
             for s in shocks:
                 if s.get("date") == last_date:
                     last_bar = s
@@ -71,12 +71,29 @@ class ExecutiveReporter(BaseAgent):
         lb_u_wick = float(last_bar.get("upper_wick_pct", 0.0) or 0.0)
         lb_u_wick_ratio = lb_u_wick / 100.0 if lb_u_wick > 1.0 else lb_u_wick
         lb_vol_ratio = float(last_bar.get("vol_ratio", 1.0) or 1.0)
+        t0_pct = float(last_bar.get("pct_change", 0.0) or 0.0)
+        t0_cpos_raw = float(last_bar.get("close_pos", 0.5) or 0.5)
+        t0_cpos = t0_cpos_raw / 100.0 if t0_cpos_raw > 1.0 else t0_cpos_raw
+
+        s3c = fact_sheet.get("supply_exhaustion_3check", {}) or {}
+        is_t0_veto = bool(
+            (t0_pct <= -2.5 and t0_cpos <= 0.25 and lb_vol_ratio > 1.0)
+            or (s3c.get("veto_triggered") and last_date and last_date in s3c.get("veto_dates", []))
+        )
+        is_t0_clean_sos = bool(
+            (lb_vsa_short in ("SOS", "ABS-EXP") or "SOS" in lb_vsa_sig or (t0_pct >= 3.0 and lb_vol_ratio >= 1.2))
+            and t0_cpos >= 0.90
+            and lb_u_wick_ratio <= 0.10
+        )
 
         is_latest_ut_or_rejection = bool(
-            lb_vsa_short == "UT"
-            or "UPTHRUST" in lb_vsa_sig
-            or "UT" in lb_vsa_sig
-            or (lb_u_wick_ratio >= 0.50 and lb_vol_ratio >= 1.5)
+            not is_t0_clean_sos
+            and (
+                lb_vsa_short == "UT"
+                or "UPTHRUST" in lb_vsa_sig
+                or "UT" in lb_vsa_sig
+                or (lb_u_wick_ratio >= 0.50 and lb_vol_ratio >= 1.5)
+            )
         )
 
         # Kiểm tra chi tiết phiên xuất hiện SOS gần nhất (vị trí bar index và diễn biến các phiên sau đó)
@@ -146,8 +163,16 @@ class ExecutiveReporter(BaseAgent):
         ) or (lb_vsa_short == "ND" or "NO DEMAND" in lb_vsa_sig)
 
         # 1. Chốt Khuyến Nghị
+        # Ưu tiên cao nhất: Veto ở phiên T0 -> khóa cứng Cảnh báo Hạ Tỷ Trọng / Thoát Vị Thế
+        if is_t0_veto:
+            recommendation = "CẢNH BÁO HẠ TỶ TRỌNG / THOÁT VỊ THẾ"
+            rec_badge_color = "#EF4444"  # Đỏ
+            rec_sub = (
+                "Phiên hiện tại (T0) xuất hiện lực bán tháo phủ quyết (Veto Rule: giảm mạnh, đóng cửa sát đáy kèm thanh khoản lớn). "
+                "Vô hiệu hóa toàn bộ nhãn No Supply / Test Cung trước đó và reset chu trình về Bước 3 tái kiểm định cung."
+            )
         # Đồng bộ hóa bắt buộc: Nếu Confluence Score <= 40 hoặc thị trường Đèn Đỏ + có nến No Demand
-        if conf_score <= 40 or (regime_status == "RED" and has_nd_sig) or "CẢNH BÁO HẠ TỶ TRỌNG" in ui_action:
+        elif conf_score <= 40 or (regime_status == "RED" and has_nd_sig) or "CẢNH BÁO HẠ TỶ TRỌNG" in ui_action:
             recommendation = "CẢNH BÁO HẠ TỶ TRỌNG / PHÒNG THỦ NỀN GIÁ"
             rec_badge_color = "#F59E0B"  # Vàng cam
             rec_sub = "Điểm hội tụ định lượng suy yếu (Confluence <= 40) hoặc thị trường Đèn Đỏ xuất hiện nến No Demand. Tạm dừng mở vị thế mua mới, ưu tiên quản trị rủi ro và hạ tỷ trọng bảo toàn vốn."
@@ -192,16 +217,24 @@ class ExecutiveReporter(BaseAgent):
             recommendation in ("THEO DÕI NỀN GIÁ / CHỜ NHỊP PULLBACK (LPS)", "CHỜ NHỊP KIỂM ĐỊNH (LPS SAU SOS)")
         )
         structural_invalidation = round(low_min, 2)
+        if 0 < structural_invalidation < c_price and synced_sl > 0 and synced_sl < structural_invalidation:
+            synced_sl = structural_invalidation
+            synced_sl_pct = round(abs((c_price - synced_sl) / max(c_price, 1e-4)) * 100.0, 1)
 
         # 2. Khóa 4 Thông Số Giao Dịch
         if is_defensive:
             buy_zone_str = "TẠM NGỪNG MUA MỚI (CHỜ TÍN HIỆU CÂN BẰNG NỀN GIÁ)"
             sl_price = synced_sl if synced_sl > 0 else structural_invalidation
-            risk_pct = synced_sl_pct if synced_sl_pct > 0 else round(abs((c_price - structural_invalidation) / max(c_price, 1e-4)) * 100.0, 1)
+            if 0 < structural_invalidation < c_price and sl_price < structural_invalidation:
+                sl_price = structural_invalidation
+            risk_pct = round(abs((c_price - sl_price) / max(c_price, 1e-4)) * 100.0, 1) if sl_price > 0 else synced_sl_pct
             stop_loss_str = f"Ngưỡng Phòng Thủ / Hạ Tỷ Trọng: {sl_price:,.2f} (-{risk_pct:.1f}% | {sl_ref_type})"
 
             ma20_target = ma20 if ma20 > 0 else c_price
-            tp_target_str = f"Vùng Cản Kháng Cự Cần Hạ Tỷ Trọng (MA20): {ma20_target:,.2f}"
+            if c_price >= ma20_target:
+                tp_target_str = f"Vùng Hỗ Trợ Động (MA20): {ma20_target:,.2f}"
+            else:
+                tp_target_str = f"Vùng Cản Kháng Cự Cần Hạ Tỷ Trọng (MA20): {ma20_target:,.2f}"
             tp1_price = synced_tp1 if synced_tp1 > 0 else round(ma20_target, 2)
             tp1_pct = synced_tp1_pct if synced_tp1_pct > 0 else (round(((ma20_target - c_price) / max(c_price, 1e-4)) * 100.0, 1) if ma20_target > c_price else 0.0)
             tp1_str = tp_target_str
@@ -473,10 +506,15 @@ class ExecutiveReporter(BaseAgent):
         ma20_hdr = float(trend.get("ma20", 0.0) or 0.0)
 
         if "HẠ TỶ TRỌNG" in recommendation_str or "PHÒNG THỦ" in recommendation_str or "BÁN" in recommendation_str or plan.get("is_defensive"):
+            ma20_hdr_label = (
+                f"Vùng Hỗ Trợ Động (MA20): {ma20_hdr:,.2f}"
+                if (ma20_hdr > 0 and entry_price_hdr >= ma20_hdr)
+                else f"Vùng Cản Cần Hạ Tỷ Trọng (MA20): {ma20_hdr:,.2f}"
+            )
             header_trade_params = (
                 f"Giá hiện tại: {entry_price_hdr:,.2f} | "
                 f"Ngưỡng Phòng Thủ (Cắt lỗ): {sl_price_hdr:,.2f} ({sl_pct_hdr:+.1f}%) | "
-                f"Vùng Cản Cần Hạ Tỷ Trọng (MA20): {ma20_hdr:,.2f} | "
+                f"{ma20_hdr_label} | "
                 f"Trạng thái: TẠM NGỪNG MUA MỚI"
             )
         else:
@@ -569,10 +607,15 @@ class ExecutiveReporter(BaseAgent):
 
         recommendation_str = str(plan.get("recommendation", "")).upper()
         if "HẠ TỶ TRỌNG" in recommendation_str or "PHÒNG THỦ" in recommendation_str or "BÁN" in recommendation_str or plan.get("is_defensive"):
+            ma20_docx_label = (
+                f"Vùng Hỗ Trợ Động (MA20): {ma20_val:,.2f}"
+                if (ma20_val > 0 and curr_p_val >= ma20_val)
+                else f"Vùng Cản Cần Hạ Tỷ Trọng (MA20): {ma20_val:,.2f}"
+            )
             header_trade_params = (
                 f"Giá hiện tại: {entry_val:,.2f} | "
                 f"Ngưỡng Phòng Thủ (Cắt lỗ): {sl_val:,.2f} ({sl_pct_val:+.1f}%) | "
-                f"Vùng Cản Cần Hạ Tỷ Trọng (MA20): {ma20_val:,.2f} | "
+                f"{ma20_docx_label} | "
                 f"Trạng thái: TẠM NGỪNG MUA MỚI"
             )
         else:

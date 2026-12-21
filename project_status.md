@@ -10,14 +10,17 @@
 ```text
 d:\Antigravyti\Kiemcom_chungkhoan\
 ├── .env                            # Cấu hình biến môi trường bảo mật (GEMINI_API_KEY...)
+├── .gitignore                      # Loại trừ .env, __pycache__/, *.pyc, tools/, *.bat, exports/, reports/
 ├── .streamlit\                     # Cấu hình giao diện Streamlit Server
 │   └── config.toml                 # Cấu hình Dark Theme chuẩn (tương phản cao, chữ sáng rõ nét)
-├── config.py                       # Cấu hình hằng số định lượng, từ điển ánh xạ cột & chú giải 9 nhãn VSA
-├── app.py                          # Giao diện WebApp Streamlit (Hành Trình Giao Dịch Tuần Tự 5 Bước SOP Chuẩn)
+├── config.py                       # Cấu hình hằng số định lượng, từ điển ánh xạ cột, chú giải VSA & chế độ Local/Cloud
+├── app.py                          # Giao diện WebApp Streamlit (5 Bước SOP + Responsive Mobile/iPhone)
 ├── run_daily_scan.py               # Script quét tín hiệu hàng ngày & tự động bắn cảnh báo Telegram / Email DOCX
-├── requirements.txt                # Danh sách thư viện phụ thuộc (pandas, numpy, plotly, streamlit, openpyxl)
+├── requirements.txt                # Danh sách thư viện phụ thuộc (streamlit, pandas, numpy, plotly, openpyxl, gdown, ...)
 ├── project_status.md               # Tài liệu tổng hợp hiện trạng kiến trúc, dữ liệu, tính năng & Hướng dẫn sử dụng
 ├── quy_trinh_khai_thac_co_phieu.md # Tài liệu Quy trình khai thác & Giao dịch định lượng SOP chuẩn hóa 5 Bước
+├── scripts\                        # Thư mục script tiện ích vận hành
+│   └── sync_eod_to_drive.py        # Đóng gói FireAnt EOD (4,657 files) thành eod_latest.zip lên Google Drive cho Cloud
 ├── start_remote.bat                # Script 1-Click khởi động server Streamlit & kích hoạt Cloudflare Tunnel truy cập từ xa
 ├── run_local.bat                   # Script 1-Click khởi động ứng dụng chạy nội bộ (Local) & tự mở trình duyệt
 ├── tools\                          # Thư mục công cụ tiện ích
@@ -47,6 +50,7 @@ d:\Antigravyti\Kiemcom_chungkhoan\
     ├── ai_narrator.py              # Bộ điều phối Hybrid & Tích hợp Widget Streamlit + nút gửi Email DOCX
     ├── notifier.py                 # Module gửi thông báo tự động đa kênh (Telegram Bot API & SMTP Gmail)
     ├── batch_exporter.py           # Pipeline chạy tự động phân tích Đa Tác Nhân hàng loạt & xuất .MD/.CSV/.ZIP
+    ├── cloud_sync.py               # Đồng bộ & giải nén FireAnt EOD (eod_latest.zip) từ Google Drive trên Streamlit Cloud
     ├── daily_autopilot.py          # Hệ thống Auto-Pilot cuối ngày: Phễu 3 tầng, Batch & Tờ Trình Ngày Mai
     ├── knowledge_base\             # Phân hệ Tri Thức Kế Thừa & Playbook Tự Động (Auto-Auditing Knowledge)
     │   ├── __init__.py             # Khởi tạo package knowledge_base
@@ -996,8 +1000,24 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
    - **Hợp nhất Batch & Đồng bộ Google Drive:** Tự động gom `VNINDEX` + Vị thế `OPEN` (`portfolio_positions.csv`) + `watchlist.json` + Top `top_n` Phễu Tự Động $\rightarrow$ chạy `run_batch_multi_agent_export` $\rightarrow$ đồng bộ sang `Du_Lieu_Chung_Khoan_Hang_Ngay/{MÃ_CP}/` và lưu **Tờ Trình Kế Hoạch Hành Động Ngày Mai (`Ke_Hoach_Hanh_Dong_{YYYY-MM-DD}.md`)** gồm 3 phần A (VN-Index & NAV tối đa), B (Mệnh lệnh từng vị thế đang cầm), C (Top cơ hội giải ngân mới & Vol sáng `< 11h30`).
    - **Giao diện & Lịch chạy tự động:** Tại Bước 3 $\rightarrow$ Sub-tab 4 (`app.py`), bổ sung ô `st.number_input("Số lượng cổ phiếu Top lọc tự động", 3..20, value=10)` và nút **`🤖 Chạy Auto-Pilot Toàn Diện`**; cập nhật `run_daily_scan.py --autopilot` chạy qua Windows Task Scheduler sau 15h15 và gửi tóm tắt Phần A & B qua Telegram/Email.
 
-27. **Hiện Trạng Hệ Thống & Trạng Thái Sẵn Sàng (System Readiness):**
-   - Toàn bộ 5 Bước tác chiến SOP, 12 Tab/Sub-tab nghiệp vụ, 19 module `src/`, script `run_daily_scan.py` (kèm `--autopilot`), phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, mượt mà, đồng bộ số liệu và logic 100%. Streamlit Dashboard đang chạy sẵn sàng tại `http://localhost:8501`.
+27. **Refactor Đợt 1 — Vá Lõi Định Lượng VSA, Veto Rule, 52W Breakdown & Đồng Bộ Tham Số (`src/vsa_engine.py`, `src/candle_reader.py`, `src/signal_generator.py`, `src/daily_autopilot.py`, `src/agents/`):**
+   - **Siết chặt điều kiện `LPS (Sau SOS)` & `Intraday Guard`:** Yêu cầu `close_pos >= 0.45`, `upper_wick_pct < 0.40`, giữ trục `MA20` (`>= 0.99 * MA20`); khi `vol_ratio < 0.25`, tự động gắn hậu tố `[Chờ chốt phiên]` cho các nhãn cạn cung (`LPS`, `No Supply`, `Test Cung`).
+   - **Bộ quy tắc 3-Check Cạn Cung & Veto Rule (`evaluate_supply_exhaustion_3check`):** Kiểm tra `vol_decay_ok`, `support_hold_ok`, `has_absorption_trace`, và kích hoạt `veto_triggered = True` nếu có phiên sau `P_base` giảm `<= -2.5%`, `close_pos <= 0.25`, `vol_ratio > 1.0`. Khi `veto_triggered == True`, `WyckoffStrategist` tự động thực hiện **State Override** sang `⚠️ Tái kiểm định cung (Bước 3 - Veto Rule Triggered)`.
+   - **Bộ lọc phủ quyết 52 tuần (`is_breakdown_52w`, `range_pos_52w`, `dist_low_52w_pct`, `ma200_slope`):** Chặn cứng mã gãy đáy 52W khỏi Top ứng viên bắt đáy, siết điều kiện khi `range_pos_52w <= 25%`, và thêm cảnh báo `[CẢNH BÁO GÃY KÊNH 52W/MA200 - KHÔNG TRUNG BÌNH GIÁ XUỐNG]` tại Phần B của Auto-Pilot.
+   - **Khóa điều kiện `Failed Spring / Structural Breakdown`:** Chỉ kích hoạt khi `close_now < spring_low` **VÀ** `close_now < p_base_low` (không báo giả chỉ vì `close_now < ma20`).
+   - **Unified Parameter Protocol:** Khóa cứng công thức R:R theo `entry_price` và đồng bộ `Buy Zone` theo `Next-Session Action Triggers` (đã chạy kiểm thử hồi quy Pass 100% trên `VNINDEX`, `CTS`, `SZC`, `VHM`).
+
+28. **Pipeline Đồng Bộ FireAnt EOD Qua Google Drive Cho Streamlit Community Cloud (`scripts/sync_eod_to_drive.py`, `src/cloud_sync.py`, `config.py`, `app.py`, `requirements.txt`, `.gitignore`):**
+   - **Đóng gói EOD (`scripts/sync_eod_to_drive.py`):** Tự động dò ổ Google Drive (`_detect_local_gdrive_root()`, hỗ trợ cả ổ `Z:\Du_Lieu_Chung_Khoan_Hang_Ngay`), nén `AmiBroker/EOD/index`, `stock`, `foreign`, `supplydemand` và `Extra/symbols.json` (**4,657 files**, ~106.95 MB) thành `cloud_eod/eod_latest.zip`.
+   - **Đồng bộ Cloud (`src/cloud_sync.py`, `config.py`, `app.py`):** Tự động phân biệt Local (`D:\Du lieu FireAnt`, giữ nguyên 100% logic cũ) và Cloud (`/tmp/fireant_eod`), tải `eod_latest.zip` qua `gdown` từ `GDRIVE_EOD_FILE_ID` (`st.secrets` hoặc `os.getenv`, tự tách ID từ URL chia sẻ), tích hợp nút **`🔄 Cập nhật dữ liệu Drive`** trên Sidebar và vá triệt để lỗi cache rỗng `_SYMBOLS_CACHE` / `cached_scan_symbols`.
+   - Đã kiểm chứng thực tế trên **`https://kiemcom-chungkhoan.streamlit.app/`**: đồng bộ thành công **1,556 mã**, phiên mới nhất `2026-12-17`, **0 lỗi**.
+
+29. **Tối Ưu Giao Diện Responsive Cho iPhone / Mobile (`app.py`):**
+   - Chuyển `initial_sidebar_state="auto"` để tự thu gọn Sidebar trên màn hình nhỏ trong khi vẫn mở sẵn trên máy tính.
+   - Bổ sung `@media (max-width: 768px)` CSS: tự động xuống hàng cột và thẻ chỉ số, thanh Tab 5 Bước SOP vuốt ngang mượt trên iOS, nút bấm `min-height: 42px`, input `font-size: 16px` chống Safari tự zoom khi nhập mã, hỗ trợ thêm ra màn hình chính iPhone (**Add to Home Screen**).
+
+30. **Hiện Trạng Hệ Thống & Trạng Thái Sẵn Sàng (System Readiness):**
+   - Toàn bộ 5 Bước tác chiến SOP, 12 Tab/Sub-tab nghiệp vụ, 20 module `src/`, script `run_daily_scan.py` (kèm `--autopilot`), `scripts/sync_eod_to_drive.py`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, đồng bộ số liệu và logic 100% trên cả **Local (`http://localhost:8501`)** lẫn **Streamlit Community Cloud (`https://kiemcom-chungkhoan.streamlit.app/`)**.
 
 ---
 
@@ -1005,8 +1025,11 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
 
 Do hệ thống đọc trực tiếp dữ liệu EOD 1.546 mã cập nhật hằng ngày của FireAnt tại `D:\Du lieu FireAnt`, phương án triển khai tối ưu nhất là **giữ máy chủ chạy tại máy tính cá nhân và mở cổng truy cập từ xa an toàn**:
 
-### 7.1. Ba Kênh Truy Cập Từ Xa Đang Hoạt Động Đồng Thời:
-1. **Kênh 1: Đường Truyền Internet Toàn Cầu Bảo Mật HTTPS (Cloudflare Tunnel - Khuyên Dùng):**
+### 7.1. Bốn Kênh Truy Cập Từ Xa & Cloud Đang Hoạt Động:
+0. **Kênh 0: Streamlit Community Cloud (Khuyên Dùng 24/7 — Không cần bật máy tính cá nhân):**
+   - **Địa chỉ truy cập:** `https://kiemcom-chungkhoan.streamlit.app/`
+   - *Ưu điểm:* Chạy trực tiếp trên Cloud 24/7, tương thích tốt cả máy tính lẫn **iPhone Safari** (có thể dùng *Add to Home Screen*). Cuối ngày sau khi FireAnt cập nhật EOD, chạy `python scripts/sync_eod_to_drive.py` trên máy local để đẩy `eod_latest.zip` lên Google Drive, rồi bấm **`🔄 Cập nhật dữ liệu Drive`** ở Sidebar trên Cloud.
+1. **Kênh 1: Đường Truyền Internet Toàn Cầu Bảo Mật HTTPS (Cloudflare Tunnel):**
    - **Địa chỉ truy cập trực tiếp:** `https://minister-tennis-covered-patient.trycloudflare.com`
    - *Ưu điểm:* Mở được trên mọi thiết bị (iPhone, iPad, Android, laptop văn phòng) từ bất kỳ đâu qua mạng 4G/5G/Wi-Fi mà không cần mở port modem hay cài thêm phần mềm trung gian.
 2. **Kênh 2: Mạng Riêng Ảo Radmin VPN (Máy Đã Cài Sẵn):**

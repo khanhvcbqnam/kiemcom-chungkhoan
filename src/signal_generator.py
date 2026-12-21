@@ -275,7 +275,7 @@ def generate_stock_recommendation(
 
     c6_score = 0
     c6_details = []
-    if is_bo_52w or dist_high_52w >= 0.0:
+    if is_bo_52w and dist_high_52w >= 0.0 and bool(last_row.get("is_breakout_60", True)):
         c6_score = 5
         c6_details.append("🔥 Vượt đỉnh 52 tuần / Vùng Bầu Trời Xanh (Blue Sky Expansion)")
     elif dist_high_52w >= -5.0:
@@ -433,7 +433,7 @@ def generate_stock_recommendation(
         )
         summary_parts.append(f"👉 **Hành động:** Đưa vào danh sách theo dõi (Watchlist), kiên nhẫn chờ đợi điểm bứt phá SOS hoặc phiên Test Cung cạn kiệt.")
 
-    if is_bo_52w or dist_high_52w >= 0.0:
+    if is_bo_52w and dist_high_52w >= 0.0 and bool(last_row.get("is_breakout_60", True)):
         summary_parts.append("🌟 **Vùng Bầu Trời Xanh (Blue Sky Expansion):** Giá chính thức vượt đỉnh 52 tuần, triệt tiêu hoàn toàn lượng cung kẹp hàng lơ lửng, xác nhận bước vào pha siêu dẫn sóng O'Neil & Minervini.")
     elif dist_high_52w >= -5.0:
         summary_parts.append(f"🌟 **Áp Sát Đỉnh 52 Tuần ({dist_high_52w:+.1f}%):** Cổ phiếu đang tích lũy kiểm định ngay dưới đỉnh 52 tuần, dư địa bứt phá bước vào vùng Bầu Trời Xanh rất lớn.")
@@ -697,13 +697,18 @@ def generate_next_session_triggers(
                 f"(<= 0.70x MA20) và rút chân giữ nền $\\rightarrow$ Giải ngân đón mua vùng giá tối ưu."
             ),
         }
+        ma20_cancel_clause = (
+            f"hoặc đánh mất MA20 ({ma20:,.2f}) "
+            if close_now >= ma20
+            else f"hoặc đánh mất đáy nền gần nhất ({round(min(low_now, sl_price), 2):,.2f}) "
+        )
         cancel_trigger = {
             "title": "3. Kịch Bản Hủy Lệnh / Đứng Ngoài",
             "invalidation_price": sl_price,
             "vol_dump": sos_vol_threshold,
             "desc": (
                 f"Giá bị bán xuyên thủng mốc hỗ trợ/cắt lỗ **{sl_price:,.2f}** kèm khối lượng xả lớn (> **{sos_vol_threshold:,} CP**) "
-                f"hoặc đánh mất MA20 ({ma20:,.2f}) $\\rightarrow$ Hủy bỏ toàn bộ kế hoạch mua, đứng ngoài bảo toàn vốn."
+                f"{ma20_cancel_clause}$\\rightarrow$ Hủy bỏ toàn bộ kế hoạch mua, đứng ngoài bảo toàn vốn."
             ),
         }
 
