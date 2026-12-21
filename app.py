@@ -86,6 +86,12 @@ from src.vsa_engine import analyze_vsa, detect_sos_lps_sequence, detect_vcp_mult
 from src.watchlist_manager import add_to_watchlist, get_watchlist, remove_from_watchlist
 from src.batch_exporter import parse_symbol_list, run_batch_multi_agent_export
 from src.daily_autopilot import run_daily_autopilot
+from src.confluence_matrix import (
+    SOURCE_LABELS,
+    build_confluence_matrix,
+    filter_confluence_matrix,
+    infer_source_from_filename,
+)
 
 # ==============================================================================
 # CẤU HÌNH TRANG STREAMLIT & CSS GIAO DIỆN CHUYÊN NGHIỆP (DARK FINTECH THEME)
@@ -2046,12 +2052,13 @@ def main() -> None:
                 st.info("✅ Không có ngày phân phối nào trong chuỗi 25 phiên giao dịch gần nhất.")
 
     with step2_tab:
-        tab11, tab3, tab5, tab4, tab7 = st.tabs([
+        tab11, tab3, tab5, tab4, tab7, tab_confluence = st.tabs([
             "🛡️ Cổ Phiếu Đề Kháng & Radar T+5",
             "🔍 Bảng Quét Tín Hiệu VSA - VCP",
             "🚀 Cổ Phiếu Tạo Đáy Trước VN-Index",
             "🌊 NN Mua Ròng & Cầu Chủ Động Tuần",
             "📈 Cổ Phiếu Trên MA100 & MA200",
+            "🧩 Tổng Hợp Hội Tụ",
         ])
 
     with step3_tab:
@@ -5300,6 +5307,187 @@ def main() -> None:
             st.plotly_chart(fig_stack, use_container_width=True)
         else:
             st.warning(f"Không thể tải dữ liệu để so kèo biểu đồ {selected_res_sym} và VN-Index.")
+
+    # ==========================================================================
+    # SUB-TAB 6 (BƯỚC 2): TỔNG HỢP HỘI TỤ ĐA BỘ LỌC (CONFLUENCE MATRIX)
+    # ==========================================================================
+    with tab_confluence:
+        st.markdown("### 🧩 Tổng Hợp Hội Tụ Đa Bộ Lọc (Confluence Matrix)")
+        st.caption(
+            "Tự động hợp nhất kết quả từ 5 bộ lọc ở Bước 2 (DK, VSA, TD, NN, MA) và/hoặc file CSV tải lên "
+            "để tìm ra các cổ phiếu hội tụ nhiều tín hiệu nhất đồng thời loại bỏ mã dính Veto Flags."
+        )
+
+        # 1. Nguồn dữ liệu từ st.session_state của 5 Sub-tab Bước 2
+        session_sources: Dict[str, Optional[pd.DataFrame]] = {
+            "DK": st.session_state.get("resilient_scan_df"),
+            "VSA": st.session_state.get("screener_results"),
+            "TD": st.session_state.get("early_reversal_results"),
+            "NN": st.session_state.get("weekly_flow_results"),
+            "MA": st.session_state.get("ma100_200_results"),
+        }
+
+        m_cols = st.columns(5)
+        for idx, src_code in enumerate(["DK", "VSA", "TD", "NN", "MA"]):
+            df_src = session_sources.get(src_code)
+            cnt_src = len(df_src) if isinstance(df_src, pd.DataFrame) and not df_src.empty else 0
+            with m_cols[idx]:
+                st.metric(
+                    label=f"{src_code} ({SOURCE_LABELS.get(src_code, src_code)})",
+                    value=f"{cnt_src} mã",
+                )
+
+        # Fallback: cho phép kéo-thả nhiều file .csv đã xuất từ Bước 2
+        with st.expander("📂 Kéo-thả nhiều file .CSV đã xuất từ Bước 2 (Tùy chọn / Fallback)", expanded=False):
+            uploaded_csvs = st.file_uploader(
+                "Chọn hoặc kéo-thả 1 hay nhiều file .csv (ví dụ: Đề kháng, VSA, Tạo đáy, Khối ngoại, MA100/200):",
+                type=["csv"],
+                accept_multiple_files=True,
+                key="confluence_csv_uploader",
+            )
+            if uploaded_csvs:
+                for up_file in uploaded_csvs:
+                    df_up = None
+                    for enc in ("utf-8-sig", "utf-8", "cp1258", "latin1"):
+                        try:
+                            up_file.seek(0)
+                            df_up = pd.read_csv(up_file, encoding=enc)
+                            break
+                        except Exception:
+                            continue
+                    if df_up is not None and not df_up.empty:
+                        inferred_key = infer_source_from_filename(up_file.name)
+                        session_sources[inferred_key] = df_up
+                st.success(f"✅ Đã nạp thêm {len(uploaded_csvs)} file CSV vào ma trận hội tụ.")
+
+        # 2. Gộp & chấm điểm hội tụ
+        raw_matrix_df = build_confluence_matrix(session_sources)
+        if raw_matrix_df.empty:
+            st.info(
+                "💡 Chưa có dữ liệu từ các bộ lọc Bước 2. Hãy chạy ít nhất 1 bộ lọc ở các Sub-tab trước "
+                "(Đề Kháng, VSA - VCP, Tạo Đáy Trước, NN Mua Ròng, MA100 & MA200) hoặc kéo-thả file `.csv` ở trên."
+            )
+        else:
+            max_sources_avail = max(1, int(raw_matrix_df["Hội tụ"].max()))
+            default_min_match = min(2, max_sources_avail)
+
+            # 3. Bộ lọc loại trừ (Veto Flags) ngay trên giao diện
+            f_c1, f_c2, f_c3, f_c4 = st.columns(4)
+            with f_c1:
+                min_match_val = st.slider(
+                    "Số bảng khớp tối thiểu:",
+                    min_value=1,
+                    max_value=max(2, max_sources_avail),
+                    value=default_min_match,
+                    step=1,
+                    key="conf_min_matches",
+                )
+            with f_c2:
+                min_price_val = st.number_input(
+                    "Giá tối thiểu (nghìn đ):",
+                    min_value=0.0,
+                    value=5.0,
+                    step=0.5,
+                    key="conf_min_price",
+                )
+            with f_c3:
+                min_gtgd_val = st.number_input(
+                    "GTGD 20P tối thiểu (Tỷ):",
+                    min_value=0.0,
+                    value=3.0,
+                    step=0.5,
+                    key="conf_min_gtgd",
+                )
+            with f_c4:
+                st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+                hide_warn_val = st.checkbox(
+                    "Ẩn mã dính cảnh báo",
+                    value=True,
+                    key="conf_hide_warnings",
+                    help="Ẩn các mã bị gắn cờ: Xả (<= -3%), Phân kỳ Âm CVD, Nến cảnh báo (UT/EVR-D/ND/BC), Thanh khoản mỏng (< 3 tỷ), Penny (< 5k).",
+                )
+
+            filtered_matrix_df = filter_confluence_matrix(
+                raw_matrix_df,
+                min_matches=min_match_val,
+                min_price=min_price_val,
+                min_gtgd=min_gtgd_val,
+                hide_warnings=hide_warn_val,
+            )
+
+            veto_count = int((raw_matrix_df["Cảnh báo"] != "Đạt chuẩn").sum())
+            st.markdown(
+                f"📊 Tổng hợp **{len(raw_matrix_df)}** mã duy nhất | "
+                f"Sau bộ lọc còn **{len(filtered_matrix_df)}** mã đạt chuẩn "
+                f"*(đã phát hiện `{veto_count}` mã có cờ cảnh báo Veto)*."
+            )
+
+            if filtered_matrix_df.empty:
+                st.warning("Không có mã nào thỏa mãn điều kiện lọc hiện tại. Hãy giảm 'Số bảng khớp tối thiểu' hoặc bỏ chọn 'Ẩn mã dính cảnh báo'.")
+            else:
+                editor_conf_df = filtered_matrix_df.copy()
+                editor_conf_df.insert(0, "Chọn", True)
+
+                col_cfg = {
+                    "Chọn": st.column_config.CheckboxColumn("Chọn", default=True, width="small"),
+                    "Mã CK": st.column_config.TextColumn("Mã CK", width="small"),
+                    "Hội tụ": st.column_config.NumberColumn("Hội tụ", format="%d", width="small"),
+                    "Tỷ lệ": st.column_config.TextColumn("Tỷ lệ", width="small"),
+                    "Giá": st.column_config.NumberColumn("Giá", format="%.2f"),
+                    "% Ngày": st.column_config.NumberColumn("% Ngày", format="%+.2f%%"),
+                    "GTGD 20P (Tỷ)": st.column_config.NumberColumn("GTGD 20P (Tỷ)", format="%.2f"),
+                    "Vol Ratio": st.column_config.NumberColumn("Vol Ratio", format="%.2fx"),
+                    "Mansfield RS": st.column_config.NumberColumn("Mansfield RS", format="%+.2f"),
+                    "Cách 52W (%)": st.column_config.NumberColumn("Cách 52W (%)", format="%.2f%%"),
+                    "Điểm HT": st.column_config.NumberColumn("Điểm HT", format="%.1f"),
+                    "Đáy trước (P)": st.column_config.NumberColumn("Đáy trước (P)", format="%d"),
+                }
+
+                edited_conf_df = st.data_editor(
+                    editor_conf_df,
+                    column_config=col_cfg,
+                    use_container_width=True,
+                    hide_index=True,
+                    num_rows="fixed",
+                    key="confluence_matrix_editor",
+                )
+
+                selected_conf_syms = (
+                    edited_conf_df.loc[edited_conf_df["Chọn"] == True, "Mã CK"]
+                    .dropna()
+                    .astype(str)
+                    .tolist()
+                )
+                copy_syms_list = selected_conf_syms if selected_conf_syms else filtered_matrix_df["Mã CK"].tolist()
+
+                act_c1, act_c2 = st.columns([1.4, 1.4])
+                with act_c1:
+                    if st.button(
+                        f"⭐ Thêm {len(selected_conf_syms)} mã vào Watchlist",
+                        type="primary",
+                        disabled=len(selected_conf_syms) == 0,
+                        use_container_width=True,
+                        key="btn_conf_add_watchlist",
+                    ):
+                        added_ok = 0
+                        for sym_w in selected_conf_syms:
+                            if add_to_watchlist(sym_w):
+                                added_ok += 1
+                        st.success(f"✅ Đã thêm {added_ok} mã vào Watchlist ({', '.join(selected_conf_syms[:10])}{'...' if len(selected_conf_syms) > 10 else ''})!")
+                with act_c2:
+                    csv_bytes = filtered_matrix_df.to_csv(index=False).encode("utf-8-sig")
+                    st.download_button(
+                        "📄 Tải Bảng Hội Tụ (.CSV)",
+                        data=csv_bytes,
+                        file_name=f"Confluence_Matrix_{dt.date.today().strftime('%Y-%m-%d')}.csv",
+                        mime="text/csv",
+                        use_container_width=True,
+                        key="btn_conf_download_csv",
+                    )
+
+                st.markdown("**📋 Danh sách mã copy nhanh sang Batch Multi-Agent (Bước 3):**")
+                st.code(", ".join(copy_syms_list), language=None)
+
 
 
 
