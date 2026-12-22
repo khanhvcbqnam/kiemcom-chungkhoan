@@ -369,6 +369,78 @@ def run_market_screener(
             if range_30 <= 0.15 and dist_high_52w >= -10.0 and close_now >= ma50_val:
                 flat_base_label = "✅ Nền phẳng"
 
+        # 5d. Định lượng trạng thái dao động lỏng (Wide & Loose) trên 20 phiên gần nhất
+        tightness_label = "—"
+        loose_detail = "—"
+        if len(df_vsa) >= 20:
+            r20 = df_vsa.iloc[-20:]
+            h20 = pd.to_numeric(r20["high"], errors="coerce")
+            l20 = pd.to_numeric(r20["low"], errors="coerce")
+            c20 = pd.to_numeric(r20["close"], errors="coerce")
+            v20 = pd.to_numeric(r20["volume"], errors="coerce")
+            prev_c20 = pd.to_numeric(df_vsa["close"].shift(1).iloc[-20:], errors="coerce")
+            if "vol_ma20" in df_vsa.columns:
+                vma20 = pd.to_numeric(df_vsa["vol_ma20"].iloc[-20:], errors="coerce")
+            else:
+                vma20 = pd.to_numeric(df_vsa["volume"], errors="coerce").rolling(20, min_periods=5).mean().iloc[-20:]
+
+            min_l20 = float(l20.min()) if l20.notna().any() else 0.0
+            max_h20 = float(h20.max()) if h20.notna().any() else 0.0
+            if min_l20 > 0 and max_h20 > 0:
+                range_20p = (max_h20 - min_l20) / min_l20
+                valid_c20 = c20 > 0
+                spread_pct_series = ((h20 - l20) / c20.where(valid_c20)).dropna()
+                avg_spread_20p = float(spread_pct_series.mean()) if not spread_pct_series.empty else 0.0
+
+                hl_diff = h20 - l20
+                wick_mask = (
+                    (hl_diff > 0)
+                    & valid_c20
+                    & (((c20 - l20) / hl_diff.where(hl_diff > 0)) < 0.4)
+                    & ((hl_diff / c20.where(valid_c20)) >= 0.03)
+                )
+                wick_fail_cnt = int(wick_mask.fillna(False).sum())
+
+                valid_prev = prev_c20 > 0
+                valid_vma = vma20 > 0
+                pct_20 = (c20 - prev_c20) / prev_c20.where(valid_prev)
+                heavy_mask = (
+                    valid_prev
+                    & valid_vma
+                    & (c20 < prev_c20)
+                    & (pct_20 <= -0.02)
+                    & (v20 >= 1.2 * vma20)
+                )
+                heavy_sell_cnt = int(heavy_mask.fillna(False).sum())
+
+                flag_range = range_20p > 0.18
+                flag_spread = avg_spread_20p > 0.04
+                flag_wick = wick_fail_cnt >= 5
+                flag_heavy = heavy_sell_cnt >= 3
+                s_flags = int(flag_range) + int(flag_spread) + int(flag_wick) + int(flag_heavy)
+
+                loose_reasons: List[str] = []
+                if flag_range:
+                    loose_reasons.append(f"biên {range_20p * 100:.0f}%")
+                if flag_spread:
+                    loose_reasons.append(f"nến TB {avg_spread_20p * 100:.1f}%")
+                if flag_wick:
+                    loose_reasons.append(f"{wick_fail_cnt} phiên cụt đầu")
+                if flag_heavy:
+                    loose_reasons.append(f"{heavy_sell_cnt} phiên bán lớn")
+
+                if s_flags >= 3 or (range_20p > 0.22 and heavy_sell_cnt >= 2):
+                    tightness_label = f"⚠️ Lỏng ({s_flags}/4)"
+                    if not flag_heavy and heavy_sell_cnt >= 2:
+                        loose_reasons.append(f"{heavy_sell_cnt} phiên bán lớn")
+                    loose_detail = ", ".join(loose_reasons) if loose_reasons else "—"
+                elif s_flags == 2:
+                    tightness_label = f"➖ Trung bình ({s_flags}/4)"
+                    loose_detail = ", ".join(loose_reasons) if loose_reasons else "—"
+                else:
+                    tightness_label = "✅ Chặt"
+                    loose_detail = "—"
+
         gtgd_20p = round((avg_vol_20 * close_now * 1000.0) / 1e9, 2)
         results.append({
             "Mã CK": sym,
@@ -394,6 +466,8 @@ def run_market_screener(
             "Biên Độ Co Hẹp": vcp_info["depths_str"],
             "VCP Chuẩn Sách": vcp_book_label,
             "Nền Phẳng (Flat Base)": flat_base_label,
+            "Độ Chặt Nền": tightness_label,
+            "Chi Tiết Lỏng": loose_detail,
             "MA200 Dốc Lên": ma200_slope_label,
             "Giá Pivot": vcp_info["pivot_price"],
             "Cách Pivot (%)": vcp_info["distance_to_pivot_pct"],
