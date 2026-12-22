@@ -1958,6 +1958,31 @@ def main() -> None:
             "- 🔴 **`UT`** *(Upthrust / Buying Climax)*: **Bẫy tăng giá / Cao trào mua** — Giá vượt đỉnh ngắn hạn trong phiên nhưng bị xả ngược đóng cửa sát đáy (<35%) kèm Vol lớn (>1.5x)."
         )
 
+        with st.sidebar.expander("🧭 Cẩm nang Quy trình 6 Bước", expanded=False):
+            st.markdown(
+                """
+| Bước | Thời điểm / Mục tiêu | Thao tác & Lệnh Gemini |
+| :---: | :--- | :--- |
+| **1** | **Đầu ngày / Vĩ mô biến động** | Gọi `@chuyên-gia-phân-tích-vĩ-mô-hằng-ngày` + `/flash` → Chốt Đèn Vĩ Mô (`Xanh/Vàng/Đỏ`) & trần tỷ trọng. |
+| **2** | **Sau phiên (15h30–17h)** | Chạy **App `Kiemcom_chungkhoan`** → Xem Đèn `VN-Index`, RRG 13 ngành & xuất CSV Bước 2. |
+| **3** | **Lọc đầu phễu** | Gọi `@doi-soat-7-tieu-chi` (kèm CSV Bước 2 hoặc lấy từ Drive) → Chọn top 3–5 mã (`>= 5/7 ✅`). |
+| **4** | **Soi sâu kỹ thuật** | Gọi `@audit-danh-muc` → Kiểm toán Wyckoff/VSA 30 phiên & lên kịch bản hành động. |
+| **5** | **Trước khi đặt lệnh mua** | Gọi `@check-co-ban-xuc-tac` (1–5 mã cuối) → Rà KQKD, chất xúc tác & *red flag*. |
+| **6** | **Cuối tuần / cuối tháng** | Gọi `@nhat-ky-hau-kiem` → Đối chiếu kỷ luật, tìm lỗi lặp lại. |
+| **Phụ** | **Tóm tắt trực quan** | Gọi `@infographic-con-khi` khi cần tóm tắt kịch bản dạng ảnh `4:5`. |
+                """
+            )
+            st.caption("📋 Copy nhanh tên lệnh `@...`:")
+            st.code(
+                "@chuyên-gia-phân-tích-vĩ-mô-hằng-ngày /flash\n"
+                "@doi-soat-7-tieu-chi\n"
+                "@audit-danh-muc\n"
+                "@check-co-ban-xuc-tac\n"
+                "@nhat-ky-hau-kiem\n"
+                "@infographic-con-khi",
+                language=None,
+            )
+
     # Header chính
     st.markdown(
         f"""
