@@ -26,10 +26,36 @@ except ImportError:
     HAS_GENAI = False
 
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
+def _get_gemini_model_name() -> str:
+    m = os.environ.get("GEMINI_MODEL", "").strip()
+    if m:
+        return m
+    try:
+        import streamlit as st
+        if hasattr(st, "secrets") and "GEMINI_MODEL" in st.secrets:
+            val = str(st.secrets["GEMINI_MODEL"]).strip()
+            if val:
+                return val
+    except Exception:
+        pass
+    return DEFAULT_GEMINI_MODEL
+
+
 def _get_api_key_from_env() -> str:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if key:
         return key
+    try:
+        import streamlit as st
+        if hasattr(st, "secrets") and "GEMINI_API_KEY" in st.secrets:
+            val = str(st.secrets["GEMINI_API_KEY"]).strip()
+            if val:
+                return val
+    except Exception:
+        pass
     for env_path in [".env", "../.env"]:
         if os.path.exists(env_path):
             try:
@@ -700,13 +726,18 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
 {playbook_ctx}
 """.strip()
 
-        for m_name in ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"]:
+        import time
+
+        m_name = _get_gemini_model_name()
+        self._last_api_error = ""
+        backoff_delays = [2.0, 5.0]  # Tối đa 2 lần retry khi gặp 429
+
+        for attempt in range(len(backoff_delays) + 1):
             try:
                 model = genai.GenerativeModel(model_name=m_name, system_instruction=system_instruction)
                 response = model.generate_content(user_prompt)
                 if response and response.text:
                     full_text = response.text.strip()
-                    # Tách thành 2 góc nhìn nếu có tiêu đề
                     if "### GÓC NHÌN 2:" in full_text:
                         parts = full_text.split("### GÓC NHÌN 2:")
                         b_text = parts[0].replace("### GÓC NHÌN 1: PHÂN TÍCH CUNG CẦU THUẬN (WYCKOFF STRATEGIST)", "").strip()
@@ -715,13 +746,44 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
                             "bullish_analysis": b_text,
                             "risk_critique": r_text,
                         }
-                    else:
-                        return {
-                            "bullish_analysis": full_text,
-                            "risk_critique": "Đã tích hợp trong bài phân tích tổng thể.",
-                        }
-            except Exception:
-                continue
+                    return {
+                        "bullish_analysis": full_text,
+                        "risk_critique": "Đã tích hợp trong bài phân tích tổng thể.",
+                    }
+                return None
+            except Exception as exc:
+                err_str = str(exc)
+                err_lower = err_str.lower()
+                exc_name = type(exc).__name__.lower()
+
+                # Gặp 404 NotFound: Dừng ngay lập tức, KHÔNG retry lặp lại
+                if "404" in err_lower or "notfound" in exc_name or "not found" in err_lower:
+                    self._last_api_error = (
+                        f"❌ Lỗi Gemini 404 NotFound: Model `{m_name}` không tồn tại hoặc đã ngừng hỗ trợ. "
+                        "Đã dừng gọi API (không retry) và chuyển sang Lõi Định Lượng."
+                    )
+                    return None
+
+                # Gặp 429 TooManyRequests / ResourceExhausted: Retry tối đa 1-2 lần với backoff tăng dần
+                if (
+                    "429" in err_lower
+                    or "toomanyrequests" in exc_name
+                    or "resourceexhausted" in exc_name
+                    or "quota" in err_lower
+                    or "rate limit" in err_lower
+                ):
+                    if attempt < len(backoff_delays):
+                        time.sleep(backoff_delays[attempt])
+                        continue
+                    self._last_api_error = (
+                        "⚠️ Đã chạm giới hạn Free tier (429 TooManyRequests), thử lại sau. "
+                        "Hệ thống tạm chuyển sang Lõi Định Lượng Quy Tắc."
+                    )
+                    return None
+
+                # Các lỗi khác: dừng nhẹ nhàng, không retry vô hạn
+                self._last_api_error = f"⚠️ Lỗi gọi Gemini (`{m_name}`): {err_str[:160]}"
+                return None
         return None
 
     def run(self, input_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -740,11 +802,14 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
 
         # Thử gọi Gemini
         res = None
+        api_error = ""
+        self._last_api_error = ""
         engine_used = "Lõi Định Lượng Quy Tắc (Deterministic Cognitive Engine)"
         if api_key:
             res = self._call_gemini_cognitive(fact_sheet, api_key)
+            api_error = getattr(self, "_last_api_error", "")
             if res:
-                engine_used = "Trí Tuệ Nhân Tạo Google Gemini (AI Powered)"
+                engine_used = f"Trí Tuệ Nhân Tạo Google Gemini ({_get_gemini_model_name()})"
 
         # Fallback định lượng nếu không có key hoặc gọi lỗi
         if not res:
@@ -755,6 +820,7 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
             "agent": self.name,
             "role": self.role,
             "engine_used": engine_used,
+            "api_error": api_error,
             "bullish_analysis": res["bullish_analysis"],
             "risk_critique": res["risk_critique"],
         }

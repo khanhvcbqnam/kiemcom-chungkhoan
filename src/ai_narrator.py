@@ -257,6 +257,8 @@ def render_ai_wyckoff_assistant_widget(
         # KHUNG BANNER KHUYẾN NGHỊ & 4 THÔNG SỐ KHÓA CHẶT
         # =====================================================================
         badge_color = plan["rec_badge_color"]
+        if strategist.get("api_error"):
+            st.warning(strategist["api_error"])
         st.markdown(
             f"""
             <div style="background: linear-gradient(135deg, #0F172A 0%, #090D1A 100%);

@@ -362,6 +362,100 @@ def cached_load_benchmark(data_dir_str: str, benchmark_sym: str) -> Optional[pd.
     return load_benchmark_data(Path(data_dir_str), preferred_symbol=benchmark_sym)
 
 
+def _extract_clean_symbols(df: Optional[pd.DataFrame]) -> list:
+    """Trích xuất danh sách mã cổ phiếu đã chuẩn hóa (strip().upper()) và khử trùng."""
+    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
+        return []
+    sym_col = None
+    for cand in ("Mã CK", "Mã CP", "symbol", "Symbol", "SYMBOL", "Ticker", "Mã"):
+        if cand in df.columns:
+            sym_col = cand
+            break
+    if sym_col is None:
+        return []
+    seen = set()
+    out = []
+    for raw in df[sym_col].dropna().tolist():
+        s = str(raw).strip().upper()
+        if s and s not in ("NAN", "NONE") and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+def _update_leader_pool(pool_key: str, df: Optional[pd.DataFrame]) -> list:
+    """Cập nhật một pool cụ thể trong st.session_state['leader_scan_pools']."""
+    pools = st.session_state.setdefault("leader_scan_pools", {})
+    syms = _extract_clean_symbols(df)
+    pools[pool_key] = syms
+    return syms
+
+
+def _sync_leader_scan_pools() -> Dict[str, list]:
+    """
+    Đồng bộ st.session_state['leader_scan_pools'] từ kết quả các tab Bước 2
+    và fallback từ file lưu sẵn (data/resilient_watchlist.json) nếu chưa quét.
+    """
+    existing = st.session_state.get("leader_scan_pools", {}) or {}
+    pools: Dict[str, list] = {
+        "resilient_t5": existing.get("resilient_t5", []),
+        "vsa_vcp": existing.get("vsa_vcp", []),
+        "bottom_first": existing.get("bottom_first", []),
+        "foreign_cvd": existing.get("foreign_cvd", []),
+        "above_ma100_200": existing.get("above_ma100_200", []),
+        "confluence": existing.get("confluence", []),
+    }
+
+    mapping = {
+        "resilient_t5": "resilient_scan_df",
+        "vsa_vcp": "screener_results",
+        "bottom_first": "early_reversal_results",
+        "foreign_cvd": "weekly_flow_results",
+        "above_ma100_200": "ma100_200_results",
+        "confluence": "confluence_results_df",
+    }
+    for p_key, ss_key in mapping.items():
+        df_val = st.session_state.get(ss_key)
+        if isinstance(df_val, pd.DataFrame) and not df_val.empty:
+            pools[p_key] = _extract_clean_symbols(df_val)
+
+    # Fallback cho resilient_t5 từ data/resilient_watchlist.json nếu chưa quét trong phiên
+    if not pools["resilient_t5"]:
+        try:
+            radar_items = get_resilient_watchlist()
+            seen_r = set()
+            r_syms = []
+            for it in radar_items:
+                rs = str(it.get("symbol", "")).strip().upper()
+                if rs and rs not in seen_r:
+                    seen_r.add(rs)
+                    r_syms.append(rs)
+            pools["resilient_t5"] = r_syms
+        except Exception:
+            pass
+
+    # Fallback cho confluence: tự gộp nhanh nếu các bảng thành phần đã có
+    if not pools["confluence"]:
+        try:
+            src_map = {
+                "DK": st.session_state.get("resilient_scan_df"),
+                "VSA": st.session_state.get("screener_results"),
+                "TD": st.session_state.get("early_reversal_results"),
+                "NN": st.session_state.get("weekly_flow_results"),
+                "MA": st.session_state.get("ma100_200_results"),
+            }
+            if any(isinstance(v, pd.DataFrame) and not v.empty for v in src_map.values()):
+                raw_m = build_confluence_matrix(src_map)
+                if not raw_m.empty:
+                    filt_m = filter_confluence_matrix(raw_m, min_matches=2, min_price=5.0, min_gtgd=3.0, hide_warnings=True)
+                    pools["confluence"] = _extract_clean_symbols(filt_m if not filt_m.empty else raw_m)
+        except Exception:
+            pass
+
+    st.session_state["leader_scan_pools"] = pools
+    return pools
+
+
 @st.cache_data(ttl=300, show_spinner=False)
 def load_and_analyze_full(
     symbol: str,
@@ -2500,8 +2594,10 @@ def main() -> None:
             progress_bar.empty()
             st.session_state["screener_results"] = df_screen
             st.session_state["screener_scan_key"] = scan_key
+            _update_leader_pool("vsa_vcp", df_screen)
 
         df_screen = st.session_state.get("screener_results", pd.DataFrame())
+        _update_leader_pool("vsa_vcp", df_screen)
 
         if df_screen.empty:
             st.info(
@@ -2698,8 +2794,10 @@ def main() -> None:
             wf_prog.empty()
             st.session_state["weekly_flow_results"] = df_wf
             st.session_state["weekly_flow_key"] = wf_cache_key
+            _update_leader_pool("foreign_cvd", df_wf)
 
         df_wf = st.session_state.get("weekly_flow_results", pd.DataFrame())
+        _update_leader_pool("foreign_cvd", df_wf)
 
         if df_wf.empty:
             st.info(
@@ -2947,8 +3045,10 @@ def main() -> None:
                 er_prog.empty()
                 st.session_state["early_reversal_results"] = ranking_df
                 st.session_state["early_reversal_key"] = er_cache_key
+                _update_leader_pool("bottom_first", ranking_df)
 
         ranking_df = st.session_state.get("early_reversal_results", pd.DataFrame())
+        _update_leader_pool("bottom_first", ranking_df)
 
         if not ranking_df.empty:
             vni_b_date = ranking_df.iloc[0]["Ngày Đáy VNI"]
@@ -3527,8 +3627,10 @@ def main() -> None:
                 ma_prog.empty()
                 st.session_state["ma100_200_results"] = df_ma_res
                 st.session_state["ma100_200_key"] = ma_cache_key
+                _update_leader_pool("above_ma100_200", df_ma_res)
 
         df_ma_res = st.session_state.get("ma100_200_results", pd.DataFrame())
+        _update_leader_pool("above_ma100_200", df_ma_res)
 
         if df_ma_res.empty:
             st.info("Không tìm thấy cổ phiếu nào thỏa mãn điều kiện trên MA100 & MA200 với bộ lọc hiện tại.")
@@ -4456,31 +4558,46 @@ def main() -> None:
             f"**Chu kỳ Multi-Agent:** `20 phiên (1 Tháng)` | **Nhật ký nến:** `30 phiên`"
         )
 
-        src_choice = st.radio(
-            "Chọn nguồn danh mục cổ phiếu cần chạy tự động:",
-            options=[
-                "⭐ Toàn bộ Quick Watchlist (data/watchlist.json)",
-                "🛡️ Toàn bộ Radar Đề Kháng (data/resilient_watchlist.json)",
-                "✍️ Nhập tay danh sách mã tùy chỉnh",
-            ],
-            horizontal=True,
-            key="batch_source_choice",
+        pools = _sync_leader_scan_pools()
+        wl_syms = [str(s).strip().upper() for s in get_watchlist() if str(s).strip()]
+
+        radar_items = get_resilient_watchlist()
+        radar_file_syms: List[str] = []
+        seen_rf = set()
+        for it in radar_items:
+            rsym = str(it.get("symbol", "")).strip().upper()
+            if rsym and rsym not in seen_rf:
+                seen_rf.add(rsym)
+                radar_file_syms.append(rsym)
+
+        def _fmt_src_label(prefix: str, syms_list: List[str], empty_hint: str = "0 mã - cần quét trước") -> str:
+            return f"{prefix} ({len(syms_list)} mã)" if syms_list else f"{prefix} ({empty_hint})"
+
+        source_registry = [
+            ("wl", f"⭐ Toàn bộ Quick Watchlist ({len(wl_syms)} mã)", wl_syms),
+            ("radar", f"🛡️ Toàn bộ Radar Đề Kháng ({len(radar_file_syms)} mã)", radar_file_syms),
+            ("resilient_t5", _fmt_src_label("🛡️ Cổ Phiếu Đề Kháng & Radar T+5", pools.get("resilient_t5", [])), pools.get("resilient_t5", [])),
+            ("vsa_vcp", _fmt_src_label("🔍 Bảng Quét Tín Hiệu VSA - VCP", pools.get("vsa_vcp", [])), pools.get("vsa_vcp", [])),
+            ("bottom_first", _fmt_src_label("🚀 Cổ Phiếu Tạo Đáy Trước VN-Index", pools.get("bottom_first", [])), pools.get("bottom_first", [])),
+            ("foreign_cvd", _fmt_src_label("🌊 NN Mua Ròng & Cầu Chủ Động Tuần", pools.get("foreign_cvd", [])), pools.get("foreign_cvd", [])),
+            ("above_ma100_200", _fmt_src_label("📈 Cổ Phiếu Trên MA100 & MA200", pools.get("above_ma100_200", [])), pools.get("above_ma100_200", [])),
+            ("confluence", _fmt_src_label("🧩 Tổng Hợp Hội Tụ", pools.get("confluence", [])), pools.get("confluence", [])),
+            ("custom", "✍️ Nhập tay danh sách mã tùy chỉnh", []),
+        ]
+        source_keys = [item[0] for item in source_registry]
+        source_labels = {item[0]: item[1] for item in source_registry}
+        source_syms_map = {item[0]: item[2] for item in source_registry}
+
+        selected_source_keys = st.multiselect(
+            "Chọn nguồn danh mục cổ phiếu cần chạy tự động (có thể chọn kết hợp nhiều nguồn):",
+            options=source_keys,
+            default=["wl"],
+            format_func=lambda k: source_labels.get(k, k),
+            key="batch_source_multiselect",
         )
 
-        batch_symbols: List[str] = []
-        if src_choice.startswith("⭐"):
-            batch_symbols = [str(s).strip().upper() for s in get_watchlist() if str(s).strip()]
-            st.caption(f"Danh sách Quick Watchlist ({len(batch_symbols)} mã): `{', '.join(batch_symbols) if batch_symbols else 'Trống'}`")
-        elif src_choice.startswith("🛡️"):
-            radar_items = get_resilient_watchlist()
-            seen_r = set()
-            for it in radar_items:
-                rsym = str(it.get("symbol", "")).strip().upper()
-                if rsym and rsym not in seen_r:
-                    seen_r.add(rsym)
-                    batch_symbols.append(rsym)
-            st.caption(f"Danh sách Radar Đề Kháng ({len(batch_symbols)} mã): `{', '.join(batch_symbols) if batch_symbols else 'Trống'}`")
-        else:
+        custom_syms: List[str] = []
+        if "custom" in selected_source_keys:
             if "batch_custom_text" not in st.session_state:
                 st.session_state["batch_custom_text"] = "VNINDEX, FPT, CTS, PVD, NVB"
             cust_c1, cust_c2 = st.columns([3.5, 1.5])
@@ -4491,16 +4608,48 @@ def main() -> None:
                     key="batch_custom_input",
                 )
                 st.session_state["batch_custom_text"] = raw_custom
-                batch_symbols = parse_symbol_list(raw_custom)
+                custom_syms = parse_symbol_list(raw_custom)
             with cust_c2:
                 st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
                 if st.button("💾 Lưu nhanh vào Watchlist", key="btn_save_batch_custom_wl", use_container_width=True):
                     added_cnt = 0
-                    for s_add in batch_symbols:
+                    for s_add in custom_syms:
                         if s_add not in ("VNINDEX", "VN-INDEX", "^VNINDEX", "VN30", "HNXINDEX"):
                             if add_to_watchlist(s_add):
                                 added_cnt += 1
                     st.success(f"✅ Đã lưu {added_cnt} mã vào Quick Watchlist!")
+
+        # Gộp & khử trùng theo đúng thứ tự nguồn đã chọn
+        merged_symbols: List[str] = []
+        seen_merged = set()
+        empty_selected_labels: List[str] = []
+        for sk in selected_source_keys:
+            sk_syms = custom_syms if sk == "custom" else source_syms_map.get(sk, [])
+            if not sk_syms and sk != "custom":
+                empty_selected_labels.append(source_labels.get(sk, sk))
+            for s in sk_syms:
+                s_clean = str(s).strip().upper()
+                if s_clean and s_clean not in seen_merged:
+                    seen_merged.add(s_clean)
+                    merged_symbols.append(s_clean)
+
+        if empty_selected_labels:
+            st.caption(
+                f"⚠️ Nguồn chưa có dữ liệu trong phiên hiện tại: {', '.join(empty_selected_labels)}. "
+                "Bạn hãy sang **Bước 2: Tầm Soát Dẫn Sóng** bấm quét trước để nạp mã."
+            )
+
+        if merged_symbols:
+            st.markdown(f"**📋 Tổng {len(merged_symbols)} mã duy nhất sau khi gộp:** `{', '.join(merged_symbols)}`")
+            batch_symbols = st.multiselect(
+                "Bỏ chọn nhanh từng mã trước khi chạy (tùy chọn):",
+                options=merged_symbols,
+                default=merged_symbols,
+                key=f"batch_final_filter_{'_'.join(selected_source_keys)}_{len(merged_symbols)}",
+            )
+        else:
+            batch_symbols = []
+            st.caption("Chưa có mã nào được chọn. Hãy chọn ít nhất 1 nguồn có dữ liệu hoặc tick `✍️ Nhập tay danh sách mã tùy chỉnh`.")
 
         b_act1, b_act2, b_act3 = st.columns([1.1, 0.9, 1.5])
         with b_act1:
@@ -4836,10 +4985,13 @@ def main() -> None:
                     progress_callback=update_progress,
                 )
                 st.session_state["resilient_scan_df"] = scan_res
+                _update_leader_pool("resilient_t5", scan_res)
                 prog_bar.empty()
                 status_txt.empty()
 
         res_df = st.session_state["resilient_scan_df"]
+        if isinstance(res_df, pd.DataFrame) and not res_df.empty:
+            _update_leader_pool("resilient_t5", res_df)
 
         # 2. BẢNG BÁO CÁO XẾP HẠNG ĐỀ KHÁNG
         st.markdown("### 2. 📊 Bảng Xếp Hạng Cổ Phiếu Đề Kháng & Dẫn Sóng")
@@ -5414,6 +5566,8 @@ def main() -> None:
                 min_gtgd=min_gtgd_val,
                 hide_warnings=hide_warn_val,
             )
+            st.session_state["confluence_results_df"] = filtered_matrix_df
+            _update_leader_pool("confluence", filtered_matrix_df)
 
             veto_count = int((raw_matrix_df["Cảnh báo"] != "Đạt chuẩn").sum())
             st.markdown(

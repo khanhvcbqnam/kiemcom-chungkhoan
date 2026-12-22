@@ -51,6 +51,7 @@ d:\Antigravyti\Kiemcom_chungkhoan\
     ├── notifier.py                 # Module gửi thông báo tự động đa kênh (Telegram Bot API & SMTP Gmail)
     ├── batch_exporter.py           # Pipeline chạy tự động phân tích Đa Tác Nhân hàng loạt & xuất .MD/.CSV/.ZIP
     ├── cloud_sync.py               # Đồng bộ & giải nén FireAnt EOD (eod_latest.zip) từ Google Drive trên Streamlit Cloud
+    ├── confluence_matrix.py        # Tổng Hợp Hội Tụ Đa Bộ Lọc (DK, VSA, TD, NN, MA) & gắn cờ Veto Flags
     ├── daily_autopilot.py          # Hệ thống Auto-Pilot cuối ngày: Phễu 3 tầng, Batch & Tờ Trình Ngày Mai
     ├── knowledge_base\             # Phân hệ Tri Thức Kế Thừa & Playbook Tự Động (Auto-Auditing Knowledge)
     │   ├── __init__.py             # Khởi tạo package knowledge_base
@@ -74,12 +75,13 @@ d:\Antigravyti\Kiemcom_chungkhoan\
   └── Sub-tab 2: 🗺️ Xoay Vòng Dòng Tiền 13 Nhóm Ngành (RRG RS-Ratio vs RS-Momentum, Leading/Improving)
        │
        ▼
-🎯 BƯỚC 2: Tầm Soát Dẫn Sóng (Screening & Leadership - 5 Bộ Lọc Tinh Hoa)
+🎯 BƯỚC 2: Tầm Soát Dẫn Sóng (Screening & Leadership - 6 Bộ Lọc Tinh Hoa)
   ├── Sub-tab 1: 🛡️ Đề Kháng & Radar T+5 (Cổ phiếu giữ nền khi VNI đỏ, Kiểm chứng Bứt phá vs Bán bù)
-  ├── Sub-tab 2: 🎯 Quét Tín Hiệu VSA - VCP (LPS sau SOS, Test Cung, No Supply, EVR-A)
+  ├── Sub-tab 2: 🎯 Quét Tín Hiệu VSA - VCP (LPS sau SOS, Test Cung, No Supply, EVR-A + 3 cột chất lượng nền)
   ├── Sub-tab 3: 🏆 Cổ Phiếu Tạo Đáy Trước VN-Index (Dừng rơi trước VNI >= 3 phiên)
   ├── Sub-tab 4: 🌊 Khối Ngoại Mua Ròng & Cầu Chủ Động Tuần (CVD & Delta tích lũy dương)
-  └── Sub-tab 5: 📈 Cổ Phiếu Nằm Trên MA100 & MA200 (Stage 2 Uptrend Minervini & Weinstein)
+  ├── Sub-tab 5: 📈 Cổ Phiếu Nằm Trên MA100 & MA200 (Stage 2 Uptrend Minervini & Weinstein)
+  └── Sub-tab 6: 🧩 Tổng Hợp Hội Tụ (Confluence Matrix đa nguồn, Veto Flags, đẩy Watchlist & Batch)
        │
        ▼
 🔬 BƯỚC 3: Phân Tích Đa Tầng & AI (Deep-Dive & AI Multi-Agent)
@@ -1016,8 +1018,19 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
    - Chuyển `initial_sidebar_state="auto"` để tự thu gọn Sidebar trên màn hình nhỏ trong khi vẫn mở sẵn trên máy tính.
    - Bổ sung `@media (max-width: 768px)` CSS: tự động xuống hàng cột và thẻ chỉ số, thanh Tab 5 Bước SOP vuốt ngang mượt trên iOS, nút bấm `min-height: 42px`, input `font-size: 16px` chống Safari tự zoom khi nhập mã, hỗ trợ thêm ra màn hình chính iPhone (**Add to Home Screen**).
 
-30. **Hiện Trạng Hệ Thống & Trạng Thái Sẵn Sàng (System Readiness):**
-   - Toàn bộ 5 Bước tác chiến SOP, 12 Tab/Sub-tab nghiệp vụ, 20 module `src/`, script `run_daily_scan.py` (kèm `--autopilot`), `scripts/sync_eod_to_drive.py`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, đồng bộ số liệu và logic 100% trên cả **Local (`http://localhost:8501`)** lẫn **Streamlit Community Cloud (`https://kiemcom-chungkhoan.streamlit.app/`)**.
+30. **Sub-tab 6: Tổng Hợp Hội Tụ Đa Bộ Lọc (`src/confluence_matrix.py`, `app.py`) & 3 Cột Chất Lượng Nền Giá (`src/screener.py`):**
+   - **Confluence Matrix (Sub-tab 6, Bước 2):** Tự động hợp nhất kết quả từ 5 `st.session_state` (`resilient_scan_df`, `screener_results`, `early_reversal_results`, `weekly_flow_results`, `ma100_200_results`) và hỗ trợ kéo-thả `.csv` fallback; chấm điểm `Hội tụ` / `Tỷ lệ` / `Nguồn khớp`, gắn cờ Veto (`Xả`, `Phân kỳ Âm CVD`, `Nến cảnh báo`, `Thanh khoản mỏng`, `Penny`), lọc tương tác, đẩy nhanh sang Watchlist (`add_to_watchlist`), copy sang Batch Bước 3 và xuất `.CSV` (`utf-8-sig`).
+   - **3 Cột Chất Lượng Nền Giá trong `run_market_screener`:** Bổ sung `VCP Chuẩn Sách` (`>=3` nhịp & nhịp cuối `<= 5%`), `Nền Phẳng (Flat Base)` (30P biên độ `<= 15%`, cách đỉnh 52W `>= -10%`, `Close >= MA50`), và `MA200 Dốc Lên` ngay cạnh `Trạng Thái VCP` / `Biên Độ Co Hẹp` mà không làm thay đổi logic lọc cũ.
+
+31. **Vá Toàn Diện 5 Nhóm Lỗi Kiểm Toán `@audit-danh-muc` (`P0–P2`, Commit `db25930`) & Tối Ưu Cloud Sync:**
+   - **[P0] Veto T0 & SOS vượt đỉnh UT (`agent_executive_reporter.py`):** Khóa cứng khuyến nghị sang `CẢNH BÁO HẠ TỶ TRỌNG / THOÁT VỊ THẾ` khi T0 kích hoạt Veto (`<= -2.5%`, `Close Pos <= 25%`, `Vol > 1.0x`), và xóa cảnh báo giả Upthrust khi T0 là nến `SOS` sạch (`Close Pos >= 90%`, `Upper Wick <= 10%`).
+   - **[P0] Nhãn Hỗ trợ/Kháng cự MA20 & Kịch bản 3 (`agent_executive_reporter.py`, `signal_generator.py`):** Khi `Close >= MA20` gắn nhãn **`Vùng Hỗ Trợ Động (MA20)`**; khi `Close < MA20`, Kịch bản 3 ràng buộc theo `Stop Loss` / đáy nền gần nhất thay vì *"đánh mất MA20"*.
+   - **[P1] Chuẩn hóa `R:R`, `Blue Sky Expansion`, Đếm Tăng/Giảm/Tham chiếu & Fix `NaN` CSV:** Ràng buộc `is_breakout_52w = (Close >= High_52W) & (Close >= High_60D)`; tách đếm phiên `up_bars_count / down_bars_count / flat_bars_count` (`agent_quant_diagnostician.py`); đảm bảo `Stop_Loss >= Structural_Invalidation`; bổ sung `GTGD TB 20P (Tỷ)`, `Vol Ratio (D1)`, `% Cách Đỉnh 52W`, `Phân Kỳ CVD` cho các screener `TD/NN/MA` và `confluence_matrix.py`.
+   - **[P2] Siết chặt VSA/CVD (`vsa_engine.py`, `orderflow.py`):** `LPS (Sau SOS)` yêu cầu `Close Pos >= 50%` và `Close >= MA20`; `No Supply` yêu cầu `Close Pos >= 35%` (tách `<= 30%` & `volume_delta < 0` thành `No Demand / Giằng co thiếu cầu`); `Phân kỳ Dương (Hấp thụ Cầu)` yêu cầu `Close Pos >= 50%` hoặc `Lower Wick >= 50%`.
+   - **Cloud Sync (`cloud_sync.py`, `sync_eod_to_drive.py`):** Bổ sung `ttl=1800` (tự làm mới 30 phút), fallback tải `drive.usercontent.google.com` (`confirm=t`), và ghi đè in-place vào `eod_latest.zip` để Google Drive Desktop luôn giữ nguyên `FILE_ID`.
+
+32. **Hiện Trạng Hệ Thống & Trạng Thái Sẵn Sàng (System Readiness):**
+   - Toàn bộ 5 Bước tác chiến SOP, 13 Tab/Sub-tab nghiệp vụ, 21 module `src/`, script `run_daily_scan.py` (kèm `--autopilot`), `scripts/sync_eod_to_drive.py`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, đồng bộ số liệu và logic 100% trên cả **Local (`http://localhost:8501`)** lẫn **Streamlit Community Cloud (`https://kiemcom-chungkhoan.streamlit.app/`)**.
 
 ---
 
