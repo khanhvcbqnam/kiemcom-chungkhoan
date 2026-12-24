@@ -653,10 +653,9 @@ def evaluate_supply_exhaustion_3check(
             has_absorption_trace = True
             break
 
-    # 4. veto_triggered: bất kỳ phiên nào sau P_base có pct_change <= -2.5% VÀ close_pos <= 0.25 VÀ vol_ratio > 1.0
+    # 4. veto_triggered: liệt kê ĐỦ toàn bộ các phiên trong chu kỳ có pct_change <= -2.5% VÀ close_pos <= 0.25 VÀ vol_ratio > 1.0
     veto_dates: List[str] = []
-    start_veto = min(p_base_idx + 1, n - 1) if p_base_idx < n - 1 else 0
-    for i in range(start_veto, n):
+    for i in range(n):
         if pct_changes[i] <= -2.5 and c_pos[i] <= 0.25 and v_ratios[i] > 1.0:
             d_str = ""
             if "date" in sub.columns:

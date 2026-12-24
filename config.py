@@ -43,7 +43,7 @@ VSA_LOOKBACK = 20        # Chu kỳ trung bình trượt (Rolling Mean) cho Spre
 SPREAD_NARROW = 0.8      # Biên độ giá hẹp (< 0.8 lần trung bình 20 phiên)
 SPREAD_WIDE = 1.3        # Biên độ giá rộng (> 1.3 lần trung bình 20 phiên)
 
-VOL_DRYUP = 0.75         # Khối lượng cạn kiệt (< 0.75 lần trung bình 20 phiên)
+VOL_DRYUP = 0.70         # Khối lượng cạn kiệt (<= 0.70 lần trung bình 20 phiên)
 VOL_HIGH = 1.5           # Khối lượng cao (> 1.5 lần trung bình 20 phiên)
 VOL_ULTRA = 1.8          # Khối lượng đột biến / cực đại (> 1.8 lần trung bình 20 phiên)
 

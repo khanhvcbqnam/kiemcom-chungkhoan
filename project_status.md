@@ -1029,8 +1029,27 @@ Sau khi đi qua pipeline (`load_stock_data` $\rightarrow$ `analyze_vsa` $\righta
    - **[P2] Siết chặt VSA/CVD (`vsa_engine.py`, `orderflow.py`):** `LPS (Sau SOS)` yêu cầu `Close Pos >= 50%` và `Close >= MA20`; `No Supply` yêu cầu `Close Pos >= 35%` (tách `<= 30%` & `volume_delta < 0` thành `No Demand / Giằng co thiếu cầu`); `Phân kỳ Dương (Hấp thụ Cầu)` yêu cầu `Close Pos >= 50%` hoặc `Lower Wick >= 50%`.
    - **Cloud Sync (`cloud_sync.py`, `sync_eod_to_drive.py`):** Bổ sung `ttl=1800` (tự làm mới 30 phút), fallback tải `drive.usercontent.google.com` (`confirm=t`), và ghi đè in-place vào `eod_latest.zip` để Google Drive Desktop luôn giữ nguyên `FILE_ID`.
 
-32. **Hiện Trạng Hệ Thống & Trạng Thái Sẵn Sàng (System Readiness):**
+32. **Mở Rộng Batch Multi-Agent Bước 3 — Chọn Kết Hợp Đa Nguồn Từ Bước 2 (`app.py`, Commit `f3047a9`):**
+   - Đồng bộ tự động danh sách mã từ 6 tab Bước 2 vào `st.session_state["leader_scan_pools"]` (`resilient_t5`, `vsa_vcp`, `bottom_first`, `foreign_cvd`, `above_ma100_200`, `confluence`), kèm fallback đọc `data/resilient_watchlist.json` và tự gộp `confluence`.
+   - Chuyển `st.radio` sang `st.multiselect` (hiển thị kèm số mã từng nguồn), tự động hợp nhất & khử trùng theo thứ tự ưu tiên và cho phép bỏ chọn nhanh từng mã trước khi chạy Batch `.MD`/`.CSV`/`.ZIP`.
+
+33. **Chuẩn Hóa Gemini API Sang `gemini-3.5-flash-lite` & Xử Lý Lỗi 404/429 (`src/agents/agent_wyckoff_strategist.py`, `src/ai_narrator.py`, Commit `f3047a9`):**
+   - Thay thế các model đã ngừng hỗ trợ (`gemini-1.5-flash`, `gemini-2.0-flash`, `gemini-1.5-pro`, `gemini-2.5-flash-lite`) bằng **`gemini-3.5-flash-lite`** (hỗ trợ override qua `GEMINI_MODEL` trong `.env` / `st.secrets`), đã test thực tế `"ping"` trả về `200 OK`.
+   - **Gặp `404 NotFound`:** Dừng ngay lập tức không retry, hiển thị rõ tên model lỗi trên UI và fallback sang Lõi Định Lượng.
+   - **Gặp `429 TooManyRequests`:** Retry tối đa 2 lần (`2s`, `5s`), quá ngưỡng thì dừng nhẹ nhàng báo chạm giới hạn Free tier.
+
+34. **Định Lượng Nền Lỏng (`Wide & Loose`) & Cẩm Nang Quy Trình 6 Bước (`src/screener.py`, `app.py`, Commits `0838419`, `8486570`):**
+   - Bổ sung 2 cột **`Độ Chặt Nền`** (`✅ Chặt` / `➖ Trung bình (2/4)` / `⚠️ Lỏng (s/4)`) và **`Chi Tiết Lỏng`** trên cửa sổ 20 phiên gần nhất trong `run_market_screener` (đặt ngay cạnh `Nền Phẳng (Flat Base)`).
+   - Thêm `st.sidebar.expander("🧭 Cẩm nang Quy trình 6 Bước")` kèm bảng Markdown 6 bước + `@infographic-con-khi` và block `st.code(...)` copy nhanh các lệnh `@...`.
+
+35. **Hiện Trạng Hệ Thống & Trạng Thái Sẵn Sàng (System Readiness):**
    - Toàn bộ 5 Bước tác chiến SOP, 13 Tab/Sub-tab nghiệp vụ, 21 module `src/`, script `run_daily_scan.py` (kèm `--autopilot`), `scripts/sync_eod_to_drive.py`, phân hệ Multi-Agent 4 tác nhân và phân hệ Tri Thức Tự Động `src/knowledge_base/` hoạt động hoàn hảo, đồng bộ số liệu và logic 100% trên cả **Local (`http://localhost:8501`)** lẫn **Streamlit Community Cloud (`https://kiemcom-chungkhoan.streamlit.app/`)**.
+
+36. **Backlog Kỹ Thuật & Đồng Bộ Ngưỡng Định Lượng (`[CLOSED]`):**
+   - `[CLOSED]` **Vol phiên sáng 11h30 (`src/signal_generator.py`):** Tính `sos_vol_morning = round(sos_vol_threshold * 0.50)` từ `sos_vol_threshold = vol_ma20 * 1.35` (tương đương `0.675 * vol_ma20`, đạt đúng `50.0%` ngưỡng nổ).
+   - `[CLOSED]` **Đồng nhất `VOL_DRYUP = 0.70` (`config.py`):** Chuẩn hóa `VOL_DRYUP = 0.70` trên toàn hệ thống.
+   - `[CLOSED]` **Khóa đồng bộ `Buy Zone` Mục 1 & Kịch bản 2 (`src/signal_generator.py`, `src/agents/agent_executive_reporter.py`):** Ràng buộc `pb_low >= sl_price + 0.1` và dùng chung `(buy_zone_low, buy_zone_high)` từ `risk_metrics` / `next_session_triggers`.
+   - `[CLOSED]` **Liệt kê đủ 100% ngày Veto & State Override (`src/vsa_engine.py`, `src/agents/agent_wyckoff_strategist.py`, `src/agents/agent_executive_reporter.py`):** Quét toàn bộ chu kỳ không bỏ sót ngày Veto cũ (`2026-12-08`, `2026-12-10`, `2026-12-21`, ...), ép hạ xuống `Bước 3 (Tái kiểm định cung • VETO = True)` khi `veto_triggered == True` hoặc `rs_slope < -5` kèm khối ngoại bán ròng 3 phiên liên tiếp.
 
 ---
 

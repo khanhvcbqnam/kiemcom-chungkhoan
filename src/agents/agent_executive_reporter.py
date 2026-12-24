@@ -80,6 +80,14 @@ class ExecutiveReporter(BaseAgent):
             (t0_pct <= -2.5 and t0_cpos <= 0.25 and lb_vol_ratio > 1.0)
             or (s3c.get("veto_triggered") and last_date and last_date in s3c.get("veto_dates", []))
         )
+        rs_slope_val = float(trend.get("rs_slope", 0.0) or 0.0)
+        flow_timeline_chk = fact_sheet.get("daily_flow_timeline", []) or []
+        recent_3_flow_chk = flow_timeline_chk[-3:] if len(flow_timeline_chk) >= 3 else []
+        foreign_3d_sell_chk = bool(
+            len(recent_3_flow_chk) == 3
+            and all(float(f.get("foreign_net", 0.0) or 0.0) < 0 for f in recent_3_flow_chk)
+        )
+        is_cycle_veto = bool(s3c.get("veto_triggered", False)) or (rs_slope_val < -5.0 and foreign_3d_sell_chk)
         is_t0_clean_sos = bool(
             (lb_vsa_short in ("SOS", "ABS-EXP") or "SOS" in lb_vsa_sig or (t0_pct >= 3.0 and lb_vol_ratio >= 1.2))
             and t0_cpos >= 0.90
@@ -180,6 +188,14 @@ class ExecutiveReporter(BaseAgent):
             recommendation = "ĐỨNG NGOÀI PHÒNG THỦ"
             rec_badge_color = "#EF4444"  # Đỏ
             rec_sub = "Cổ phiếu suy yếu nằm dưới các đường trung bình trọng yếu, bảo toàn vốn là ưu tiên hàng đầu."
+        elif is_cycle_veto:
+            veto_ds = ", ".join(s3c.get("veto_dates", []) or [])
+            recommendation = "CẢNH BÁO HẠ TỶ TRỌNG / BƯỚC 3 (TÁI KIỂM ĐỊNH CUNG • VETO = TRUE)"
+            rec_badge_color = "#F59E0B"
+            rec_sub = (
+                f"Chu kỳ xuất hiện phiên bán tháo phủ quyết (VETO = True{': ' + veto_ds if veto_ds else ''}) "
+                "hoặc RS dốc âm kèm khối ngoại bán ròng 3 phiên. Hạ trạng thái về Bước 3 tái kiểm định cung, tạm ngừng mua mới."
+            )
         elif is_latest_ut_or_rejection and (has_sos or net_pct >= 5.0 or c_price >= ma20):
             # CỔ PHIẾU NỔ VOL CÓ RÂU TRÊN DÀI HOẶC UPTHRUST PHIÊN GẦN NHẤT -> CHẶN FOMO
             recommendation = "THEO DÕI NỀN GIÁ / CHỜ NHỊP PULLBACK (LPS)"
@@ -288,10 +304,15 @@ class ExecutiveReporter(BaseAgent):
             if buy_low > buy_high:
                 buy_low = round(min(buy_high, sl_price + max(0.01, (buy_high - sl_price) * 0.5)), 2)
 
-            # Đồng bộ Buy Zone với Next-Session Action Triggers nếu có
+            # Đồng bộ Buy Zone với Fact Sheet / Next-Session Action Triggers (dùng chung 1 cặp biến)
             nst = fact_sheet.get("next_session_triggers", {}) or {}
             pb_t = nst.get("pullback_trigger", {})
-            if pb_t.get("zone_low") is not None and pb_t.get("zone_high") is not None and float(pb_t["zone_high"]) < synced_entry:
+            if rm.get("buy_zone_low") is not None and rm.get("buy_zone_high") is not None and float(rm["buy_zone_high"]) < synced_entry:
+                z_lo = max(round(sl_price + 0.1, 2), round(float(rm["buy_zone_low"]), 2))
+                z_hi = round(float(rm["buy_zone_high"]), 2)
+                if z_lo <= z_hi < synced_entry:
+                    buy_low, buy_high = z_lo, z_hi
+            elif pb_t.get("zone_low") is not None and pb_t.get("zone_high") is not None and float(pb_t["zone_high"]) < synced_entry:
                 z_lo = max(round(sl_price + 0.1, 2), round(float(pb_t["zone_low"]), 2))
                 z_hi = round(float(pb_t["zone_high"]), 2)
                 if z_lo <= z_hi < synced_entry:
@@ -363,11 +384,16 @@ class ExecutiveReporter(BaseAgent):
                 tp2_pct = 16.0
             tp2_str = f"{tp2_price:,.2f} (+{tp2_pct:.1f}%)"
 
-            # Đồng bộ Buy Zone với Next-Session Action Triggers nếu có
+            # Đồng bộ Buy Zone với Fact Sheet / Next-Session Action Triggers (dùng chung 1 cặp biến)
             nst = fact_sheet.get("next_session_triggers", {}) or {}
             pb_t = nst.get("pullback_trigger", {})
             bo_t = nst.get("breakout_trigger", {})
-            if pb_t.get("zone_low") is not None and pb_t.get("zone_high") is not None and float(pb_t["zone_high"]) < synced_entry:
+            if rm.get("buy_zone_low") is not None and rm.get("buy_zone_high") is not None and float(rm["buy_zone_high"]) < synced_entry:
+                z_lo = max(round(sl_price + 0.1, 2), round(float(rm["buy_zone_low"]), 2))
+                z_hi = round(float(rm["buy_zone_high"]), 2)
+                if z_lo <= z_hi < synced_entry:
+                    buy_low, buy_high = z_lo, z_hi
+            elif pb_t.get("zone_low") is not None and pb_t.get("zone_high") is not None and float(pb_t["zone_high"]) < synced_entry:
                 z_lo = max(round(sl_price + 0.1, 2), round(float(pb_t["zone_low"]), 2))
                 z_hi = round(float(pb_t["zone_high"]), 2)
                 if z_lo <= z_hi < synced_entry:

@@ -379,16 +379,29 @@ class WyckoffStrategist(BaseAgent):
         # RÀNG BUỘC ĐỊNH VỊ CHU TRÌNH WYCKOFF CHUẨN XÁC:
         supply_3check = facts.get("supply_exhaustion_3check", {}) or {}
         p_base_low = float(supply_3check.get("p_base_low", 0.0) or 0.0)
-        veto_triggered = bool(supply_3check.get("veto_triggered", False))
-        if not veto_triggered and shocks:
+        veto_dates_set = set(str(d) for d in (supply_3check.get("veto_dates", []) or []) if d)
+        if shocks:
             for s in shocks:
+                s_cpos = float(s.get("close_pos", 0.5) or 0.5)
+                if s_cpos > 1.0:
+                    s_cpos = s_cpos / 100.0
                 if (
                     float(s.get("pct_change", 0.0) or 0.0) <= -2.5
-                    and float(s.get("close_pos", 0.5) or 0.5) <= 0.25
+                    and s_cpos <= 0.25
                     and float(s.get("vol_ratio", 0.0) or 0.0) > 1.0
                 ):
-                    veto_triggered = True
-                    break
+                    if s.get("date"):
+                        veto_dates_set.add(str(s["date"]))
+        all_veto_dates = sorted(veto_dates_set)
+        veto_triggered = bool(supply_3check.get("veto_triggered", False) or len(all_veto_dates) > 0)
+
+        rs_slope_val = float(trend.get("rs_slope", 0.0) or 0.0)
+        recent_3_flow = flow[-3:] if len(flow) >= 3 else []
+        foreign_3d_sell = bool(
+            len(recent_3_flow) == 3
+            and all(float(f.get("foreign_net", 0.0) or 0.0) < 0 for f in recent_3_flow)
+        )
+        rs_foreign_veto = bool(rs_slope_val < -5.0 and foreign_3d_sell)
 
         is_failed_spring = bool(
             latest_spring
@@ -406,14 +419,19 @@ class WyckoffStrategist(BaseAgent):
                 "giá đã bị bán xuyên thủng cả đáy Spring lẫn đáy Selling Climax (P_base). "
                 "Cấu trúc tích lũy bị phá vỡ, chuyển sang pha thoái lui tìm đáy cân bằng mới."
             )
-        # 2. VETO RULE OVERRIDE: Ép trạng thái về Tái kiểm định cung (Bước 3)
-        elif veto_triggered:
-            veto_dates_str = ", ".join(supply_3check.get("veto_dates", []) or [])
-            veto_dt_note = f" (phiên {veto_dates_str})" if veto_dates_str else ""
+        # 2. VETO RULE OVERRIDE: Ép trạng thái về Bước 3 (Tái kiểm định cung • VETO = True)
+        elif veto_triggered or rs_foreign_veto:
+            veto_dates_str = ", ".join(all_veto_dates)
+            veto_dt_note = f" (các phiên: {veto_dates_str})" if veto_dates_str else ""
+            rs_note = (
+                f" Kết hợp RS dốc âm mạnh ({rs_slope_val:.2f}) và Khối ngoại bán ròng 3 phiên liên tiếp."
+                if rs_foreign_veto
+                else ""
+            )
             bullish_points.append(
-                f"⚠️ **Tái kiểm định cung (Bước 3 - Veto Rule Triggered):** Xuất hiện phiên bán tháo mạnh{veto_dt_note} "
-                f"(giảm <= -2.5%, đóng cửa sát đáy <= 25%, Vol > 1.0x MA20) sau đáy hấp thụ, phủ quyết trạng thái cạn cung. "
-                f"Cổ phiếu buộc phải quay lại quá trình tái kiểm định nguồn cung trước khi xem xét bứt phá."
+                f"⚠️ **Bước 3 (Tái kiểm định cung • VETO = True):** Xuất hiện phiên bán tháo mạnh{veto_dt_note} "
+                f"(giảm <= -2.5%, đóng cửa sát đáy <= 25%, Vol > 1.0x MA20) phủ quyết trạng thái cạn cung.{rs_note} "
+                f"Không gắn định vị Cầu thắng / SOS / JAC; cổ phiếu buộc phải tái kiểm định nguồn cung trước khi xem xét bứt phá."
             )
         # 3. Cảnh báo Nhịp thoái lui kiểm định thất bại (Post-SOS Breakdown)
         elif latest_sos and sos_bars_ago > 5 and close_now < ma20:
@@ -856,6 +874,31 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
         # Fallback định lượng nếu không có key hoặc gọi lỗi
         if not res:
             res = self._generate_deterministic_analysis(fact_sheet)
+
+        # Post-processing VETO State Override Guard (áp dụng cho cả Gemini AI lẫn Lõi Định Lượng)
+        s3c = fact_sheet.get("supply_exhaustion_3check", {}) or {}
+        veto_ds = [str(d) for d in (s3c.get("veto_dates", []) or []) if d]
+        for sh in fact_sheet.get("shock_vol_bars", []) or []:
+            sh_cp = float(sh.get("close_pos", 0.5) or 0.5)
+            if sh_cp > 1.0:
+                sh_cp /= 100.0
+            if float(sh.get("pct_change", 0.0) or 0.0) <= -2.5 and sh_cp <= 0.25 and float(sh.get("vol_ratio", 0.0) or 0.0) > 1.0:
+                if sh.get("date") and str(sh["date"]) not in veto_ds:
+                    veto_ds.append(str(sh["date"]))
+        veto_ds = sorted(set(veto_ds))
+        rs_s = float((fact_sheet.get("trend_metrics", {}) or {}).get("rs_slope", 0.0) or 0.0)
+        fl = fact_sheet.get("daily_flow_timeline", []) or []
+        f_3d = len(fl) >= 3 and all(float(x.get("foreign_net", 0.0) or 0.0) < 0 for x in fl[-3:])
+        if bool(s3c.get("veto_triggered", False)) or len(veto_ds) > 0 or (rs_s < -5.0 and f_3d):
+            b_txt = str(res.get("bullish_analysis", ""))
+            if "Bước 3 (Tái kiểm định cung • VETO = True)" not in b_txt:
+                v_note = f" (các phiên: {', '.join(veto_ds)})" if veto_ds else ""
+                veto_banner = (
+                    f"\n- ⚠️ **Bước 3 (Tái kiểm định cung • VETO = True):** Xuất hiện phiên bán tháo mạnh{v_note} "
+                    f"(giảm <= -2.5%, đóng cửa sát đáy <= 25%, Vol > 1.0x MA20) phủ quyết trạng thái cạn cung. "
+                    f"Không gắn định vị Cầu thắng / SOS / JAC; cổ phiếu buộc phải tái kiểm định nguồn cung."
+                )
+                res["bullish_analysis"] = b_txt + veto_banner
 
         return {
             "status": "success",

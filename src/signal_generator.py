@@ -5,6 +5,13 @@ import pandas as pd
 from src.risk_manager import suggest_sl_from_vsa
 from src.vsa_engine import detect_vcp_multi_stage
 
+try:
+    from config_rules import DRY_VOL_RATIO, SOS_VOL_RATIO, MORNING_VOL_FACTOR_MIN
+except ImportError:
+    DRY_VOL_RATIO = 0.70
+    SOS_VOL_RATIO = 1.35
+    MORNING_VOL_FACTOR_MIN = 0.50
+
 
 def generate_stock_recommendation(
     df: pd.DataFrame,
@@ -505,22 +512,24 @@ def generate_next_session_triggers(
         pullback_high = round(close_now * 0.985, 2)
         pullback_low = round(max(low_now, ma20 * 0.995), 2)
 
-    pb_low = min(pullback_low, pullback_high)
-    pb_high = min(max(pullback_low, pullback_high), round(close_now, 2))
-    if pb_low > pb_high:
-        pb_low = pb_high
-
-    sos_vol_threshold = int(round(vol_ma20 * 1.35, 0))
-    sos_vol_morning = int(round(vol_ma20 * 0.60, 0))
-    dryup_vol_threshold = int(round(vol_ma20 * 0.70, 0))
-    vol_ma20_75 = int(round(vol_ma20 * 0.75, 0))
-    vol_ma20_100 = int(round(vol_ma20 * 1.00, 0))
-
     rm = risk_metrics or {}
     sl_price = round(
         float(rm.get("suggested_sl") or rm.get("sl_price") or (close_now * 0.95)),
         2,
     )
+
+    pb_low = min(pullback_low, pullback_high)
+    pb_high = min(max(pullback_low, pullback_high), round(close_now, 2))
+    if pb_high > sl_price:
+        pb_low = max(pb_low, round(sl_price + 0.1, 2))
+    if pb_low > pb_high:
+        pb_low = round(min(pb_high, sl_price + max(0.01, (pb_high - sl_price) * 0.5)), 2) if pb_high > sl_price else pb_high
+
+    sos_vol_threshold = int(round(vol_ma20 * SOS_VOL_RATIO, 0))
+    sos_vol_morning = int(round(sos_vol_threshold * MORNING_VOL_FACTOR_MIN, 0))
+    dryup_vol_threshold = int(round(vol_ma20 * DRY_VOL_RATIO, 0))
+    vol_ma20_75 = int(round(vol_ma20 * 0.75, 0))
+    vol_ma20_100 = int(round(vol_ma20 * 1.00, 0))
 
     sym_upper = str(symbol or "").strip().upper()
     is_index_symbol = sym_upper in ("VNINDEX", "VN-INDEX", "VN30", "^VNINDEX", "HNXINDEX")
