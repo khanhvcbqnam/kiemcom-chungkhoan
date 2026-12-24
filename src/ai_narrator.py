@@ -188,6 +188,7 @@ def render_ai_wyckoff_assistant_widget(
         )
     with c_col3:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+        status_placeholder = st.empty()
         resolved_key = _sanitize_api_key(
             st.session_state.get(f"{key_prefix}_user_gemini_key", "") or _get_api_key_from_env()
         )
@@ -198,7 +199,7 @@ def render_ai_wyckoff_assistant_widget(
             status_text = "🔴 Gemini AI: Lỗi xác thực / Sai định dạng Key"
         else:
             status_text = "🟢 Gemini AI: Đã kết nối"
-        st.caption(f"**Trạng thái AI:** {status_text}")
+        status_placeholder.caption(f"**Trạng thái AI:** {status_text}")
 
     # Tùy chọn cấu hình API Key
     with st.expander("🔑 Cấu hình Google Gemini API Key (Tùy chọn - nếu muốn chạy trực tiếp API cá nhân)", expanded=False):
@@ -241,10 +242,12 @@ def render_ai_wyckoff_assistant_widget(
                 "api_key": key_to_use,
             })
             err_23 = str(res23.get("api_error", "") or "")
-            if "401" in err_23 or "Sai định dạng" in err_23 or "API key not valid" in err_23:
+            if "401" in err_23 or "403" in err_23 or "Sai định dạng" in err_23 or "API key not valid" in err_23:
                 st.session_state[f"{key_prefix}_gemini_auth_401"] = True
+                status_placeholder.caption("**Trạng thái AI:** 🔴 Gemini AI: Lỗi xác thực / Sai định dạng Key")
             elif "Google Gemini" in str(res23.get("engine_used", "")):
                 st.session_state[f"{key_prefix}_gemini_auth_401"] = False
+                status_placeholder.caption("**Trạng thái AI:** 🟢 Gemini AI: Đã kết nối")
 
             st.write("🎯 **Agent 4 (ExecutiveReporter):** Chốt Khuyến Nghị, khóa 4 Tham Số Giao Dịch & Render DOCX/MD...")
             agent4 = ExecutiveReporter()

@@ -691,17 +691,16 @@ class WyckoffStrategist(BaseAgent):
     ) -> Optional[Dict[str, str]]:
         """Gọi Google Gemini để xử lý nhận thức sâu sắc."""
         clean_key = _sanitize_api_key(api_key)
-        if not HAS_GENAI or not clean_key:
+        if not clean_key:
             return None
 
         if not _is_valid_gemini_key_format(clean_key):
             self._last_api_error = (
-                "❌ Lỗi 401 / Sai định dạng API Key: Google AI Studio key phải bắt đầu bằng `AIza...` "
-                "(không chứa ngoặc kép hoặc khoảng trắng). Đã chuyển sang Lõi Định Lượng."
+                "❌ Lỗi 401 / Sai định dạng API Key: Kiểm tra lại `GEMINI_API_KEY` trong Secrets/.env "
+                "(không chứa ngoặc kép, khoảng trắng hay `Bearer `). Đã chuyển sang Lõi Định Lượng."
             )
             return None
 
-        genai.configure(api_key=clean_key)
         facts_json = self._format_facts_for_prompt(facts)
         symbol = facts.get("symbol", "CP")
 
@@ -753,64 +752,66 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
 
         import time
 
+        import requests
+        import time
+
         m_name = _get_gemini_model_name()
         self._last_api_error = ""
         backoff_delays = [2.0, 5.0]  # Tối đa 2 lần retry khi gặp 429
+        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent"
+        headers = {
+            "x-goog-api-key": clean_key,
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "system_instruction": {"parts": [{"text": system_instruction}]},
+            "contents": [{"parts": [{"text": user_prompt}]}],
+        }
 
         for attempt in range(len(backoff_delays) + 1):
             try:
-                model = genai.GenerativeModel(model_name=m_name, system_instruction=system_instruction)
-                response = model.generate_content(user_prompt)
-                if response and response.text:
-                    full_text = response.text.strip()
-                    if "### GÓC NHÌN 2:" in full_text:
-                        parts = full_text.split("### GÓC NHÌN 2:")
-                        b_text = parts[0].replace("### GÓC NHÌN 1: PHÂN TÍCH CUNG CẦU THUẬN (WYCKOFF STRATEGIST)", "").strip()
-                        r_text = parts[1].replace("PHẢN BIỆN RỦI RO (RISK CRITIC / DEVIL'S ADVOCATE)", "").strip()
+                resp = requests.post(endpoint, headers=headers, json=payload, timeout=45)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    candidates = data.get("candidates", [])
+                    parts_out = candidates[0].get("content", {}).get("parts", []) if candidates else []
+                    full_text = "".join(str(p.get("text", "")) for p in parts_out).strip()
+                    if full_text:
+                        if "### GÓC NHÌN 2:" in full_text:
+                            parts = full_text.split("### GÓC NHÌN 2:")
+                            b_text = parts[0].replace("### GÓC NHÌN 1: PHÂN TÍCH CUNG CẦU THUẬN (WYCKOFF STRATEGIST)", "").strip()
+                            r_text = parts[1].replace("PHẢN BIỆN RỦI RO (RISK CRITIC / DEVIL'S ADVOCATE)", "").strip()
+                            return {
+                                "bullish_analysis": b_text,
+                                "risk_critique": r_text,
+                            }
                         return {
-                            "bullish_analysis": b_text,
-                            "risk_critique": r_text,
+                            "bullish_analysis": full_text,
+                            "risk_critique": "Đã tích hợp trong bài phân tích tổng thể.",
                         }
-                    return {
-                        "bullish_analysis": full_text,
-                        "risk_critique": "Đã tích hợp trong bài phân tích tổng thể.",
-                    }
-                return None
-            except Exception as exc:
-                err_str = str(exc)
-                err_lower = err_str.lower()
-                exc_name = type(exc).__name__.lower()
+                    return None
 
-                # Gặp 401 / Lỗi xác thực API key: Dừng ngay lập tức, KHÔNG retry
-                if (
-                    "401" in err_lower
-                    or "api key not valid" in err_lower
-                    or "access_token_type_unsupported" in err_lower
-                    or "unauthenticated" in exc_name
-                    or "permissiondenied" in exc_name
-                ):
+                err_body = ""
+                try:
+                    err_body = resp.text[:200]
+                except Exception:
+                    pass
+
+                if resp.status_code in (401, 403):
                     self._last_api_error = (
-                        "❌ Lỗi 401 xác thực Gemini API Key (API key not valid / ACCESS_TOKEN_TYPE_UNSUPPORTED). "
-                        "Hãy kiểm tra lại GEMINI_API_KEY trong Secrets/.env (đúng key Google AI Studio `AIza...`, không bọc ngoặc kép dư)."
+                        f"❌ Lỗi {resp.status_code} xác thực Gemini API Key (`{err_body or 'API key not valid'}`). "
+                        "Hãy kiểm tra lại GEMINI_API_KEY trong Secrets/.env."
                     )
                     return None
 
-                # Gặp 404 NotFound: Dừng ngay lập tức, KHÔNG retry lặp lại
-                if "404" in err_lower or "notfound" in exc_name or "not found" in err_lower:
+                if resp.status_code == 404:
                     self._last_api_error = (
                         f"❌ Lỗi Gemini 404 NotFound: Model `{m_name}` không tồn tại hoặc đã ngừng hỗ trợ. "
                         "Đã dừng gọi API (không retry) và chuyển sang Lõi Định Lượng."
                     )
                     return None
 
-                # Gặp 429 TooManyRequests / ResourceExhausted: Retry tối đa 1-2 lần với backoff tăng dần
-                if (
-                    "429" in err_lower
-                    or "toomanyrequests" in exc_name
-                    or "resourceexhausted" in exc_name
-                    or "quota" in err_lower
-                    or "rate limit" in err_lower
-                ):
+                if resp.status_code == 429:
                     if attempt < len(backoff_delays):
                         time.sleep(backoff_delays[attempt])
                         continue
@@ -820,8 +821,10 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
                     )
                     return None
 
-                # Các lỗi khác: dừng nhẹ nhàng, không retry vô hạn
-                self._last_api_error = f"⚠️ Lỗi gọi Gemini (`{m_name}`): {err_str[:160]}"
+                self._last_api_error = f"⚠️ Lỗi gọi Gemini HTTP {resp.status_code} (`{m_name}`): {err_body[:140]}"
+                return None
+            except Exception as exc:
+                self._last_api_error = f"⚠️ Lỗi kết nối Gemini (`{m_name}`): {str(exc)[:140]}"
                 return None
         return None
 
