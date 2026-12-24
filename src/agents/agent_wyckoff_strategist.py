@@ -44,14 +44,31 @@ def _get_gemini_model_name() -> str:
     return DEFAULT_GEMINI_MODEL
 
 
+def _sanitize_api_key(raw_key: Any) -> str:
+    """Chuẩn hóa API key: loại bỏ khoảng trắng và dấu ngoặc kép/đơn thừa."""
+    if not raw_key:
+        return ""
+    return str(raw_key).strip().strip('"').strip("'").strip()
+
+
+def _is_valid_gemini_key_format(key: str) -> bool:
+    """Kiểm tra định dạng cơ bản của Google AI Studio API Key (không chứa khoảng trắng, không phải Bearer token)."""
+    clean = _sanitize_api_key(key)
+    if not clean or len(clean) < 20 or any(c.isspace() for c in clean):
+        return False
+    if clean.lower().startswith("bearer "):
+        return False
+    return True
+
+
 def _get_api_key_from_env() -> str:
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    key = _sanitize_api_key(os.environ.get("GEMINI_API_KEY", ""))
     if key:
         return key
     try:
         import streamlit as st
         if hasattr(st, "secrets") and "GEMINI_API_KEY" in st.secrets:
-            val = str(st.secrets["GEMINI_API_KEY"]).strip()
+            val = _sanitize_api_key(st.secrets["GEMINI_API_KEY"])
             if val:
                 return val
     except Exception:
@@ -673,10 +690,18 @@ class WyckoffStrategist(BaseAgent):
         api_key: str,
     ) -> Optional[Dict[str, str]]:
         """Gọi Google Gemini để xử lý nhận thức sâu sắc."""
-        if not HAS_GENAI or not api_key:
+        clean_key = _sanitize_api_key(api_key)
+        if not HAS_GENAI or not clean_key:
             return None
 
-        genai.configure(api_key=api_key)
+        if not _is_valid_gemini_key_format(clean_key):
+            self._last_api_error = (
+                "❌ Lỗi 401 / Sai định dạng API Key: Google AI Studio key phải bắt đầu bằng `AIza...` "
+                "(không chứa ngoặc kép hoặc khoảng trắng). Đã chuyển sang Lõi Định Lượng."
+            )
+            return None
+
+        genai.configure(api_key=clean_key)
         facts_json = self._format_facts_for_prompt(facts)
         symbol = facts.get("symbol", "CP")
 
@@ -756,6 +781,20 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
                 err_lower = err_str.lower()
                 exc_name = type(exc).__name__.lower()
 
+                # Gặp 401 / Lỗi xác thực API key: Dừng ngay lập tức, KHÔNG retry
+                if (
+                    "401" in err_lower
+                    or "api key not valid" in err_lower
+                    or "access_token_type_unsupported" in err_lower
+                    or "unauthenticated" in exc_name
+                    or "permissiondenied" in exc_name
+                ):
+                    self._last_api_error = (
+                        "❌ Lỗi 401 xác thực Gemini API Key (API key not valid / ACCESS_TOKEN_TYPE_UNSUPPORTED). "
+                        "Hãy kiểm tra lại GEMINI_API_KEY trong Secrets/.env (đúng key Google AI Studio `AIza...`, không bọc ngoặc kép dư)."
+                    )
+                    return None
+
                 # Gặp 404 NotFound: Dừng ngay lập tức, KHÔNG retry lặp lại
                 if "404" in err_lower or "notfound" in exc_name or "not found" in err_lower:
                     self._last_api_error = (
@@ -798,7 +837,7 @@ Hãy phân tích cổ phiếu **{symbol}** dựa trên Fact Sheet định lượ
                 "message": "Fact sheet không hợp lệ",
             }
 
-        api_key = input_data.get("api_key") or _get_api_key_from_env()
+        api_key = _sanitize_api_key(input_data.get("api_key") or _get_api_key_from_env())
 
         # Thử gọi Gemini
         res = None

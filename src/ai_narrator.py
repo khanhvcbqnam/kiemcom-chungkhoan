@@ -25,14 +25,31 @@ from src.agents import (
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 
+def _sanitize_api_key(raw_key: str) -> str:
+    if not raw_key:
+        return ""
+    return str(raw_key).strip().strip('"').strip("'").strip()
+
+
+def _is_valid_gemini_key_format(key: str) -> bool:
+    clean = _sanitize_api_key(key)
+    if not clean or len(clean) < 20 or any(c.isspace() for c in clean):
+        return False
+    if clean.lower().startswith("bearer "):
+        return False
+    return True
+
+
 def _get_api_key_from_env() -> str:
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    key = _sanitize_api_key(os.environ.get("GEMINI_API_KEY", ""))
     if key:
         return key
 
     try:
         if hasattr(st, "secrets") and "GEMINI_API_KEY" in st.secrets:
-            return str(st.secrets["GEMINI_API_KEY"]).strip()
+            val = _sanitize_api_key(st.secrets["GEMINI_API_KEY"])
+            if val:
+                return val
     except Exception:
         pass
 
@@ -171,8 +188,16 @@ def render_ai_wyckoff_assistant_widget(
         )
     with c_col3:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-        has_key = bool(_get_api_key_from_env())
-        status_text = "🟢 Gemini AI: Đã kết nối" if has_key else "🟡 Lõi Định Lượng (Offline)"
+        resolved_key = _sanitize_api_key(
+            st.session_state.get(f"{key_prefix}_user_gemini_key", "") or _get_api_key_from_env()
+        )
+        auth_401_failed = bool(st.session_state.get(f"{key_prefix}_gemini_auth_401", False))
+        if not resolved_key:
+            status_text = "🟡 Lõi Định Lượng (Offline)"
+        elif not _is_valid_gemini_key_format(resolved_key) or auth_401_failed:
+            status_text = "🔴 Gemini AI: Lỗi xác thực / Sai định dạng Key"
+        else:
+            status_text = "🟢 Gemini AI: Đã kết nối"
         st.caption(f"**Trạng thái AI:** {status_text}")
 
     # Tùy chọn cấu hình API Key
@@ -185,8 +210,11 @@ def render_ai_wyckoff_assistant_widget(
             help="Lấy API Key miễn phí tại: https://aistudio.google.com/app/apikey",
         )
         if user_key_input:
-            st.session_state[f"{key_prefix}_user_gemini_key"] = user_key_input
-            os.environ["GEMINI_API_KEY"] = user_key_input
+            clean_user_key = _sanitize_api_key(user_key_input)
+            if clean_user_key != st.session_state.get(f"{key_prefix}_user_gemini_key", ""):
+                st.session_state[f"{key_prefix}_gemini_auth_401"] = False
+            st.session_state[f"{key_prefix}_user_gemini_key"] = clean_user_key
+            os.environ["GEMINI_API_KEY"] = clean_user_key
 
     # Khóa bộ nhớ đệm kết quả
     storage_key = f"{key_prefix}_mas_result_{symbol}_{timeframe_choice}_{as_of_date or 'latest'}"
@@ -212,6 +240,11 @@ def render_ai_wyckoff_assistant_widget(
                 "fact_sheet": fact_sheet,
                 "api_key": key_to_use,
             })
+            err_23 = str(res23.get("api_error", "") or "")
+            if "401" in err_23 or "Sai định dạng" in err_23 or "API key not valid" in err_23:
+                st.session_state[f"{key_prefix}_gemini_auth_401"] = True
+            elif "Google Gemini" in str(res23.get("engine_used", "")):
+                st.session_state[f"{key_prefix}_gemini_auth_401"] = False
 
             st.write("🎯 **Agent 4 (ExecutiveReporter):** Chốt Khuyến Nghị, khóa 4 Tham Số Giao Dịch & Render DOCX/MD...")
             agent4 = ExecutiveReporter()
